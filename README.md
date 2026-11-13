@@ -3,8 +3,8 @@
 QualiCode ist ein browserbasiertes Werkzeug zum Codieren von Texten nach den Verfahren der qualitativen Inhaltsanalyse (z. B. Mayring, Kuckartz). Funktionen und Bedienkonzepte sind von MAXQDA, ATLAS.ti und f4analyse inspiriert. Der Schwerpunkt liegt darauf, **hierarchische Codesysteme übersichtlich, leicht anlegbar und gut verwaltbar** zu machen.
 
 - Läuft vollständig im Browser, ohne Server und ohne Installation.
-- Alle Daten bleiben lokal im Browser (IndexedDB). Das ist wichtig für vertrauliche Interviewdaten.
-- Austausch mit anderer QDA-Software über das REFI-QDA-Standardformat (`.qdpx`, `.qdc`).
+- Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Nur wenn Sie es ausdrücklich einschalten, wird über **Google Drive** geteilt und synchronisiert.
+- Austausch mit anderer QDA-Software über das REFI-QDA-Standardformat (`.qdpx`, `.qdc`) und mit **Taguette** (`.sqlite3`).
 
 ## Schnellstart
 
@@ -86,9 +86,55 @@ Weitere Funktionen:
 - Automatische Speicherung im Browser sowie Sicherung als **Projektdatei** (`.qcproj`).
 - **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos und Variablen. Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner.
 
+### Automatische Sicherung (jede Minute)
+
+Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede Minute ein Sicherungspunkt**, sofern sich seit dem letzten etwas geändert hat. Das Intervall lässt sich auf 2, 5 oder 10 Minuten ändern. Ein Klick auf „Gespeichert“ oben links öffnet die Übersicht.
+
+- **Aufbewahrung:** alle Sicherungen der letzten Stunde, danach eine pro Stunde (2 Tage) und eine pro Tag (30 Tage). Manuelle Sicherungen bleiben dauerhaft erhalten.
+- **Wiederherstellen:** Ein früherer Stand lässt sich zurückholen (mit `Strg+Z` rückgängig zu machen), als eigenes Projekt öffnen (zum Vergleichen) oder als `.qcproj` herunterladen.
+- **Sicherungsdatei auf dem Gerät** (Chrome, Edge, Opera): Sie wählen einmal einen Speicherort, z. B. im Dokumente-Ordner oder einem synchronisierten Ordner. Diese `.qcproj`-Datei wird dann jede Minute aktualisiert. Nach einem Browser-Neustart müssen Sie den Schreibzugriff einmal per Klick auf „Fortsetzen“ bestätigen. Firefox und Safari unterstützen das nicht; dort bleiben die Sicherungspunkte im Browser.
+- Dokumenttexte werden in den Sicherungen nur einmal gespeichert. So bleiben minütliche Sicherungen auch bei großen Projekten klein.
+
+### Taguette
+
+[Taguette](https://www.taguette.org) speichert Projekte als SQLite-Datenbank (`.sqlite3`, in Taguette: *Projekt → Export project → SQLite3*).
+
+- **Import** über „Datei öffnen“. Enthält die Datei mehrere Projekte, wählen Sie eines aus. Tags mit Trennzeichen werden zur Hierarchie, z. B. wird `Arbeit.Zeit` zum Subcode „Zeit“ unter „Arbeit“. Wählbar sind Punkt, `/`, `::` oder „flach“. Tag-Beschreibungen werden zu Definitionen, Dokumentbeschreibungen zu Memos.
+- **Export** über *Projektmenü → Als Taguette-Projekt exportieren*. Die Datei öffnen Sie in Taguette über „Import project“. Codes werden zu Tag-Pfaden. Definition, Ankerbeispiele, Kodierregeln und Memo landen in der Tag-Beschreibung. Mehrere Codes auf genau demselben Textbereich ergeben eine Markierung mit mehreren Tags.
+- Taguette kennt keine Codefarben, Segmentkommentare, Dokumentgruppen oder Variablen. Diese Angaben gehen beim Export verloren; QualiCode weist darauf hin.
+- Technischer Hintergrund: Taguette speichert Markierungen als UTF-8-Byte-Positionen im HTML-Text. QualiCode rechnet diese exakt in Zeichenpositionen um. Geprüft ist das mit einer von Taguette 1.5.2 erzeugten Datei; außerdem wurden mit Taguettes eigenem Importcode erzeugte Dateien gegengeprüft (siehe `scripts/`).
+
+### Google Drive: teilen und synchronisieren
+
+Projekte lassen sich in Google Drive speichern, mit anderen teilen und gemeinsam bearbeiten. Das Wolkensymbol oben links zeigt den Status.
+
+- **In Google Drive speichern:** Das Projekt wird als `.qcproj`-Datei in „Meine Ablage“ angelegt und danach **jede Minute synchronisiert**, außerdem beim Verlassen der Seite und auf Knopfdruck.
+- **Gemeinsam arbeiten:** Haben mehrere Personen gleichzeitig geändert, führt QualiCode die Stände per Drei-Wege-Abgleich zusammen. Grundlage ist der Stand der letzten Synchronisation, verglichen wird je Code, Dokument, Segment und Feld. Unterschiedliche Änderungen bleiben alle erhalten. Wird dasselbe Feld auf beiden Seiten geändert, gilt die neuere Fassung, und der Konflikt wird angezeigt. Gelöscht gegen geändert: Die geänderte Fassung bleibt erhalten. Codes, mit denen auf der anderen Seite noch codiert wurde, werden nicht gelöscht. Vor jeder Übernahme entsteht ein Sicherungspunkt.
+- **Teilen:** Personen per E-Mail einladen (Bearbeiten oder Nur lesen) oder den Projektlink kopieren (`…#drive=<Datei-ID>`). Eingeladene öffnen den Link, melden sich mit Google an und bestätigen die Datei einmal in der Google-Dateiauswahl. Bei Nur-Lesezugriff werden Änderungen anderer übernommen; eigene Änderungen bleiben lokal.
+- **Datenschutz:** QualiCode fordert nur das Recht `drive.file` an. Es sieht also ausschließlich Dateien, die es selbst angelegt hat oder die Sie in der Dateiauswahl ausgewählt haben, nicht Ihr übriges Drive. Prüfen Sie vor dem Hochladen vertraulicher Interviews, ob Google Drive für Ihre Daten zulässig ist (Einwilligungen, Vorgaben der Hochschule).
+
+#### Einrichtung (einmalig)
+
+QualiCode hat keinen eigenen Server und braucht deshalb eine eigene Google-OAuth-Client-ID:
+
+1. In der [Google Cloud Console](https://console.cloud.google.com) ein Projekt anlegen und die **Google Drive API** und die **Google Picker API** aktivieren.
+2. Den **OAuth-Zustimmungsbildschirm** einrichten: Typ „Intern“ für eine Hochschul-Organisation, sonst „Extern“ mit Testnutzern. Bereich: `…/auth/drive.file`.
+3. Unter *Anmeldedaten* eine **OAuth-Client-ID** vom Typ *Webanwendung* erstellen. Als *autorisierten JavaScript-Ursprung* die Adresse eintragen, unter der QualiCode läuft (z. B. `http://localhost:5173` und Ihre Server-Adresse).
+4. Für das Öffnen **geteilter** Projekte zusätzlich einen **API-Schlüssel** erstellen (beschränkt auf die Picker API) und die **Projektnummer** notieren.
+5. Die Werte in QualiCode unter *Google Drive → Einstellungen* eintragen. Alternativ geben Administratoren sie beim Build vor:
+
+```bash
+VITE_GOOGLE_CLIENT_ID=123….apps.googleusercontent.com \
+VITE_GOOGLE_API_KEY=AIza… \
+VITE_GOOGLE_APP_ID=123456789 \
+npm run build
+```
+
+Grenzen: Google Drive bietet kein bedingtes Schreiben. QualiCode prüft deshalb unmittelbar vor jedem Hochladen erneut, ob jemand anderes inzwischen gespeichert hat, und führt dann neu zusammen. Ein sehr kleines Zeitfenster für gleichzeitige Schreibvorgänge bleibt trotzdem. Wenn Änderungen anderer übernommen werden, wird der Rückgängig-Verlauf geleert, damit `Strg+Z` nicht versehentlich deren Arbeit entfernt.
+
 ## Datenschutz
 
-QualiCode sendet keine Daten an einen Server. Projekte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Sichern Sie Projekte deshalb regelmäßig über **Projektmenü → Als Projektdatei sichern**.
+Ohne Google Drive sendet QualiCode keine Daten an einen Server. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert.
 
 ## Entwicklung
 
@@ -98,20 +144,35 @@ npm run typecheck  # TypeScript prüfen
 npm run build      # Typprüfung + Produktions-Build
 ```
 
-Technik: React 18, TypeScript, Vite, Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), lucide-react (Icons).
+Technik: React 18, TypeScript, Vite, Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
+
+Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
+
+```bash
+python -m venv tv && tv/bin/pip install taguette==1.5.2 "setuptools<70"
+TAGUETTE_VERIFY_DIR=/tmp/tv npx vitest run tests/taguette.test.ts
+tv/bin/python scripts/verify_taguette.py /tmp/tv/qualicode_export.sqlite3 /tmp/tv/qualicode_export.expected.json
+```
 
 ```
 src/
   model/        Reine Logik ohne UI: Datentypen, Codebaum-Operationen, Segmente,
                 Statistik, Gliederungs-Parser, Textsuche, Beispielprojekt
-  io/           Speicherung (IndexedDB), Projektdatei, REFI-QDA, Dokumentimport, Exporte
-  store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht)
+  model/merge.ts  Drei-Wege-Zusammenführung für die Synchronisation
+  io/           Speicherung (IndexedDB), Sicherungspunkte, Sicherungsdatei, Projektdatei,
+                REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
+  io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
+  store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
+                Sicherungs- und Drive-Dienst (minütlich)
   components/
     codes/      Codesystem-Baum, Gliederungsimport, Farben, Kontextmenü
     viewer/     Dokument-Browser, Codierstreifen, Schnellcodier-Fenster
     inspector/  Detailbereich für Code, Segment, Dokument und Projekt
     views/      Codebuch, Segmente, Matrix, Überschneidungen, Landkarte, Suche, Memos
-tests/          Vitest-Tests für Modell und Import/Export
+    drive/      Google-Drive-Dialog (Einrichtung, Teilen, Öffnen)
+tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
+                Zusammenführung, Synchronisation (mit simuliertem Drive)
+scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette
 ```
 
 ### Datenmodell
