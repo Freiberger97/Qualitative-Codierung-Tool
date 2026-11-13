@@ -2440,3 +2440,145 @@ button.save-state:hover {
   display: inline-flex;
   gap: 2px;
 }
+
+/* ---------------- Google Drive ---------------- */
+
+.ok-icon {
+  color: var(--success) !important;
+}
+.drive-indicator {
+  position: relative;
+}
+.modal:has(.drive-dialog),
+.modal:has(.drive-setup) {
+  width: min(680px, 100%);
+}
+.drive-setup ol {
+  padding-left: 20px;
+  margin: 0 0 8px;
+}
+.drive-setup li {
+  margin-bottom: 4px;
+}
+.two-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.row-end {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.row-gap.left {
+  justify-content: flex-start;
+}
+.drive-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+.drive-account > span {
+  flex: 1;
+  min-width: 0;
+}
+.drive-section {
+  margin-top: 16px;
+}
+.drive-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+.drive-section .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.drive-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+}
+.drive-file > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conflicts {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.conflicts summary {
+  cursor: pointer;
+  color: #b26b00;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.conflicts ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.perm-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.perm-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.perm-list li:first-child {
+  border-top: none;
+}
+.perm-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.share-form {
+  display: flex;
+  gap: 6px;
+}
+.share-form select {
+  width: auto;
+}
+.share-note {
+  margin-top: 6px;
+}
+.drive-files {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.drive-file-btn {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-bottom: 4px;
+  text-align: left;
+}

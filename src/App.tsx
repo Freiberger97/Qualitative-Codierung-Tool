@@ -6,6 +6,8 @@ import { Workspace } from './components/layout/Workspace';
 import { ModalHost } from './components/common/modal';
 import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
+import { startDriveService } from './store/driveService';
+import { handleDriveDeepLink } from './components/drive/DriveDialog';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
 function useAutosave() {
@@ -75,6 +77,10 @@ export function App() {
   useAutosave();
   useGlobalShortcuts();
   useEffect(() => startBackupService(), []);
+  useEffect(() => startDriveService(), []);
+  useEffect(() => {
+    if (!booting) void handleDriveDeepLink();
+  }, [booting]);
 
   useEffect(() => {
     const id = lastProjectId();

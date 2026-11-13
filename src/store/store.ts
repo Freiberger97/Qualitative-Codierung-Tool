@@ -203,6 +203,18 @@ export function replaceProject(label: string, next: Project, opts: { undoable?: 
   sanitizeUi();
 }
 
+/**
+ * Übernimmt einen von außen (z. B. Google Drive) zusammengeführten Stand.
+ * Der Rückgängig-Verlauf wird geleert: Ältere Schritte enthalten die Änderungen
+ * anderer noch nicht und würden sie beim Rückgängigmachen wieder entfernen.
+ */
+export function applyExternalProject(next: Project) {
+  const { project } = get();
+  if (!project) return;
+  setState({ project: { ...next, id: project.id }, past: [], future: [], saveState: 'pending' });
+  sanitizeUi();
+}
+
 /** Verwirft den letzten Undo-Schritt stillschweigend, wenn `key` passt (z. B. leer angelegter Code). */
 export function revertLast(key: string): boolean {
   const { past } = get();

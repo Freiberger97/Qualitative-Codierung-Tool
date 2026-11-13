@@ -26,7 +26,14 @@ import {
   Database,
   FolderOpen,
   History,
+  Cloud,
+  CloudOff,
+  CloudAlert,
+  RefreshCw,
+  Eye,
 } from 'lucide-react';
+import { useDrive } from '../../store/driveService';
+import { showDriveDialog } from '../drive/DriveDialog';
 import { useEffect, useState } from 'react';
 import { useBackup } from '../../store/backupService';
 import { showBackups, relativeTime } from './BackupDialog';
@@ -56,6 +63,57 @@ const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[]
   { id: 'search', label: 'Suche', icon: <Search size={15} />, title: 'Textsuche und Autocodierung' },
   { id: 'memos', label: 'Memos', icon: <StickyNote size={15} />, title: 'Alle Memos und Kommentare' },
 ];
+
+function DriveIndicator() {
+  const st = useDrive();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 20_000);
+    return () => clearInterval(t);
+  }, []);
+  let icon = <Cloud size={16} />;
+  let cls = 'muted';
+  let title = 'Google Drive: nicht verbunden – klicken zum Speichern/Teilen';
+  if (st.link) {
+    switch (st.status) {
+      case 'syncing':
+        icon = <RefreshCw size={16} className="spin" />;
+        cls = 'accent';
+        title = 'Synchronisiere mit Google Drive …';
+        break;
+      case 'error':
+        icon = <CloudAlert size={16} />;
+        cls = 'warn-icon';
+        title = `Synchronisation fehlgeschlagen: ${st.error ?? ''}`;
+        break;
+      case 'auth':
+        icon = <CloudOff size={16} />;
+        cls = 'warn-icon';
+        title = 'Google-Anmeldung erforderlich, um weiter zu synchronisieren';
+        break;
+      case 'offline':
+        icon = <CloudOff size={16} />;
+        cls = 'muted';
+        title = 'Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht';
+        break;
+      case 'readonly':
+        icon = <Eye size={16} />;
+        cls = 'accent';
+        title = `Google Drive (nur lesen) · synchronisiert ${relativeTime(st.lastSyncAt)}`;
+        break;
+      default:
+        icon = <Cloud size={16} />;
+        cls = 'ok-icon';
+        title = `Mit Google Drive synchronisiert ${relativeTime(st.lastSyncAt)} („${st.link.fileName}“)`;
+    }
+  }
+  return (
+    <button className={`icon-btn drive-indicator ${cls}`} onClick={showDriveDialog} title={title} aria-label="Google Drive">
+      {icon}
+      {(st.status === 'error' || st.status === 'auth') && st.link && <span className="warn-dot" />}
+    </button>
+  );
+}
 
 function SaveIndicator() {
   const state = useStore((s) => s.saveState);
@@ -127,6 +185,7 @@ export function TopBar() {
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
       { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
+      { label: 'Google Drive: speichern, teilen, synchronisieren …', icon: <Cloud size={15} />, onClick: showDriveDialog },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
       { label: 'Als Taguette-Projekt exportieren (.sqlite3)', icon: <Database size={15} />, onClick: exportTaguetteFile },
       {
@@ -160,6 +219,7 @@ export function TopBar() {
           <ChevronDown size={14} />
         </button>
         <SaveIndicator />
+        <DriveIndicator />
       </div>
       <nav className="view-tabs" aria-label="Ansichten">
         {VIEWS.map((v) => (

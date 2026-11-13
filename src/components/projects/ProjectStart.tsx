@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree } from 'lucide-react';
+import { Cloud, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree } from 'lucide-react';
 import type { ProjectMeta } from '../../model/types';
 import { deleteProject, listProjects, loadProject, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
@@ -7,6 +7,7 @@ import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
 import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
+import { showDriveDialog } from '../drive/DriveDialog';
 import { deleteAllBackups } from '../../io/backups';
 import { unlinkFile } from '../../io/fileBackup';
 
@@ -83,6 +84,11 @@ export function ProjectStart() {
             <Sparkles size={22} />
             <strong>Beispielprojekt</strong>
             <span>3 Interviews mit fertigem Kategoriensystem</span>
+          </button>
+          <button className="start-card" onClick={showDriveDialog}>
+            <Cloud size={22} />
+            <strong>Google Drive</strong>
+            <span>Gemeinsame Projekte öffnen und synchronisieren</span>
           </button>
           <button className="start-card" onClick={importFile}>
             <FolderOpen size={22} />

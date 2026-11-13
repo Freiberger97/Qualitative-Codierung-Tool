@@ -1,0 +1,339 @@
+import { create } from 'zustand';
+import type { Project } from '../model/types';
+import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
+import { useStore, applyExternalProject, toast, openProject } from './store';
+import { runBackup } from './backupService';
+import { saveProject, listProjects } from '../io/persistence';
+import { RestDrive, DriveError, type DriveUser, type DrivePermission, type ShareRole } from '../io/google/drive';
+import { AuthRequiredError, currentToken, signIn, signOut as gSignOut, resetAuthClient } from '../io/google/auth';
+import { googleConfigured, getGoogleConfig, appUrl } from '../io/google/config';
+import { createRemote, syncOnce, parseRemote, fingerprint, type SyncLink } from '../io/google/syncEngine';
+import { getBase, getLink, removeSync, setBase, setLink } from '../io/google/syncStore';
+import { uid } from '../model/ids';
+import { loadScript } from '../io/google/loadScript';
+
+/**
+ * Google-Drive-Anbindung: Speichern, Öffnen, Teilen und minütliche
+ * Synchronisation verknüpfter Projekte.
+ */
+
+export type DriveStatus = 'off' | 'idle' | 'syncing' | 'error' | 'auth' | 'readonly' | 'offline';
+
+interface DriveState {
+  configured: boolean;
+  signedIn: boolean;
+  account: DriveUser | null;
+  link: SyncLink | null;
+  status: DriveStatus;
+  error: string | null;
+  lastSyncAt: number | null;
+  lastConflicts: MergeConflict[];
+}
+
+export const useDrive = create<DriveState>(() => ({
+  configured: googleConfigured(),
+  signedIn: !!currentToken(),
+  account: null,
+  link: null,
+  status: 'off',
+  error: null,
+  lastSyncAt: null,
+  lastConflicts: [],
+}));
+
+const SYNC_INTERVAL = 60_000;
+let syncing: Promise<void> | null = null;
+
+function setStatusFromLink(link: SyncLink | null) {
+  if (!link) useDrive.setState({ link: null, status: 'off', error: null, lastConflicts: [] });
+  else
+    useDrive.setState({
+      link,
+      lastSyncAt: link.lastSyncAt,
+      status: !currentToken() ? 'auth' : link.canEdit ? 'idle' : 'readonly',
+    });
+}
+
+export function refreshDriveConfig() {
+  resetAuthClient();
+  useDrive.setState({ configured: googleConfigured() });
+}
+
+async function loadAccount() {
+  try {
+    const account = await new RestDrive(false).about();
+    useDrive.setState({ account, signedIn: true });
+  } catch {
+    /* ignorieren */
+  }
+}
+
+export async function signInGoogle(selectAccount = false): Promise<boolean> {
+  try {
+    await signIn(selectAccount);
+    useDrive.setState({ signedIn: true, error: null });
+    await loadAccount();
+    const link = useDrive.getState().link;
+    if (link) setStatusFromLink(link);
+    return true;
+  } catch (e) {
+    toast((e as Error).message, 'error');
+    return false;
+  }
+}
+
+export function signOutGoogle() {
+  gSignOut();
+  useDrive.setState({ signedIn: false, account: null, status: useDrive.getState().link ? 'auth' : 'off' });
+}
+
+/* ------------------------------------------------------------------ */
+/* Synchronisation                                                     */
+/* ------------------------------------------------------------------ */
+
+function describeConflicts(c: MergeConflict[]): string {
+  return c.length === 1 ? `1 Konflikt: ${c[0].label} ${c[0].message}` : `${c.length} Konflikte – Details unter Google Drive`;
+}
+
+/**
+ * Synchronisiert das aktuelle Projekt. `interactive` erlaubt das Öffnen des
+ * Anmeldefensters (nur aus einer Nutzeraktion heraus).
+ */
+export async function syncNow(interactive = false): Promise<void> {
+  if (syncing) return syncing;
+  const run = async () => {
+    const st = useStore.getState();
+    const project = st.project;
+    const link = useDrive.getState().link;
+    if (!project || !link || link.projectId !== project.id) return;
+    if (!navigator.onLine) {
+      useDrive.setState({ status: 'offline' });
+      return;
+    }
+    if (!currentToken()) {
+      if (!interactive) {
+        useDrive.setState({ status: 'auth' });
+        return;
+      }
+      if (!(await signInGoogle())) return;
+    }
+    useDrive.setState({ status: 'syncing', error: null });
+    try {
+      const base = (await getBase(project.id)) ?? null;
+      const out = await syncOnce(new RestDrive(interactive), project, link, base);
+      await setLink(out.link);
+      await setBase(project.id, out.base);
+      // Übernehmen – falls inzwischen lokal weitergearbeitet wurde, erneut zusammenführen
+      if (!sameContent(out.project, project)) {
+        await runBackup('before-sync', true);
+        const current = useStore.getState().project;
+        if (current && current.id === project.id) {
+          const next = current === project ? out.project : mergeProjects(project, current, out.project).merged;
+          applyExternalProject(next);
+          const who = out.link.lastModifiedBy ? ` von ${out.link.lastModifiedBy}` : '';
+          toast(`Änderungen${who} aus Google Drive übernommen`, 'info', { ms: 4000 });
+        }
+      }
+      useDrive.setState({
+        link: out.link,
+        lastSyncAt: out.link.lastSyncAt,
+        status: out.link.canEdit ? 'idle' : 'readonly',
+        lastConflicts: out.conflicts.length ? out.conflicts : useDrive.getState().lastConflicts,
+      });
+      if (out.conflicts.length) toast(describeConflicts(out.conflicts), 'info', { ms: 8000 });
+      if (out.status === 'readonly-local-changes')
+        useDrive.setState({ error: 'Nur Lesezugriff: Ihre Änderungen bleiben lokal und werden nicht in Drive gespeichert.' });
+    } catch (e) {
+      if (e instanceof AuthRequiredError) useDrive.setState({ status: 'auth', signedIn: false, error: null });
+      else {
+        const msg = (e as Error).message;
+        useDrive.setState({ status: 'error', error: msg });
+        if (interactive) toast(`Synchronisation fehlgeschlagen: ${msg}`, 'error', { ms: 6000 });
+      }
+    }
+  };
+  syncing = run().finally(() => (syncing = null));
+  return syncing;
+}
+
+/** Startet den Hintergrunddienst (minütliche Synchronisation). */
+export function startDriveService(): () => void {
+  let projectId: string | null = null;
+  const onProject = async (p: Project | null) => {
+    const id = p?.id ?? null;
+    if (id === projectId) return;
+    projectId = id;
+    if (!p) {
+      setStatusFromLink(null);
+      return;
+    }
+    const link = (await getLink(p.id)) ?? null;
+    if (projectId !== p.id) return;
+    setStatusFromLink(link);
+    if (link) void syncNow(false);
+  };
+  void onProject(useStore.getState().project);
+  if (currentToken()) void loadAccount();
+  // Anmeldeskript vorab laden, damit das Anmeldefenster direkt auf einen Klick folgt (Pop-up-Blocker)
+  if (googleConfigured()) void loadScript('https://accounts.google.com/gsi/client').catch(() => undefined);
+  const unsub = useStore.subscribe((s, prev) => {
+    if (s.project?.id !== prev.project?.id) void onProject(s.project);
+  });
+  const timer = setInterval(() => void syncNow(false), SYNC_INTERVAL);
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') void syncNow(false);
+  };
+  const onOnline = () => void syncNow(false);
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('online', onOnline);
+  return () => {
+    unsub();
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('online', onOnline);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Speichern, Öffnen, Verknüpfung                                      */
+/* ------------------------------------------------------------------ */
+
+async function ensureSignedIn(): Promise<boolean> {
+  if (currentToken()) return true;
+  return signInGoogle();
+}
+
+/** Legt das aktuelle Projekt als neue Datei in „Meine Ablage“ an und verknüpft es. */
+export async function saveToDrive(): Promise<boolean> {
+  const project = useStore.getState().project;
+  if (!project || !(await ensureSignedIn())) return false;
+  try {
+    useDrive.setState({ status: 'syncing' });
+    const link = await createRemote(new RestDrive(true), project);
+    await setLink(link);
+    await setBase(project.id, project);
+    setStatusFromLink(link);
+    toast(`In Google Drive gespeichert: „${link.fileName}“`, 'success');
+    return true;
+  } catch (e) {
+    useDrive.setState({ status: 'error', error: (e as Error).message });
+    toast(`Speichern in Google Drive fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    return false;
+  }
+}
+
+export async function unlinkDrive() {
+  const project = useStore.getState().project;
+  if (!project) return;
+  await removeSync(project.id);
+  setStatusFromLink(null);
+  toast('Verknüpfung mit Google Drive aufgehoben (die Datei in Drive bleibt erhalten)');
+}
+
+/**
+ * Öffnet ein Projekt aus einer Drive-Datei. Existiert lokal bereits ein mit
+ * dieser Datei verknüpftes Projekt, wird es geöffnet und synchronisiert.
+ */
+export async function openFromDrive(fileId: string): Promise<boolean> {
+  if (!(await ensureSignedIn())) return false;
+  const api = new RestDrive(true);
+  try {
+    const meta = await api.getMeta(fileId);
+    const text = await api.download(fileId);
+    const remote = parseRemote(text, '');
+    // Projekt-ID aus der Datei übernehmen (gemeinsame Identität aller Beteiligten)
+    const parsed = JSON.parse(text);
+    const remoteId: string = parsed?.project?.id ?? parsed?.id ?? uid();
+    const local = (await listProjects()).find((m) => m.id === remoteId);
+    const existingLink = local ? await getLink(remoteId) : undefined;
+    if (local && existingLink?.fileId === fileId) {
+      const { loadProject } = await import('../io/persistence');
+      const p = await loadProject(remoteId);
+      if (p) {
+        openProject(p);
+        void syncNow(true);
+        return true;
+      }
+    }
+    const project: Project = { ...remote, id: local ? uid() : remoteId };
+    await saveProject(project);
+    const link: SyncLink = {
+      projectId: project.id,
+      fileId,
+      fileName: meta.name,
+      // genau diese Fassung wurde gerade geladen → keine erneute Übertragung nötig
+      remoteFingerprint: fingerprint(meta),
+      lastSyncAt: Date.now(),
+      canEdit: meta.capabilities?.canEdit !== false,
+      webViewLink: meta.webViewLink,
+      owner: meta.owners?.[0]?.displayName,
+    };
+    await setLink(link);
+    await setBase(project.id, project);
+    openProject(project);
+    await syncNow(true);
+    toast(`„${project.name}“ aus Google Drive geöffnet${link.canEdit ? '' : ' (nur Lesezugriff)'}`, 'success');
+    return true;
+  } catch (e) {
+    if (e instanceof DriveError && (e.status === 404 || e.status === 403)) throw e;
+    toast(`Öffnen fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    return false;
+  }
+}
+
+export async function listDriveProjects() {
+  if (!(await ensureSignedIn())) return [];
+  return new RestDrive(true).listProjects();
+}
+
+/* ------------------------------------------------------------------ */
+/* Teilen                                                              */
+/* ------------------------------------------------------------------ */
+
+export function projectShareLink(fileId: string): string {
+  return `${appUrl()}#drive=${encodeURIComponent(fileId)}`;
+}
+
+export async function listPermissions(): Promise<DrivePermission[]> {
+  const link = useDrive.getState().link;
+  if (!link || !(await ensureSignedIn())) return [];
+  return new RestDrive(true).listPermissions(link.fileId);
+}
+
+export async function shareProject(email: string, role: ShareRole, note: string): Promise<boolean> {
+  const link = useDrive.getState().link;
+  const project = useStore.getState().project;
+  if (!link || !project || !(await ensureSignedIn())) return false;
+  const message = [
+    note.trim(),
+    `Projekt „${project.name}“ in QualiCode öffnen: ${projectShareLink(link.fileId)}`,
+    'Beim ersten Öffnen bitte mit Google anmelden und die Datei in der Google-Dateiauswahl bestätigen.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  try {
+    await new RestDrive(true).share(link.fileId, email.trim(), role, message);
+    toast(`Freigegeben für ${email.trim()} (${role === 'writer' ? 'Bearbeiten' : 'Lesen'})`, 'success');
+    return true;
+  } catch (e) {
+    toast(`Freigabe fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    return false;
+  }
+}
+
+export async function removePermission(permissionId: string): Promise<boolean> {
+  const link = useDrive.getState().link;
+  if (!link || !(await ensureSignedIn())) return false;
+  try {
+    await new RestDrive(true).unshare(link.fileId, permissionId);
+    return true;
+  } catch (e) {
+    toast(`Entfernen fehlgeschlagen: ${(e as Error).message}`, 'error');
+    return false;
+  }
+}
+
+export function driveConfigSummary() {
+  const c = getGoogleConfig();
+  return { clientId: c.clientId, hasPicker: !!c.apiKey && !!c.appId };
+}
