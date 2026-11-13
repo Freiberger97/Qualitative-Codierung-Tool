@@ -210,7 +210,7 @@ export function undo() {
     saveState: 'pending',
   });
   sanitizeUi();
-  toast(`Rückgängig: ${entry.label}`);
+  toast(`Rückgängig: ${entry.label}`, 'info', { ms: 1800 });
 }
 
 export function redo() {
@@ -224,7 +224,7 @@ export function redo() {
     saveState: 'pending',
   });
   sanitizeUi();
-  toast(`Wiederhergestellt: ${entry.label}`);
+  toast(`Wiederhergestellt: ${entry.label}`, 'info', { ms: 1800 });
 }
 
 export function undoLabel(): string | null {
@@ -348,8 +348,8 @@ export function setRetrieval(patch: Partial<RetrievalFilter>) {
 
 export function toast(text: string, kind: Toast['kind'] = 'info', opts: { undo?: boolean; ms?: number } = {}) {
   const t: Toast = { id: uid(), text, kind, undo: opts.undo };
-  setState({ toasts: [...get().toasts.slice(-3), t] });
-  setTimeout(() => dismissToast(t.id), opts.ms ?? (opts.undo ? 6000 : 3000));
+  setState({ toasts: [...get().toasts.slice(-1), t] });
+  setTimeout(() => dismissToast(t.id), opts.ms ?? (opts.undo ? 5000 : 2500));
 }
 
 export function dismissToast(id: string) {
