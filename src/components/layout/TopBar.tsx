@@ -23,6 +23,8 @@ import {
   Check,
   Loader2,
   AlertTriangle,
+  Database,
+  FolderOpen,
 } from 'lucide-react';
 import { useStore, undo, redo, setView, setGlobalPref, select, type ViewKind } from '../../store/store';
 import { openMenuAt, type MenuItem } from '../common/Menu';
@@ -37,6 +39,8 @@ import {
 import { renameProject } from '../../store/actions';
 import { promptDialog } from '../common/modal';
 import { showShortcuts } from './Shortcuts';
+import { exportTaguetteFile } from '../projects/TaguetteImport';
+import { importProjectInteractive } from '../projects/importProject';
 
 const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
   { id: 'document', label: 'Codieren', icon: <Highlighter size={15} />, title: 'Dokumente lesen und codieren' },
@@ -91,6 +95,12 @@ export function TopBar() {
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
+      { label: 'Als Taguette-Projekt exportieren (.sqlite3)', icon: <Database size={15} />, onClick: exportTaguetteFile },
+      {
+        label: 'Projekt importieren (QualiCode, REFI-QDA, Taguette) …',
+        icon: <FolderOpen size={15} />,
+        onClick: () => void importProjectInteractive(),
+      },
       { divider: true },
       { header: 'Codebuch / Codierleitfaden' },
       { label: 'Als Word-Dokument (.doc)', icon: <FileDown size={15} />, onClick: () => exportCodebook('word') },

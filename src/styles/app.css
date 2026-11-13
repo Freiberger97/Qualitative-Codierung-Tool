@@ -2321,3 +2321,21 @@ table.matrix {
   transform: translateY(-100%);
   animation: none;
 }
+
+.choice-list.compact {
+  gap: 6px;
+  margin-top: 4px;
+}
+.choice.radio {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.choice.radio.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

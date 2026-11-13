@@ -1,10 +1,11 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
-import type { Code, ID, Project } from '../model/types';
+import type { ID, Project } from '../model/types';
 import { getChildren } from '../model/codeTree';
 import { createEmptyProject, addDocument, sanitizeProject } from '../model/projectOps';
 import { normalizeHex, nextRootColor } from '../model/colors';
 import { nowIso, uid } from '../model/ids';
 import { addSegment } from '../model/segments';
+import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 
 /**
  * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
@@ -65,20 +66,11 @@ export function codePointToUtf16(text: string, cpIndex: number): number {
   return i;
 }
 
-/** Ausführliche Beschreibung inkl. Ankerbeispiel und Kodierregeln (für Programme ohne eigene Felder). */
-function codeDescription(c: Code): string {
-  const parts: string[] = [];
-  if (c.description.trim()) parts.push(c.description.trim());
-  if (c.anchorExamples.trim()) parts.push(`Ankerbeispiel(e):\n${c.anchorExamples.trim()}`);
-  if (c.codingRules.trim()) parts.push(`Kodierregeln:\n${c.codingRules.trim()}`);
-  return parts.join('\n\n');
-}
-
 function codesXml(project: Project, guid: (id: string) => string, indent: string, withNotes = false): string {
   const walk = (parentId: ID | null, ind: string): string =>
     getChildren(project.codes, parentId)
       .map((c) => {
-        const desc = codeDescription(c);
+        const desc = composeCodeDescription(c);
         const kids = walk(c.id, ind + '  ');
         const note = withNotes && c.memo.trim() ? `${ind}  <NoteRef targetGUID="${guid(`memo:${c.id}`)}"/>\n` : '';
         const inner = (desc ? `${ind}  <Description>${esc(desc)}</Description>\n` : '') + kids + note;
@@ -194,18 +186,6 @@ function parseXml(xml: string): Document {
   return doc;
 }
 
-/** Zerlegt eine REFI-Beschreibung wieder in Definition / Ankerbeispiel / Kodierregeln. */
-function splitDescription(desc: string): Pick<Code, 'description' | 'anchorExamples' | 'codingRules'> {
-  const anchorIdx = desc.indexOf('Ankerbeispiel(e):\n');
-  const rulesIdx = desc.indexOf('Kodierregeln:\n');
-  if (anchorIdx < 0 && rulesIdx < 0) return { description: desc, anchorExamples: '', codingRules: '' };
-  const cut = [anchorIdx, rulesIdx].filter((i) => i >= 0);
-  const descEnd = Math.min(...cut);
-  const anchor = anchorIdx >= 0 ? desc.slice(anchorIdx + 18, rulesIdx > anchorIdx ? rulesIdx : undefined).trim() : '';
-  const rules = rulesIdx >= 0 ? desc.slice(rulesIdx + 14, anchorIdx > rulesIdx ? anchorIdx : undefined).trim() : '';
-  return { description: desc.slice(0, descEnd).trim(), anchorExamples: anchor, codingRules: rules };
-}
-
 /** Liest <Codes> rekursiv in das Projekt ein. Gibt Map GUID → Code-ID zurück. */
 function readCodes(project: Project, codesEl: Element | undefined, notes: Map<string, string>): Map<string, ID> {
   const map = new Map<string, ID>();
@@ -229,7 +209,7 @@ function readCodes(project: Project, codesEl: Element | undefined, notes: Map<st
         parentId,
         order: i,
         color,
-        ...splitDescription(textOf(child(el, 'Description'))),
+        ...splitCodeDescription(textOf(child(el, 'Description'))),
         memo,
         createdAt: t,
         updatedAt: t,

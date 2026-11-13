@@ -1,0 +1,43 @@
+[
+ {
+  "doc": "Interview Ä",
+  "phrase": "die Übergänge sind „fließend“ 😀 – schwierig",
+  "tags": [
+   "Arbeit.Zeit",
+   "Belastung.psychisch"
+  ],
+  "snippet": "<p>die Übergänge sind „fließend“ 😀 – schwierig</p>"
+ },
+ {
+  "doc": "Interview Ä",
+  "phrase": "Der Kontakt fehlt mir sehr.",
+  "tags": [
+   "Kontakt"
+  ],
+  "snippet": "<p>Der Kontakt fehlt mir sehr.</p>"
+ },
+ {
+  "doc": "Interview Ä",
+  "phrase": "Größtenteils gut",
+  "tags": [
+   "Arbeit"
+  ],
+  "snippet": "<p>Größtenteils <strong>gut</strong></p>"
+ },
+ {
+  "doc": "Notiz B",
+  "phrase": "Zweite Zeile",
+  "tags": [
+   "Arbeit.Ort"
+  ],
+  "snippet": "<p>Zweite Zeile</p>"
+ },
+ {
+  "doc": "Notiz B",
+  "phrase": "Punkt zwei",
+  "tags": [
+   "Kontakt"
+  ],
+  "snippet": "<ul><li>Punkt zwei</li></ul>"
+ }
+]

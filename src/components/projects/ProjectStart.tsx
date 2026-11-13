@@ -5,10 +5,8 @@ import { deleteProject, listProjects, loadProject, saveProject } from '../../io/
 import { openProject, toast } from '../../store/store';
 import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
-import { pickFiles } from '../../io/download';
-import { PROJECT_ACCEPT, readProjectFile } from '../../io/openFile';
-import { choiceDialog, confirmDialog, promptDialog } from '../common/modal';
-import { uid } from '../../model/ids';
+import { confirmDialog, promptDialog } from '../common/modal';
+import { importProjectInteractive } from './importProject';
 
 function formatDate(iso: string) {
   try {
@@ -46,34 +44,7 @@ export function ProjectStart() {
     else toast('Projekt konnte nicht geladen werden.', 'error');
   };
 
-  const importFile = async () => {
-    const [file] = await pickFiles(PROJECT_ACCEPT);
-    if (!file) return;
-    try {
-      const { project, warnings } = await readProjectFile(file);
-      const existing = (projects ?? []).find((m) => m.id === project.id);
-      if (existing) {
-        const choice = await choiceDialog<'replace' | 'copy'>(
-          'Projekt existiert bereits',
-          `„${existing.name}“ ist bereits im Browser gespeichert (zuletzt geändert ${formatDate(existing.updatedAt)}).`,
-          [
-            { value: 'copy', label: 'Als Kopie importieren', description: 'Beide Versionen bleiben erhalten.' },
-            { value: 'replace', label: 'Gespeicherte Version ersetzen', description: 'Die Version im Browser wird überschrieben.', danger: true },
-          ],
-        );
-        if (!choice) return;
-        if (choice === 'copy') {
-          project.id = uid();
-          project.name = `${project.name} (Kopie)`;
-        }
-      }
-      await saveProject(project);
-      openProject(project);
-      for (const w of warnings) toast(w, 'info', { ms: 8000 });
-    } catch (e) {
-      toast((e as Error).message || 'Datei konnte nicht gelesen werden.', 'error', { ms: 6000 });
-    }
-  };
+  const importFile = () => importProjectInteractive();
 
   const remove = async (m: ProjectMeta) => {
     const ok = await confirmDialog({
@@ -112,7 +83,7 @@ export function ProjectStart() {
           <button className="start-card" onClick={importFile}>
             <FolderOpen size={22} />
             <strong>Datei öffnen</strong>
-            <span>QualiCode (.qcproj) oder REFI-QDA (.qdpx)</span>
+            <span>QualiCode (.qcproj), REFI-QDA (.qdpx) oder Taguette (.sqlite3)</span>
           </button>
         </div>
 
