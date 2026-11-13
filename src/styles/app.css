@@ -2582,3 +2582,47 @@ button.save-state:hover {
   margin-bottom: 4px;
   text-align: left;
 }
+
+/* ---------------- Gemeinsamer Ordner ---------------- */
+
+.modal:has(.folder-dialog) {
+  width: min(680px, 100%);
+}
+.how-it-works {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.how-it-works summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.how-it-works ol {
+  padding-left: 20px;
+  margin: 6px 0;
+}
+.row-inline {
+  display: flex;
+  gap: 6px;
+}
+.folder-peers-title {
+  margin-top: 14px !important;
+}
+.peer-count {
+  position: absolute;
+  bottom: 0;
+  right: -2px;
+  font-size: 9px;
+  line-height: 13px;
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.hint.warn button {
+  margin-left: auto;
+}

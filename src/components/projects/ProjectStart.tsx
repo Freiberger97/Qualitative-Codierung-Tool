@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cloud, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree } from 'lucide-react';
+import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree } from 'lucide-react';
 import type { ProjectMeta } from '../../model/types';
 import { deleteProject, listProjects, loadProject, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
@@ -8,6 +8,7 @@ import { createSampleProject } from '../../model/sample';
 import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
 import { showDriveDialog } from '../drive/DriveDialog';
+import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { deleteAllBackups } from '../../io/backups';
 import { unlinkFile } from '../../io/fileBackup';
 
@@ -84,6 +85,11 @@ export function ProjectStart() {
             <Sparkles size={22} />
             <strong>Beispielprojekt</strong>
             <span>3 Interviews mit fertigem Kategoriensystem</span>
+          </button>
+          <button className="start-card" onClick={() => void openFromFolderInteractive()}>
+            <FolderSync size={22} />
+            <strong>Gemeinsamer Ordner</strong>
+            <span>Projekt aus Nextcloud-/Sync-Ordner öffnen</span>
           </button>
           <button className="start-card" onClick={showDriveDialog}>
             <Cloud size={22} />

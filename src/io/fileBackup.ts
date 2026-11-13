@@ -21,6 +21,7 @@ interface FileHandle {
 
 declare global {
   interface Window {
+    showDirectoryPicker?: (opts?: { id?: string; mode?: 'read' | 'readwrite'; startIn?: string }) => Promise<unknown>;
     showSaveFilePicker?: (opts: {
       suggestedName?: string;
       types?: { description: string; accept: Record<string, string[]> }[];
@@ -121,4 +122,53 @@ export async function writeProjectToFile(handle: FileHandle, project: Project): 
   const writable = await handle.createWritable();
   await writable.write(new Blob([serializeProject(project)], { type: 'application/json' }));
   await writable.close();
+}
+
+/* ------------------------------------------------------------------ */
+/* Allgemeine Handle-Ablage (z. B. gemeinsamer Ordner)                 */
+/* ------------------------------------------------------------------ */
+
+export function folderAccessSupported(): boolean {
+  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+}
+
+/** Liest ein gespeichertes Handle – mit demselben Schutz vor Absturzschleifen wie oben. */
+export async function getStoredHandle<T>(key: string): Promise<T | null> {
+  if (fileHandleReadBlocked()) {
+    await del(key, handles()).catch(() => undefined);
+    setGuard(false);
+    throw new Error('Die Verknüpfung konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen.');
+  }
+  setGuard(true);
+  try {
+    return ((await get<T>(key, handles())) as T | undefined) ?? null;
+  } catch {
+    return null;
+  } finally {
+    setGuard(false);
+  }
+}
+
+export async function storeHandle(key: string, handle: unknown): Promise<void> {
+  await set(key, handle, handles());
+}
+
+export async function removeStoredHandle(key: string): Promise<void> {
+  await del(key, handles());
+}
+
+/** Ordnerauswahl (muss aus einem Klick heraus aufgerufen werden). Gibt null bei Abbruch zurück. */
+export async function pickDirectory<T>(): Promise<T | null> {
+  if (!window.showDirectoryPicker) return null;
+  try {
+    return (await window.showDirectoryPicker({ id: 'qualicode-shared', mode: 'readwrite' })) as T;
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return null;
+    throw e;
+  }
+}
+
+/** Berechtigung für ein beliebiges Handle (Datei oder Ordner) prüfen/anfordern. */
+export async function handlePermission(handle: unknown, request = false): Promise<FilePermission> {
+  return filePermission(handle as FileHandle, request);
 }

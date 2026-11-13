@@ -31,8 +31,12 @@ import {
   CloudAlert,
   RefreshCw,
   Eye,
+  FolderSync,
+  Users,
 } from 'lucide-react';
 import { useDrive } from '../../store/driveService';
+import { useFolder } from '../../store/folderService';
+import { showFolderDialog } from '../collab/FolderDialog';
 import { showDriveDialog } from '../drive/DriveDialog';
 import { useEffect, useState } from 'react';
 import { useBackup } from '../../store/backupService';
@@ -115,6 +119,57 @@ function DriveIndicator() {
   );
 }
 
+function FolderIndicator() {
+  const st = useFolder();
+  let icon = <FolderSync size={16} />;
+  let cls = 'ok-icon';
+  let title = `Gemeinsamer Ordner „${st.folderName}“ · abgeglichen ${relativeTime(st.lastSyncAt)}`;
+  if (st.status === 'syncing') {
+    icon = <RefreshCw size={16} className="spin" />;
+    cls = 'accent';
+    title = 'Gleiche mit dem gemeinsamen Ordner ab …';
+  } else if (st.status === 'needs-permission' || st.status === 'needs-name' || st.status === 'error') {
+    cls = 'warn-icon';
+    title =
+      st.status === 'needs-permission'
+        ? 'Zugriff auf den gemeinsamen Ordner bestätigen – klicken'
+        : st.status === 'needs-name'
+          ? 'Bitte Ihren Namen eintragen – klicken'
+          : `Abgleich fehlgeschlagen: ${st.error ?? ''}`;
+  }
+  return (
+    <button className={`icon-btn drive-indicator ${cls}`} onClick={showFolderDialog} title={title} aria-label="Gemeinsamer Ordner">
+      {icon}
+      {cls === 'warn-icon' && <span className="warn-dot" />}
+      {st.peers.length > 0 && <span className="peer-count">{st.peers.length + 1}</span>}
+    </button>
+  );
+}
+
+/** Zusammenarbeit: zeigt den aktiven Weg (Ordner oder Google Drive) oder bietet beide an. */
+function CollabIndicator() {
+  const folderLinked = useFolder((s) => s.linked);
+  const driveLinked = useDrive((s) => !!s.link);
+  if (folderLinked) return <FolderIndicator />;
+  if (driveLinked) return <DriveIndicator />;
+  return (
+    <button
+      className="icon-btn muted"
+      title="Zusammenarbeiten: gemeinsamer Ordner (Nextcloud …) oder Google Drive"
+      aria-label="Zusammenarbeiten"
+      onClick={(e) =>
+        openMenuAt(e.currentTarget, [
+          { header: 'Zusammenarbeiten' },
+          { label: 'Gemeinsamer Ordner (Nextcloud, Seafile …)', icon: <FolderSync size={15} />, onClick: showFolderDialog },
+          { label: 'Google Drive', icon: <Cloud size={15} />, onClick: showDriveDialog },
+        ])
+      }
+    >
+      <Users size={16} />
+    </button>
+  );
+}
+
 function SaveIndicator() {
   const state = useStore((s) => s.saveState);
   const backup = useBackup();
@@ -185,6 +240,7 @@ export function TopBar() {
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
       { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
+      { label: 'Gemeinsamer Ordner (Nextcloud …) …', icon: <FolderSync size={15} />, onClick: showFolderDialog },
       { label: 'Google Drive: speichern, teilen, synchronisieren …', icon: <Cloud size={15} />, onClick: showDriveDialog },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
       { label: 'Als Taguette-Projekt exportieren (.sqlite3)', icon: <Database size={15} />, onClick: exportTaguetteFile },
@@ -219,7 +275,7 @@ export function TopBar() {
           <ChevronDown size={14} />
         </button>
         <SaveIndicator />
-        <DriveIndicator />
+        <CollabIndicator />
       </div>
       <nav className="view-tabs" aria-label="Ansichten">
         {VIEWS.map((v) => (

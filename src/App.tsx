@@ -7,6 +7,7 @@ import { ModalHost } from './components/common/modal';
 import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
 import { startDriveService } from './store/driveService';
+import { startFolderService } from './store/folderService';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
@@ -78,6 +79,7 @@ export function App() {
   useGlobalShortcuts();
   useEffect(() => startBackupService(), []);
   useEffect(() => startDriveService(), []);
+  useEffect(() => startFolderService(), []);
   useEffect(() => {
     if (!booting) void handleDriveDeepLink();
   }, [booting]);

@@ -1,0 +1,252 @@
+import { create } from 'zustand';
+import type { ID, Project } from '../model/types';
+import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
+import { useStore, applyExternalProject, toast, openProject } from './store';
+import { runBackup } from './backupService';
+import { saveProject, loadProject, listProjects } from '../io/persistence';
+import {
+  folderAccessSupported,
+  getStoredHandle,
+  storeHandle,
+  removeStoredHandle,
+  pickDirectory,
+  handlePermission,
+} from '../io/fileBackup';
+import {
+  folderSyncOnce,
+  scanFolderProjects,
+  combineFolderProject,
+  type DirLike,
+  type PeerInfo,
+  type FolderProject,
+} from '../io/folderSync';
+import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData } from '../io/folderStore';
+import { getParticipant } from '../io/participant';
+
+/**
+ * Zusammenarbeit über einen gemeinsamen, per Sync-Programm abgeglichenen Ordner
+ * (z. B. Nextcloud-Desktop-Client). Abgleich jede Minute, beim Verlassen der
+ * Seite und auf Knopfdruck.
+ */
+
+export type FolderStatus = 'off' | 'idle' | 'syncing' | 'error' | 'needs-permission' | 'needs-name';
+
+interface FolderState {
+  supported: boolean;
+  linked: boolean;
+  folderName: string | null;
+  status: FolderStatus;
+  error: string | null;
+  lastSyncAt: number | null;
+  peers: PeerInfo[];
+  conflicts: MergeConflict[];
+  notes: string[];
+}
+
+export const useFolder = create<FolderState>(() => ({
+  supported: folderAccessSupported(),
+  linked: false,
+  folderName: null,
+  status: 'off',
+  error: null,
+  lastSyncAt: null,
+  peers: [],
+  conflicts: [],
+  notes: [],
+}));
+
+const handleKey = (projectId: ID) => `dir:${projectId}`;
+const SYNC_INTERVAL = 60_000;
+
+let dir: DirLike | null = null;
+let lastWritten: Project | null = null;
+let running: Promise<void> | null = null;
+
+export function isFolderLinked(): boolean {
+  return useFolder.getState().linked;
+}
+
+async function attach(projectId: ID) {
+  dir = null;
+  lastWritten = null;
+  useFolder.setState({ linked: false, folderName: null, status: 'off', error: null, peers: [], conflicts: [], notes: [], lastSyncAt: null });
+  if (!folderAccessSupported()) return;
+  let handle: DirLike | null = null;
+  try {
+    handle = await getStoredHandle<DirLike>(handleKey(projectId));
+  } catch (e) {
+    toast((e as Error).message, 'error', { ms: 8000 });
+    return;
+  }
+  if (!handle || useStore.getState().project?.id !== projectId) return;
+  dir = handle;
+  const state = await loadFolderState(projectId);
+  const perm = await handlePermission(handle);
+  useFolder.setState({
+    linked: true,
+    folderName: handle.name,
+    lastSyncAt: state.lastSyncAt,
+    peers: Object.values(state.peers),
+    status: perm === 'granted' ? (getParticipant() ? 'idle' : 'needs-name') : 'needs-permission',
+  });
+  if (perm === 'granted') void syncFolderNow(false);
+}
+
+/** Ein Abgleich mit dem gemeinsamen Ordner. */
+export function syncFolderNow(interactive = false): Promise<void> {
+  if (running) return running;
+  const run = async () => {
+    const project = useStore.getState().project;
+    if (!project || !dir) return;
+    const participant = getParticipant();
+    if (!participant) {
+      useFolder.setState({ status: 'needs-name' });
+      return;
+    }
+    let perm = await handlePermission(dir, false);
+    if (perm !== 'granted' && interactive) perm = await handlePermission(dir, true);
+    if (perm !== 'granted') {
+      useFolder.setState({ status: 'needs-permission' });
+      return;
+    }
+    useFolder.setState({ status: 'syncing', error: null });
+    try {
+      const state = await loadFolderState(project.id);
+      const res = await folderSyncOnce(dir, project, participant, state, peerBaseStore(project.id), lastWritten);
+      await saveFolderState(res.state);
+      lastWritten = res.project;
+      if (!sameContent(res.project, project)) {
+        await runBackup('before-sync', true);
+        const current = useStore.getState().project;
+        if (current && current.id === project.id) {
+          const next = current === project ? res.project : mergeProjects(project, current, res.project).merged;
+          applyExternalProject(next);
+          if (next !== res.project) lastWritten = null; // eigene neue Änderungen beim nächsten Mal schreiben
+        }
+        if (res.mergedFrom.length) toast(`Änderungen von ${res.mergedFrom.join(', ')} übernommen`, 'info', { ms: 4000 });
+      }
+      const notes: string[] = [];
+      if (res.unreadable.length) notes.push(`${res.unreadable.length} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): ${res.unreadable.join(', ')}`);
+      if (res.otherProjects.length) notes.push(`${res.otherProjects.length} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.`);
+      useFolder.setState({
+        status: 'idle',
+        lastSyncAt: res.state.lastSyncAt,
+        peers: Object.values(res.state.peers),
+        conflicts: res.conflicts.length ? res.conflicts : useFolder.getState().conflicts,
+        notes,
+      });
+      if (res.conflicts.length)
+        toast(
+          res.conflicts.length === 1 ? `Konflikt: ${res.conflicts[0].label} ${res.conflicts[0].message}` : `${res.conflicts.length} Konflikte beim Zusammenführen – Details unter „Gemeinsamer Ordner“`,
+          'info',
+          { ms: 8000 },
+        );
+    } catch (e) {
+      const msg = (e as Error).message;
+      const perm2 = dir ? await handlePermission(dir, false) : 'denied';
+      useFolder.setState({ status: perm2 === 'granted' ? 'error' : 'needs-permission', error: msg });
+      if (interactive) toast(`Abgleich fehlgeschlagen: ${msg}`, 'error', { ms: 6000 });
+    }
+  };
+  running = run().finally(() => (running = null));
+  return running;
+}
+
+export function startFolderService(): () => void {
+  let projectId: string | null = null;
+  const onProject = (p: Project | null) => {
+    const id = p?.id ?? null;
+    if (id === projectId) return;
+    projectId = id;
+    if (p) void attach(p.id);
+    else {
+      dir = null;
+      useFolder.setState({ linked: false, status: 'off', folderName: null, peers: [] });
+    }
+  };
+  onProject(useStore.getState().project);
+  const unsub = useStore.subscribe((s, prev) => {
+    if (s.project?.id !== prev.project?.id) onProject(s.project);
+  });
+  const timer = setInterval(() => void syncFolderNow(false), SYNC_INTERVAL);
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') void syncFolderNow(false);
+  };
+  document.addEventListener('visibilitychange', onHide);
+  return () => {
+    unsub();
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onHide);
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Aktionen                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Verknüpft das aktuelle Projekt mit einem gemeinsamen Ordner. */
+export async function linkFolder(): Promise<boolean> {
+  const project = useStore.getState().project;
+  if (!project) return false;
+  if (!getParticipant()) {
+    toast('Bitte zuerst Ihren Namen eintragen – er wird den anderen angezeigt.', 'error');
+    return false;
+  }
+  try {
+    const handle = await pickDirectory<DirLike>();
+    if (!handle) return false;
+    await storeHandle(handleKey(project.id), handle);
+    dir = handle;
+    lastWritten = null;
+    useFolder.setState({ linked: true, folderName: handle.name, status: 'idle', error: null });
+    await syncFolderNow(true);
+    toast(`Mit Ordner „${handle.name}“ verbunden – Abgleich jede Minute`, 'success');
+    return true;
+  } catch (e) {
+    toast(`Ordner konnte nicht verbunden werden: ${(e as Error).message}`, 'error', { ms: 6000 });
+    return false;
+  }
+}
+
+export async function unlinkFolder() {
+  const project = useStore.getState().project;
+  if (!project) return;
+  await removeStoredHandle(handleKey(project.id));
+  await clearFolderData(project.id);
+  dir = null;
+  lastWritten = null;
+  useFolder.setState({ linked: false, folderName: null, status: 'off', peers: [], conflicts: [], notes: [], error: null });
+  toast('Verbindung zum Ordner getrennt (Ihre Datei im Ordner bleibt erhalten)');
+}
+
+/** Ordner wählen und darin liegende Projekte auflisten (zum Öffnen). */
+export async function pickFolderForOpening(): Promise<{ handle: DirLike; projects: FolderProject[]; unreadable: string[] } | null> {
+  const handle = await pickDirectory<DirLike>();
+  if (!handle) return null;
+  const { projects, unreadable } = await scanFolderProjects(handle);
+  return { handle, projects, unreadable };
+}
+
+/** Öffnet ein Projekt aus dem gemeinsamen Ordner und verbindet es. */
+export async function openFolderProject(handle: DirLike, fp: FolderProject): Promise<void> {
+  const combined = combineFolderProject(fp);
+  const exists = (await listProjects()).some((m) => m.id === fp.projectId);
+  let project: Project;
+  if (exists) {
+    // lokal schon vorhanden → lokalen Stand behalten, Ordnerstand wird beim Abgleich zusammengeführt
+    project = (await loadProject(fp.projectId)) ?? combined;
+  } else {
+    project = combined;
+    await saveProject(project);
+    // gelesene Fassungen als Ausgangsstand merken, damit der erste Abgleich nichts doppelt
+    const bases = peerBaseStore(project.id);
+    for (const f of fp.files) await bases.save(f.file, f.project);
+  }
+  await storeHandle(handleKey(project.id), handle);
+  openProject(project);
+  // attach() läuft über das Projekt-Abo; zusätzlich direkt verbinden, damit kein Klick verloren geht
+  dir = handle;
+  useFolder.setState({ linked: true, folderName: handle.name, status: getParticipant() ? 'idle' : 'needs-name' });
+  await syncFolderNow(true);
+  toast(`„${project.name}“ aus dem Ordner „${handle.name}“ geöffnet`, 'success');
+}

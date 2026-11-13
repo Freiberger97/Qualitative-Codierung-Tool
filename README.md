@@ -3,7 +3,7 @@
 QualiCode ist ein browserbasiertes Werkzeug zum Codieren von Texten nach den Verfahren der qualitativen Inhaltsanalyse (z. B. Mayring, Kuckartz). Funktionen und Bedienkonzepte sind von MAXQDA, ATLAS.ti und f4analyse inspiriert. Der Schwerpunkt liegt darauf, **hierarchische Codesysteme übersichtlich, leicht anlegbar und gut verwaltbar** zu machen.
 
 - Läuft vollständig im Browser, ohne Server und ohne Installation.
-- Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Nur wenn Sie es ausdrücklich einschalten, wird über **Google Drive** geteilt und synchronisiert.
+- Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Zum gemeinsamen Arbeiten lassen sich Projekte über einen **gemeinsamen Ordner** (z. B. Nextcloud) oder über **Google Drive** abgleichen.
 - Austausch mit anderer QDA-Software über das REFI-QDA-Standardformat (`.qdpx`, `.qdc`) und mit **Taguette** (`.sqlite3`).
 
 ## Schnellstart
@@ -104,6 +104,30 @@ Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede M
 - Taguette kennt keine Codefarben, Segmentkommentare, Dokumentgruppen oder Variablen. Diese Angaben gehen beim Export verloren; QualiCode weist darauf hin.
 - Technischer Hintergrund: Taguette speichert Markierungen als UTF-8-Byte-Positionen im HTML-Text. QualiCode rechnet diese exakt in Zeichenpositionen um. Geprüft ist das mit einer von Taguette 1.5.2 erzeugten Datei; außerdem wurden mit Taguettes eigenem Importcode erzeugte Dateien gegengeprüft (siehe `scripts/`).
 
+### Gemeinsamer Ordner (Nextcloud, Seafile, Syncthing …)
+
+Für Teams mit eigener Cloud, etwa der Nextcloud von ScaDS.AI, ist das der empfohlene Weg. Er kostet nichts, braucht keine Einrichtung durch Admins und hält die Daten auf euren Rechnern und eurer Nextcloud.
+
+1. In der Nextcloud einen Ordner anlegen, z. B. „QualiCode-Projekt X“, und mit allen Beteiligten teilen.
+2. Jede Person synchronisiert den Ordner mit dem **Nextcloud-Desktop-Client** auf ihren Rechner.
+3. Eine Person öffnet das Projekt in QualiCode und wählt über das Personen-Symbol oben links *Gemeinsamer Ordner*. Dort trägt sie ihren Namen ein und verbindet den Ordner.
+4. Die anderen wählen auf der Startseite **„Gemeinsamer Ordner“**, tragen ihren Namen ein und wählen ihren lokalen Ordner. Das Projekt wird geöffnet und verbunden.
+
+So funktioniert es:
+
+- Jede Person schreibt jede Minute nur **ihre eigene Datei** in den Ordner, z. B. `homeoffice-studie.anna-muller-3f2a.qcproj`. Weil nie zwei Personen dieselbe Datei schreiben, entstehen keine Nextcloud-Konfliktkopien.
+- QualiCode liest die Dateien der anderen und führt ihre Änderungen per **Drei-Wege-Abgleich** ein. Es ist dieselbe Zusammenführung wie bei Google Drive: keine verlorenen Codierungen, Konflikte werden angezeigt, und vor jeder Übernahme entsteht ein Sicherungspunkt.
+- Abgeglichen wird jede Minute, beim Verlassen der Seite und auf Knopfdruck. Wie schnell Änderungen ankommen, hängt zusätzlich vom Sync-Client ab. Typisch sind ein bis zwei Minuten.
+- Halb übertragene Dateien werden übersprungen und beim nächsten Durchlauf übernommen. Dateien anderer Projekte im selben Ordner werden ignoriert.
+- Der Dialog zeigt, wer beteiligt ist und wann jede Person zuletzt gespeichert hat.
+
+Grenzen:
+
+- Nur in **Chrome, Edge oder Opera** (Desktop). Firefox und Safari erlauben keinen Ordnerzugriff.
+- Der Sync-Client muss laufen.
+- Nach einem Browser-Neustart bestätigt man den Ordnerzugriff einmal per Klick auf „Fortsetzen“.
+- Scheidet jemand aus, löscht man dessen Datei im Ordner.
+
 ### Google Drive: teilen und synchronisieren
 
 Projekte lassen sich in Google Drive speichern, mit anderen teilen und gemeinsam bearbeiten. Das Wolkensymbol oben links zeigt den Status.
@@ -134,7 +158,7 @@ Grenzen: Google Drive bietet kein bedingtes Schreiben. QualiCode prüft deshalb 
 
 ## Datenschutz
 
-Ohne Google Drive sendet QualiCode keine Daten an einen Server. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert.
+QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert.
 
 ## Entwicklung
 
@@ -161,6 +185,7 @@ src/
   model/merge.ts  Drei-Wege-Zusammenführung für die Synchronisation
   io/           Speicherung (IndexedDB), Sicherungspunkte, Sicherungsdatei, Projektdatei,
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
+  io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
   io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
                 Sicherungs- und Drive-Dienst (minütlich)
@@ -170,8 +195,10 @@ src/
     inspector/  Detailbereich für Code, Segment, Dokument und Projekt
     views/      Codebuch, Segmente, Matrix, Überschneidungen, Landkarte, Suche, Memos
     drive/      Google-Drive-Dialog (Einrichtung, Teilen, Öffnen)
+    collab/     Dialog „Gemeinsamer Ordner“
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
-                Zusammenführung, Synchronisation (mit simuliertem Drive)
+                Zusammenführung, Synchronisation (simuliertes Drive und
+                simulierter gemeinsamer Ordner)
 scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette
 ```
 

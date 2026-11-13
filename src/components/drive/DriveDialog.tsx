@@ -39,6 +39,7 @@ import { pickDriveFile } from '../../io/google/picker';
 import { DriveError, type DriveFileMeta, type DrivePermission } from '../../io/google/drive';
 import { copyToClipboard } from '../../io/download';
 import { relativeTime } from '../layout/BackupDialog';
+import { isFolderLinked, unlinkFolder } from '../../store/folderService';
 
 /* ------------------------------------------------------------------ */
 /* Einrichtung                                                         */
@@ -278,7 +279,22 @@ function DriveBody({ close }: { close: () => void }) {
                   Änderungen mehrerer Personen werden zusammengeführt.
                 </p>
                 <div className="row-gap left">
-                  <button className="primary small" onClick={() => void saveToDrive()}>
+                  <button
+                    className="primary small"
+                    onClick={async () => {
+                      if (isFolderLinked()) {
+                        const ok = await confirmDialog({
+                          title: 'Verbindung zum gemeinsamen Ordner trennen?',
+                          message:
+                            'Das Projekt wird bereits über einen gemeinsamen Ordner abgeglichen. Bitte nur einen Weg verwenden – soll die Ordner-Verbindung getrennt werden?',
+                          confirmLabel: 'Trennen und in Drive speichern',
+                        });
+                        if (!ok) return;
+                        await unlinkFolder();
+                      }
+                      await saveToDrive();
+                    }}
+                  >
                     <CloudUpload size={14} /> In Google Drive speichern
                   </button>
                 </div>
