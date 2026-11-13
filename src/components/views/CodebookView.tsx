@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Download, ListTree, Plus, Search, AlertCircle, Printer, Columns3 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { visibleRows } from '../../model/codeTree';
 import { useStore, select, toggleCollapsed } from '../../store/store';
 import { useProject, useFrequencies, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
-import { AutoTextarea } from '../common/AutoTextarea';
+import { AutoTextarea, fitHeight } from '../common/AutoTextarea';
 import { openMenuAt } from '../common/Menu';
 import { exportCodebook, printCodebook } from '../../store/exportActions';
 import { openOutlineImport } from '../codes/OutlineImport';
@@ -219,11 +219,21 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const value = focused ? local : name;
   useLayoutEffect(() => {
+    if (ref.current) fitHeight(ref.current);
+  }, [value]);
+  useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        fitHeight(el);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <textarea
       ref={ref}

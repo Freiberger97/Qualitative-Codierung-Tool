@@ -54,18 +54,18 @@ function SaveIndicator() {
   if (state === 'error')
     return (
       <span className="save-state error" title="Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern">
-        <AlertTriangle size={14} /> Nicht gespeichert
+        <AlertTriangle size={14} /> <span>Nicht gespeichert</span>
       </span>
     );
   if (state === 'saving' || state === 'pending')
     return (
       <span className="save-state" title="Änderungen werden im Browser gespeichert">
-        <Loader2 size={14} className="spin" /> Speichert …
+        <Loader2 size={14} className="spin" /> <span>Speichert …</span>
       </span>
     );
   return (
     <span className="save-state ok" title="Alle Änderungen sind lokal im Browser gespeichert">
-      <Check size={14} /> Gespeichert
+      <Check size={14} /> <span>Gespeichert</span>
     </span>
   );
 }

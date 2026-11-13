@@ -13,42 +13,37 @@ function textLength(el: Element): number {
 }
 
 export function pointToOffset(node: Node, offset: number, root: HTMLElement): number | null {
-  if (!root.contains(node)) return null;
-  if (node.nodeType === Node.TEXT_NODE) {
+  // Häufigster Fall: Position innerhalb eines Textabschnitts
+  if (node.nodeType === Node.TEXT_NODE && root.contains(node)) {
     const span = node.parentElement?.closest('[data-s]');
-    if (span && root.contains(span)) {
-      const max = textLength(span);
-      return spanStart(span) + Math.min(offset, max);
-    }
-    const para = node.parentElement?.closest('[data-pstart]') as HTMLElement | null;
-    if (para) return Number(para.dataset.pstart);
-    return null;
+    if (span && root.contains(span)) return spanStart(span) + Math.min(offset, textLength(span));
   }
-  const el = node as Element;
-  if (el.matches?.('[data-s]')) {
-    // Position zwischen Kindknoten eines Textabschnitts
+  if (node.nodeType === Node.ELEMENT_NODE && (node as Element).matches?.('[data-s]') && root.contains(node)) {
+    const el = node as Element;
     return offset === 0 ? spanStart(el) : spanStart(el) + textLength(el);
   }
-  const children = el.childNodes;
-  if (offset < children.length) {
-    const child = children[offset];
-    const target =
-      child.nodeType === Node.ELEMENT_NODE
-        ? (child as Element).matches('[data-s]')
-          ? (child as Element)
-          : (child as Element).querySelector('[data-s]')
-        : null;
-    if (target) return spanStart(target);
+  // Sonst (Absatz-Container, Absatznummer, außerhalb des Textes – z. B. nach Dreifachklick):
+  // ersten Textabschnitt suchen, der an oder nach dieser Position beginnt.
+  const spans = root.querySelectorAll('[data-s]');
+  if (!spans.length) return null;
+  const probe = document.createRange();
+  try {
+    probe.setStart(node, offset);
+  } catch {
+    return null;
   }
-  // Ende des Elements: letzter Textabschnitt innerhalb
-  const spans = el.querySelectorAll?.('[data-s]');
-  if (spans && spans.length) {
-    const last = spans[spans.length - 1];
-    return spanStart(last) + textLength(last);
+  probe.collapse(true);
+  let lo = 0;
+  let hi = spans.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    // -1: Abschnittsanfang liegt vor der Position
+    if (probe.comparePoint(spans[mid], 0) < 0) lo = mid + 1;
+    else hi = mid;
   }
-  const para = (el.closest?.('[data-pstart]') ?? null) as HTMLElement | null;
-  if (para) return offset === 0 ? Number(para.dataset.pstart) : Number(para.dataset.pend);
-  return null;
+  if (lo < spans.length) return spanStart(spans[lo]);
+  const last = spans[spans.length - 1];
+  return spanStart(last) + textLength(last);
 }
 
 export interface TextRange {
@@ -60,7 +55,7 @@ export function selectionToRange(root: HTMLElement): (TextRange & { rect: DOMRec
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
   const range = sel.getRangeAt(0);
-  if (!root.contains(range.commonAncestorContainer)) return null;
+  if (!range.intersectsNode(root)) return null;
   const a = pointToOffset(range.startContainer, range.startOffset, root);
   const b = pointToOffset(range.endContainer, range.endOffset, root);
   if (a === null || b === null) return null;

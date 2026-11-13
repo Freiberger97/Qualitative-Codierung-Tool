@@ -524,7 +524,24 @@ label.check {
   align-items: center;
   gap: 2px;
 }
-@media (max-width: 1200px) {
+@media (max-width: 1440px) {
+  .view-tab {
+    padding: 6px 8px;
+  }
+  .save-state span {
+    display: none;
+  }
+  .project-name {
+    max-width: 200px;
+  }
+}
+@media (max-width: 1320px) {
+  /* Bei wenig Platz nur das aktive Register beschriften */
+  .view-tab:not(.active) span {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
   .view-tab span {
     display: none;
   }

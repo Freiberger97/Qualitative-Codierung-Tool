@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+export function fitHeight(el: HTMLTextAreaElement) {
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight + 2}px`;
+}
+
 interface Props {
   value: string;
   onChange: (value: string) => void;
@@ -28,10 +33,23 @@ export function AutoTextarea({ value, onChange, placeholder, minRows = 2, classN
 
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
+    if (el) fitHeight(el);
   }, [local]);
+
+  // Höhe neu berechnen, wenn sich die Breite ändert (z. B. Spalten oder Panels verändert)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        fitHeight(el);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const flush = (v: string) => {
     if (timer.current) clearTimeout(timer.current);
