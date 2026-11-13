@@ -1,0 +1,290 @@
+import type { Code, ID, Project, QDocument, DocumentGroup } from './types';
+import { SCHEMA_VERSION } from './types';
+import { uid, nowIso } from './ids';
+import {
+  findSibling,
+  getChildren,
+  getDescendantIds,
+  isDescendant,
+  placeCode,
+  removeCode,
+  renumber,
+} from './codeTree';
+import { nextRootColor } from './colors';
+import { normalizeSegments } from './segments';
+import type { OutlineNode } from './outline';
+
+/**
+ * Operationen auf Projektebene. Alle Funktionen mutieren das übergebene Projekt
+ * und sind dafür gedacht, innerhalb von Immer-`produce` aufgerufen zu werden.
+ */
+
+export function createEmptyProject(name: string, author = ''): Project {
+  const t = nowIso();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: uid(),
+    name,
+    memo: '',
+    author,
+    createdAt: t,
+    updatedAt: t,
+    codes: {},
+    documents: {},
+    documentGroups: {},
+    segments: {},
+    variableNames: [],
+  };
+}
+
+export interface NewCodeInput {
+  name: string;
+  parentId?: ID | null;
+  index?: number;
+  color?: string;
+  description?: string;
+  anchorExamples?: string;
+  codingRules?: string;
+  memo?: string;
+}
+
+export function newCode(project: Project, input: NewCodeInput): Code {
+  const parentId = input.parentId && project.codes[input.parentId] ? input.parentId : null;
+  const t = nowIso();
+  const color =
+    input.color ??
+    (parentId
+      ? project.codes[parentId].color
+      : nextRootColor(getChildren(project.codes, null).map((c) => c.color)));
+  return {
+    id: uid(),
+    name: input.name.trim() || 'Neuer Code',
+    parentId,
+    order: 0,
+    color,
+    description: input.description ?? '',
+    anchorExamples: input.anchorExamples ?? '',
+    codingRules: input.codingRules ?? '',
+    memo: input.memo ?? '',
+    createdAt: t,
+    updatedAt: t,
+  };
+}
+
+export function addCode(project: Project, input: NewCodeInput): Code {
+  const code = newCode(project, input);
+  placeCode(project.codes, code, code.parentId, input.index);
+  return project.codes[code.id];
+}
+
+/** Löscht einen Code (und ggf. Subcodes) inkl. aller zugehörigen Segmente. */
+export function deleteCode(project: Project, id: ID, liftChildren = false): ID[] {
+  const removed = removeCode(project.codes, id, liftChildren);
+  const set = new Set(removed);
+  for (const s of Object.values(project.segments)) if (set.has(s.codeId)) delete project.segments[s.id];
+  return removed;
+}
+
+export type MergeResult = { ok: true; moved: number } | { ok: false; reason: string };
+
+/**
+ * Führt `sourceId` in `targetId` zusammen: Segmente und Subcodes wandern zum
+ * Ziel, Memo/Definition werden angehängt, der Quellcode wird gelöscht.
+ */
+export function mergeCodes(project: Project, sourceId: ID, targetId: ID): MergeResult {
+  const source = project.codes[sourceId];
+  const target = project.codes[targetId];
+  if (!source || !target) return { ok: false, reason: 'Code nicht gefunden.' };
+  if (sourceId === targetId) return { ok: false, reason: 'Ein Code kann nicht mit sich selbst zusammengeführt werden.' };
+  if (isDescendant(project.codes, sourceId, targetId))
+    return { ok: false, reason: 'Ein Code kann nicht in einen seiner eigenen Subcodes zusammengeführt werden.' };
+
+  let moved = 0;
+  for (const s of Object.values(project.segments)) {
+    if (s.codeId === sourceId) {
+      s.codeId = targetId;
+      moved++;
+    }
+  }
+  for (const child of getChildren(project.codes, sourceId)) placeCode(project.codes, project.codes[child.id], targetId);
+
+  const appendText = (a: string, b: string, label: string) => {
+    if (!b.trim()) return a;
+    if (!a.trim()) return b;
+    return `${a}\n\n[${label}] ${b}`;
+  };
+  const label = `aus „${source.name}“`;
+  target.description = appendText(target.description, source.description, label);
+  target.anchorExamples = appendText(target.anchorExamples, source.anchorExamples, label);
+  target.codingRules = appendText(target.codingRules, source.codingRules, label);
+  target.memo = appendText(target.memo, source.memo, label);
+  target.updatedAt = nowIso();
+
+  const parent = source.parentId ?? null;
+  delete project.codes[sourceId];
+  renumber(project.codes, parent);
+  normalizeSegments(project.segments);
+  return { ok: true, moved };
+}
+
+/** Dupliziert einen Code (optional mit Subcodes) ohne Segmente. Gibt die neue ID zurück. */
+export function duplicateCode(project: Project, id: ID, withChildren = true): ID | null {
+  const src = project.codes[id];
+  if (!src) return null;
+  const t = nowIso();
+  const copy = (orig: Code, parentId: ID | null, index?: number, rename = false): ID => {
+    const c: Code = { ...orig, id: uid(), parentId, name: rename ? `${orig.name} (Kopie)` : orig.name, createdAt: t, updatedAt: t };
+    const kids = getChildren(project.codes, orig.id);
+    placeCode(project.codes, c, parentId, index);
+    if (withChildren) for (const k of kids) copy(k, c.id);
+    return c.id;
+  };
+  const idx = getChildren(project.codes, src.parentId ?? null).findIndex((c) => c.id === id);
+  return copy(src, src.parentId ?? null, idx + 1, true);
+}
+
+/** Setzt die Farbe eines Codes, optional auch für alle Subcodes. */
+export function setCodeColor(project: Project, id: ID, color: string, includeDescendants: boolean): void {
+  const ids = includeDescendants ? [id, ...getDescendantIds(project.codes, id)] : [id];
+  for (const cid of ids) if (project.codes[cid]) project.codes[cid].color = color;
+}
+
+/**
+ * Legt eine Gliederung als Codes an. Gleichnamige Geschwister werden
+ * wiederverwendet (Zusammenführen statt Duplikate). Gibt die Anzahl neuer Codes zurück.
+ */
+export function importOutline(project: Project, nodes: OutlineNode[], parentId: ID | null): { created: number; firstId: ID | null } {
+  let created = 0;
+  let firstId: ID | null = null;
+  const walk = (list: OutlineNode[], parent: ID | null) => {
+    for (const n of list) {
+      let code = findSibling(project.codes, parent, n.name);
+      if (!code) {
+        code = addCode(project, { name: n.name, parentId: parent, description: n.description });
+        created++;
+      } else if (n.description && !code.description.trim()) {
+        project.codes[code.id].description = n.description;
+      }
+      if (!firstId) firstId = code.id;
+      walk(n.children, code.id);
+    }
+  };
+  walk(nodes, parentId);
+  return { created, firstId };
+}
+
+export function addDocument(project: Project, name: string, text: string, groupId: ID | null = null): QDocument {
+  const t = nowIso();
+  const order = Object.values(project.documents).filter((d) => d.groupId === groupId).length;
+  const doc: QDocument = {
+    id: uid(),
+    name: name.trim() || 'Dokument',
+    text: text.replace(/\r\n?/g, '\n'),
+    groupId,
+    order,
+    memo: '',
+    variables: {},
+    createdAt: t,
+    updatedAt: t,
+  };
+  project.documents[doc.id] = doc;
+  return doc;
+}
+
+export function deleteDocument(project: Project, id: ID): void {
+  delete project.documents[id];
+  for (const s of Object.values(project.segments)) if (s.documentId === id) delete project.segments[s.id];
+}
+
+export function addDocumentGroup(project: Project, name: string): DocumentGroup {
+  const g: DocumentGroup = { id: uid(), name, order: Object.keys(project.documentGroups).length };
+  project.documentGroups[g.id] = g;
+  return g;
+}
+
+export function deleteDocumentGroup(project: Project, id: ID, withDocuments: boolean): void {
+  delete project.documentGroups[id];
+  for (const d of Object.values(project.documents)) {
+    if (d.groupId !== id) continue;
+    if (withDocuments) deleteDocument(project, d.id);
+    else d.groupId = null;
+  }
+}
+
+export function sortedDocuments(project: Project, groupId: ID | null): QDocument[] {
+  return Object.values(project.documents)
+    .filter((d) => (d.groupId ?? null) === groupId)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'de', { numeric: true }));
+}
+
+export function sortedGroups(project: Project): DocumentGroup[] {
+  return Object.values(project.documentGroups).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+/** Alle Dokumente in Anzeigereihenfolge (ungruppierte zuerst, dann nach Gruppen). */
+export function allDocumentsOrdered(project: Project): QDocument[] {
+  return [...sortedDocuments(project, null), ...sortedGroups(project).flatMap((g) => sortedDocuments(project, g.id))];
+}
+
+/** Verschiebt ein Dokument in eine Gruppe an eine Position. */
+export function moveDocument(project: Project, id: ID, groupId: ID | null, index?: number): void {
+  const doc = project.documents[id];
+  if (!doc) return;
+  const oldGroup = doc.groupId ?? null;
+  const siblings = sortedDocuments(project, groupId).filter((d) => d.id !== id);
+  const at = index === undefined ? siblings.length : Math.max(0, Math.min(index, siblings.length));
+  siblings.splice(at, 0, doc);
+  doc.groupId = groupId;
+  siblings.forEach((d, i) => (project.documents[d.id].order = i));
+  if (oldGroup !== groupId) sortedDocuments(project, oldGroup).forEach((d, i) => (project.documents[d.id].order = i));
+}
+
+/** Prüft und repariert ein (z. B. importiertes) Projekt. */
+export function sanitizeProject(p: Project): Project {
+  p.codes ??= {};
+  p.documents ??= {};
+  p.documentGroups ??= {};
+  p.segments ??= {};
+  p.variableNames ??= [];
+  p.memo ??= '';
+  p.author ??= '';
+  for (const c of Object.values(p.codes)) {
+    c.description ??= '';
+    c.anchorExamples ??= '';
+    c.codingRules ??= '';
+    c.memo ??= '';
+    c.color ??= '#7b8fa1';
+    if (c.parentId && !p.codes[c.parentId]) c.parentId = null;
+  }
+  // Zyklen auflösen
+  for (const c of Object.values(p.codes)) {
+    const seen = new Set<ID>([c.id]);
+    let cur = c.parentId;
+    while (cur) {
+      if (seen.has(cur)) {
+        c.parentId = null;
+        break;
+      }
+      seen.add(cur);
+      cur = p.codes[cur]?.parentId ?? null;
+    }
+  }
+  for (const d of Object.values(p.documents)) {
+    d.memo ??= '';
+    d.variables ??= {};
+    if (d.groupId && !p.documentGroups[d.groupId]) d.groupId = null;
+  }
+  for (const s of Object.values(p.segments)) {
+    const doc = p.documents[s.documentId];
+    if (!doc || !p.codes[s.codeId] || s.end <= s.start) {
+      delete p.segments[s.id];
+      continue;
+    }
+    s.comment ??= '';
+    s.start = Math.max(0, Math.min(s.start, doc.text.length));
+    s.end = Math.max(s.start, Math.min(s.end, doc.text.length));
+    if (s.end <= s.start) delete p.segments[s.id];
+  }
+  p.schemaVersion = SCHEMA_VERSION;
+  return p;
+}

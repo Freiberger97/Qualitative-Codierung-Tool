@@ -1,0 +1,59 @@
+import { useMemo } from 'react';
+import type { ID, Project, Segment } from '../model/types';
+import { buildIndex, numberMap, type TreeIndex, preorder, type FlatCode } from '../model/codeTree';
+import { codeFrequencies, segmentsByDocument, type CodeFrequency } from '../model/stats';
+import { useStore } from './store';
+
+/**
+ * Abgeleitete Daten werden über die Objektidentität gecacht. Dank Immer
+ * bleiben unveränderte Teilobjekte identisch, so dass z. B. der Codebaum-Index
+ * nur neu berechnet wird, wenn sich `project.codes` tatsächlich ändert.
+ */
+
+const indexCache = new WeakMap<object, TreeIndex>();
+export function treeIndex(codes: Project['codes']): TreeIndex {
+  let idx = indexCache.get(codes);
+  if (!idx) indexCache.set(codes, (idx = buildIndex(codes)));
+  return idx;
+}
+
+const preorderCache = new WeakMap<object, FlatCode[]>();
+export function codePreorder(codes: Project['codes']): FlatCode[] {
+  let rows = preorderCache.get(codes);
+  if (!rows) preorderCache.set(codes, (rows = preorder(codes, treeIndex(codes))));
+  return rows;
+}
+
+const numberCache = new WeakMap<object, Map<ID, string>>();
+export function codeNumbers(codes: Project['codes']): Map<ID, string> {
+  let m = numberCache.get(codes);
+  if (!m) numberCache.set(codes, (m = numberMap(codes, treeIndex(codes))));
+  return m;
+}
+
+const freqCache = new WeakMap<object, WeakMap<object, Map<ID, CodeFrequency>>>();
+export function frequencies(project: Project): Map<ID, CodeFrequency> {
+  let inner = freqCache.get(project.codes);
+  if (!inner) freqCache.set(project.codes, (inner = new WeakMap()));
+  let f = inner.get(project.segments);
+  if (!f) inner.set(project.segments, (f = codeFrequencies(project, treeIndex(project.codes))));
+  return f;
+}
+
+const byDocCache = new WeakMap<object, Map<ID, Segment[]>>();
+export function segmentsOfDocuments(segments: Project['segments']): Map<ID, Segment[]> {
+  let m = byDocCache.get(segments);
+  if (!m) byDocCache.set(segments, (m = segmentsByDocument(segments)));
+  return m;
+}
+
+export function useProject(): Project {
+  const p = useStore((s) => s.project);
+  if (!p) throw new Error('Kein Projekt geöffnet');
+  return p;
+}
+
+export function useFrequencies(): Map<ID, CodeFrequency> {
+  const project = useProject();
+  return useMemo(() => frequencies(project), [project.codes, project.segments]); // eslint-disable-line react-hooks/exhaustive-deps
+}

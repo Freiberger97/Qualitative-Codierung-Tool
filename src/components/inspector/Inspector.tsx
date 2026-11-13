@@ -1,0 +1,538 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  ChevronRight,
+  GitMerge,
+  FolderInput,
+  Trash2,
+  ListChecks,
+  CornerDownRight,
+  Quote,
+  Tags,
+  Crosshair,
+  FileText,
+  FileEdit,
+  Plus,
+  X,
+  Scissors,
+  BookOpen,
+  Info,
+  StickyNote,
+  Ruler,
+  CircleHelp,
+} from 'lucide-react';
+import type { ID } from '../../model/types';
+import { getAncestors, getChildren } from '../../model/codeTree';
+import { clipText, overlaps, paragraphLabel, splitParagraphs } from '../../model/segments';
+import { wordCount } from '../../model/stats';
+import { useStore, select, showSegment, openDocument, setView } from '../../store/store';
+import { useProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
+import * as A from '../../store/actions';
+import { AutoTextarea } from '../common/AutoTextarea';
+import { openColorMenu } from '../codes/ColorMenu';
+import { editDocumentText } from '../documents/DocumentPanel';
+import { promptDialog } from '../common/modal';
+import { showShortcuts } from '../layout/Shortcuts';
+
+export function Inspector() {
+  const selection = useStore((s) => s.selection);
+  const project = useProject();
+  let body: ReactNode;
+  if (selection?.kind === 'code' && project.codes[selection.id]) body = <CodeInspector key={selection.id} id={selection.id} />;
+  else if (selection?.kind === 'segment' && project.segments[selection.id])
+    body = <SegmentInspector key={selection.id} id={selection.id} />;
+  else if (selection?.kind === 'document' && project.documents[selection.id])
+    body = <DocumentInspector key={selection.id} id={selection.id} />;
+  else body = <ProjectInspector />;
+  return <aside className="panel inspector">{body}</aside>;
+}
+
+function Field({ label, hint, children, icon }: { label: string; hint?: string; children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="field">
+      <label className="field-label" title={hint}>
+        {icon}
+        {label}
+        {hint && <CircleHelp size={12} className="muted" />}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function NameInput({ value, onCommit, className }: { value: string; onCommit: (v: string) => void; className?: string }) {
+  const [local, setLocal] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const shown = focused ? local : value;
+  return (
+    <input
+      className={`name-field ${className ?? ''}`}
+      value={shown}
+      onFocus={() => {
+        setLocal(value);
+        setFocused(true);
+      }}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        if (local.trim() && local !== value) onCommit(local);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') {
+          setLocal(value);
+          setFocused(false);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Code                                                                */
+/* ------------------------------------------------------------------ */
+
+function CodeInspector({ id }: { id: ID }) {
+  const project = useProject();
+  const freqs = useFrequencies();
+  const code = project.codes[id];
+  const f = freqs.get(id);
+  const ancestors = getAncestors(project.codes, id);
+  const children = getChildren(project.codes, id);
+  const [newSub, setNewSub] = useState('');
+  const segs = useMemo(
+    () =>
+      Object.values(project.segments)
+        .filter((s) => s.codeId === id)
+        .sort((a, b) => (project.documents[a.documentId]?.order ?? 0) - (project.documents[b.documentId]?.order ?? 0) || a.start - b.start),
+    [project.segments, project.documents, id],
+  );
+
+  return (
+    <div className="inspector-body">
+      <div className="inspector-kicker">
+        <Tags size={13} /> Code
+      </div>
+      <div className="crumbs">
+        {ancestors.map((a) => (
+          <span key={a.id}>
+            <button className="link" onClick={() => select({ kind: 'code', id: a.id })}>
+              {a.name}
+            </button>
+            <ChevronRight size={12} />
+          </span>
+        ))}
+      </div>
+      <div className="title-row">
+        <button
+          className="swatch-btn large"
+          style={{ background: code.color }}
+          title="Farbe ändern"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            openColorMenu(id, r.left, r.bottom + 4);
+          }}
+        />
+        <NameInput value={code.name} onCommit={(v) => A.renameCode(id, v)} />
+      </div>
+      <div className="stats-row">
+        <div>
+          <strong>{f?.own ?? 0}</strong>
+          <span>Segmente</span>
+        </div>
+        {children.length > 0 && (
+          <div>
+            <strong>{f?.total ?? 0}</strong>
+            <span>inkl. Subcodes</span>
+          </div>
+        )}
+        <div>
+          <strong>{f?.docsTotal ?? 0}</strong>
+          <span>Dokumente</span>
+        </div>
+      </div>
+
+      <Field label="Definition" icon={<BookOpen size={13} />} hint="Was erfasst diese Kategorie? Inhaltliche Beschreibung (Codierleitfaden).">
+        <AutoTextarea
+          value={code.description}
+          onChange={(v) => A.setCodeField(id, 'description', v)}
+          placeholder="Was erfasst diese Kategorie? Wann wird sie vergeben?"
+        />
+      </Field>
+      <Field label="Ankerbeispiele" icon={<Quote size={13} />} hint="Prototypische Textstellen. Tipp: Segment auswählen → „Als Ankerbeispiel übernehmen“.">
+        <AutoTextarea
+          className="anchor"
+          value={code.anchorExamples}
+          onChange={(v) => A.setCodeField(id, 'anchorExamples', v)}
+          placeholder="Typische Textstellen, die diese Kategorie veranschaulichen …"
+        />
+      </Field>
+      <Field label="Kodierregeln / Abgrenzung" icon={<Ruler size={13} />} hint="Regeln für Zweifelsfälle und zur Abgrenzung gegenüber anderen Kategorien.">
+        <AutoTextarea
+          value={code.codingRules}
+          onChange={(v) => A.setCodeField(id, 'codingRules', v)}
+          placeholder="Wann wird NICHT codiert? Abgrenzung zu ähnlichen Kategorien …"
+        />
+      </Field>
+      <Field label="Memo" icon={<StickyNote size={13} />} hint="Eigene Notizen, Ideen und Überlegungen zum Code.">
+        <AutoTextarea value={code.memo} onChange={(v) => A.setCodeField(id, 'memo', v)} placeholder="Gedanken, Hypothesen, offene Fragen …" />
+      </Field>
+
+      <div className="field">
+        <label className="field-label">
+          <CornerDownRight size={13} /> Subcodes ({children.length})
+        </label>
+        <div className="mini-list">
+          {children.map((c) => (
+            <button key={c.id} className="mini-item" onClick={() => select({ kind: 'code', id: c.id })}>
+              <span className="swatch" style={{ background: c.color }} />
+              <span>{c.name}</span>
+              <span className="badge">{freqs.get(c.id)?.total ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        <div className="inline-add">
+          <Plus size={14} />
+          <input
+            value={newSub}
+            placeholder="Subcode hinzufügen (Enter) …"
+            onChange={(e) => setNewSub(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && newSub.trim()) {
+                const cur = useStore.getState().selection;
+                A.createChild(id, newSub.trim(), false);
+                // Auswahl beim Elterncode lassen, damit weitere Subcodes schnell folgen können
+                useStore.setState({ selection: cur });
+                setNewSub('');
+              }
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="field">
+        <label className="field-label">
+          <ListChecks size={13} /> Codierte Segmente
+        </label>
+        {segs.length === 0 ? (
+          <p className="muted small">Noch keine Segmente mit diesem Code.</p>
+        ) : (
+          <div className="mini-list">
+            {segs.slice(0, 6).map((s) => {
+              const d = project.documents[s.documentId];
+              return (
+                <button key={s.id} className="mini-seg" onClick={() => showSegment(s.id)}>
+                  <span className="mini-seg-src">
+                    {d?.name}, {paragraphLabel(splitParagraphs(d?.text ?? ''), s.start, s.end)}
+                  </span>
+                  <span className="mini-seg-text">{clipText(d?.text.slice(s.start, s.end) ?? '', 140)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {segs.length > 0 && (
+          <button className="link small" onClick={() => A.showCodeSegments(id)}>
+            Alle Segmente anzeigen ({f?.total ?? segs.length} inkl. Subcodes) →
+          </button>
+        )}
+      </div>
+
+      <div className="inspector-actions">
+        <button className="small" onClick={() => A.mergeCodeInteractive(id)}>
+          <GitMerge size={14} /> Zusammenführen
+        </button>
+        <button className="small" onClick={() => A.moveCodeInteractive(id)}>
+          <FolderInput size={14} /> Verschieben
+        </button>
+        <button className="small danger-outline" onClick={() => A.deleteCodeInteractive(id)}>
+          <Trash2 size={14} /> Löschen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Segment                                                             */
+/* ------------------------------------------------------------------ */
+
+function SegmentInspector({ id }: { id: ID }) {
+  const project = useProject();
+  const pending = useStore((s) => s.pending);
+  const seg = project.segments[id];
+  const doc = project.documents[seg.documentId];
+  const code = project.codes[seg.codeId];
+  const ancestors = getAncestors(project.codes, seg.codeId);
+  const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
+  const others = (segmentsOfDocuments(project.segments).get(doc.id) ?? []).filter((s) => s.id !== id && overlaps(s, seg));
+  const canAdjust = pending?.documentId === doc.id && (pending.start !== seg.start || pending.end !== seg.end);
+
+  return (
+    <div className="inspector-body">
+      <div className="inspector-kicker">
+        <Quote size={13} /> Codiertes Segment
+      </div>
+      <button className="code-chip" onClick={() => select({ kind: 'code', id: code.id })} title="Code anzeigen">
+        <span className="swatch" style={{ background: code.color }} />
+        <span className="muted">{ancestors.map((a) => `${a.name} › `).join('')}</span>
+        <strong>{code.name}</strong>
+      </button>
+      <blockquote className="seg-quote" style={{ borderLeftColor: code.color }}>
+        {doc.text.slice(seg.start, seg.end)}
+      </blockquote>
+      <button className="link small" onClick={() => showSegment(id)}>
+        <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} Wörter
+      </button>
+
+      <Field label="Kommentar" hint="Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).">
+        <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder="Kommentar zum Segment …" minRows={3} />
+      </Field>
+
+      {others.length > 0 && (
+        <div className="field">
+          <label className="field-label">Weitere Codes an dieser Stelle</label>
+          <div className="mini-list">
+            {others.map((o) => (
+              <button key={o.id} className="mini-item" onClick={() => select({ kind: 'segment', id: o.id })}>
+                <span className="swatch" style={{ background: project.codes[o.codeId]?.color }} />
+                <span>{project.codes[o.codeId]?.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="inspector-actions column">
+        <button className="small" onClick={() => showSegment(id)}>
+          <Crosshair size={14} /> Im Dokument zeigen
+        </button>
+        <button className="small" onClick={() => A.addAnchorExample(id)} title="Text als Ankerbeispiel in die Codedefinition übernehmen">
+          <Quote size={14} /> Als Ankerbeispiel übernehmen
+        </button>
+        <button className="small" onClick={() => A.changeSegmentCode(id)}>
+          <Tags size={14} /> Anderem Code zuordnen …
+        </button>
+        <button
+          className="small"
+          disabled={!canAdjust}
+          onClick={() => pending && A.setSegmentRange(id, pending.start, pending.end)}
+          title="Zuerst im Dokument den neuen Bereich markieren"
+        >
+          <Scissors size={14} /> Grenzen an Markierung anpassen
+        </button>
+        <button className="small danger-outline" onClick={() => A.removeSegment(id)}>
+          <Trash2 size={14} /> Codierung entfernen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Dokument                                                            */
+/* ------------------------------------------------------------------ */
+
+function DocumentInspector({ id }: { id: ID }) {
+  const project = useProject();
+  const doc = project.documents[id];
+  const segs = segmentsOfDocuments(project.segments).get(id) ?? [];
+  const counts = new Map<ID, number>();
+  for (const s of segs) counts.set(s.codeId, (counts.get(s.codeId) ?? 0) + 1);
+  const top = Array.from(counts.entries())
+    .filter(([cid]) => project.codes[cid])
+    .sort((a, b) => b[1] - a[1]);
+
+  return (
+    <div className="inspector-body">
+      <div className="inspector-kicker">
+        <FileText size={13} /> Dokument
+      </div>
+      <div className="title-row">
+        <NameInput value={doc.name} onCommit={(v) => A.renameDocument(id, v)} />
+      </div>
+      <div className="stats-row">
+        <div>
+          <strong>{splitParagraphs(doc.text).length}</strong>
+          <span>Absätze</span>
+        </div>
+        <div>
+          <strong>{wordCount(doc.text).toLocaleString('de-DE')}</strong>
+          <span>Wörter</span>
+        </div>
+        <div>
+          <strong>{segs.length}</strong>
+          <span>Codierungen</span>
+        </div>
+      </div>
+      <Field label="Dokument-Memo" icon={<StickyNote size={13} />}>
+        <AutoTextarea value={doc.memo} onChange={(v) => A.setDocumentMemo(id, v)} placeholder="Kontext, Interviewsituation, Auffälligkeiten …" minRows={3} />
+      </Field>
+
+      <div className="field">
+        <label className="field-label" title="Fallmerkmale wie Alter, Geschlecht, Gruppe – nützlich für Vergleiche.">
+          Dokumentvariablen
+        </label>
+        <table className="var-table">
+          <tbody>
+            {project.variableNames.map((v) => (
+              <tr key={v}>
+                <th>{v}</th>
+                <td>
+                  <VariableInput value={doc.variables[v] ?? ''} onCommit={(val) => A.setDocumentVariable(id, v, val)} />
+                </td>
+                <td>
+                  <button className="icon-btn small" title={`Variable „${v}“ aus dem Projekt entfernen`} onClick={() => A.removeVariable(v)}>
+                    <X size={12} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button
+          className="link small"
+          onClick={async () => {
+            const n = await promptDialog({ title: 'Neue Dokumentvariable', label: 'Name (z. B. Alter, Geschlecht, Gruppe)' });
+            if (n) A.addVariable(n);
+          }}
+        >
+          <Plus size={13} /> Variable hinzufügen
+        </button>
+      </div>
+
+      <div className="field">
+        <label className="field-label">Codes in diesem Dokument</label>
+        {top.length === 0 ? (
+          <p className="muted small">Noch nicht codiert.</p>
+        ) : (
+          <div className="mini-list">
+            {top.slice(0, 12).map(([cid, n]) => (
+              <button key={cid} className="mini-item" onClick={() => select({ kind: 'code', id: cid })}>
+                <span className="swatch" style={{ background: project.codes[cid].color }} />
+                <span>{project.codes[cid].name}</span>
+                <span className="badge">{n}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="inspector-actions">
+        <button className="small" onClick={() => openDocument(id)}>
+          <FileText size={14} /> Öffnen
+        </button>
+        <button className="small" onClick={() => editDocumentText(id)}>
+          <FileEdit size={14} /> Text bearbeiten
+        </button>
+        <button className="small danger-outline" onClick={() => A.deleteDocumentInteractive(id)}>
+          <Trash2 size={14} /> Löschen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function VariableInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+  const [local, setLocal] = useState(value);
+  const [focused, setFocused] = useState(false);
+  return (
+    <input
+      value={focused ? local : value}
+      onFocus={() => {
+        setLocal(value);
+        setFocused(true);
+      }}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        if (local !== value) onCommit(local);
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Projekt                                                             */
+/* ------------------------------------------------------------------ */
+
+function ProjectInspector() {
+  const project = useProject();
+  const docs = Object.keys(project.documents).length;
+  const codes = Object.keys(project.codes).length;
+  const segs = Object.keys(project.segments).length;
+  const defined = Object.values(project.codes).filter((c) => c.description.trim()).length;
+  return (
+    <div className="inspector-body">
+      <div className="inspector-kicker">
+        <Info size={13} /> Projekt
+      </div>
+      <div className="title-row">
+        <NameInput value={project.name} onCommit={A.renameProject} />
+      </div>
+      <div className="stats-row">
+        <div>
+          <strong>{docs}</strong>
+          <span>Dokumente</span>
+        </div>
+        <div>
+          <strong>{codes}</strong>
+          <span>Codes</span>
+        </div>
+        <div>
+          <strong>{segs}</strong>
+          <span>Segmente</span>
+        </div>
+      </div>
+      {codes > 0 && (
+        <div className="progress-block" title="Anteil der Codes mit ausgefüllter Definition (Codierleitfaden)">
+          <div className="row-between small">
+            <span>Codes mit Definition</span>
+            <span>
+              {defined} / {codes}
+            </span>
+          </div>
+          <div className="progress">
+            <div style={{ width: `${(defined / codes) * 100}%` }} />
+          </div>
+          {defined < codes && (
+            <button className="link small" onClick={() => setView('codebook')}>
+              Fehlende Definitionen im Codebuch ergänzen →
+            </button>
+          )}
+        </div>
+      )}
+      <Field label="Forschungsfrage / Projektmemo" icon={<StickyNote size={13} />}>
+        <AutoTextarea value={project.memo} onChange={A.setProjectMemo} placeholder="Forschungsfrage, Methode, Sampling, Notizen …" minRows={5} />
+      </Field>
+
+      <div className="help-card">
+        <h3>So geht's</h3>
+        <ol>
+          <li>
+            <strong>Dokumente importieren</strong> – links oben (DOCX, RTF, TXT …) oder per Drag & Drop.
+          </li>
+          <li>
+            <strong>Codesystem aufbauen</strong> – <kbd>+</kbd> klicken, Namen tippen, <kbd>Enter</kbd> für den nächsten Code,{' '}
+            <kbd>Tab</kbd> macht ihn zum Subcode. Oder eine fertige Gliederung einfügen.
+          </li>
+          <li>
+            <strong>Codieren</strong> – Text markieren, im Schnellfenster Code tippen und <kbd>Enter</kbd>; alternativ Code im Baum
+            anklicken oder Markierung auf den Code ziehen.
+          </li>
+          <li>
+            <strong>Codierleitfaden pflegen</strong> – Definition, Ankerbeispiele und Kodierregeln im Detailbereich oder in der
+            Ansicht „Codebuch“.
+          </li>
+          <li>
+            <strong>Auswerten</strong> – Segmente, Code-Matrix, Überschneidungen, Landkarte.
+          </li>
+        </ol>
+        <button className="link small" onClick={showShortcuts}>
+          Alle Tastenkürzel anzeigen →
+        </button>
+      </div>
+    </div>
+  );
+}

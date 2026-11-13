@@ -1,0 +1,374 @@
+import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
+import type { Code, ID, Project } from '../model/types';
+import { getChildren } from '../model/codeTree';
+import { createEmptyProject, addDocument, sanitizeProject } from '../model/projectOps';
+import { normalizeHex, nextRootColor } from '../model/colors';
+import { nowIso, uid } from '../model/ids';
+import { addSegment } from '../model/segments';
+
+/**
+ * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
+ *  - .qdc  Codebuch (urn:QDA-XML:codebook:1.0)
+ *  - .qdpx Projekt (ZIP mit project.qde + sources/), urn:QDA-XML:project:1.0
+ * Unterstützt von MAXQDA, ATLAS.ti, NVivo, f4analyse, QDA Miner u. a.
+ * Positionen werden in Unicode-Codepoints angegeben (nicht UTF-16).
+ */
+
+const ORIGIN = 'QualiCode 0.1';
+
+/** Text → Bytes; als Uint8Array dieses Realms (wichtig für fflate-Typprüfungen). */
+const u8 = (s: string) => new Uint8Array(strToU8(s));
+const NS_CODEBOOK = 'urn:QDA-XML:codebook:1.0';
+const NS_PROJECT = 'urn:QDA-XML:project:1.0';
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    // in XML 1.0 unzulässige Steuerzeichen entfernen
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+}
+
+const GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+/** Liefert für jede interne ID eine gültige GUID. */
+function guidMapper() {
+  const map = new Map<string, string>();
+  return (id: string) => {
+    let g = map.get(id);
+    if (!g) map.set(id, (g = GUID_RE.test(id) ? id : uid()));
+    return g;
+  };
+}
+
+/** UTF-16-Index → Codepoint-Index */
+export function utf16ToCodePoint(text: string, index: number): number {
+  let cp = 0;
+  for (let i = 0; i < index && i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) i++;
+    cp++;
+  }
+  return cp;
+}
+
+/** Codepoint-Index → UTF-16-Index */
+export function codePointToUtf16(text: string, cpIndex: number): number {
+  let cp = 0;
+  let i = 0;
+  while (i < text.length && cp < cpIndex) {
+    const c = text.charCodeAt(i);
+    i += c >= 0xd800 && c <= 0xdbff ? 2 : 1;
+    cp++;
+  }
+  return i;
+}
+
+/** Ausführliche Beschreibung inkl. Ankerbeispiel und Kodierregeln (für Programme ohne eigene Felder). */
+function codeDescription(c: Code): string {
+  const parts: string[] = [];
+  if (c.description.trim()) parts.push(c.description.trim());
+  if (c.anchorExamples.trim()) parts.push(`Ankerbeispiel(e):\n${c.anchorExamples.trim()}`);
+  if (c.codingRules.trim()) parts.push(`Kodierregeln:\n${c.codingRules.trim()}`);
+  return parts.join('\n\n');
+}
+
+function codesXml(project: Project, guid: (id: string) => string, indent: string, withNotes = false): string {
+  const walk = (parentId: ID | null, ind: string): string =>
+    getChildren(project.codes, parentId)
+      .map((c) => {
+        const desc = codeDescription(c);
+        const kids = walk(c.id, ind + '  ');
+        const note = withNotes && c.memo.trim() ? `${ind}  <NoteRef targetGUID="${guid(`memo:${c.id}`)}"/>\n` : '';
+        const inner = (desc ? `${ind}  <Description>${esc(desc)}</Description>\n` : '') + kids + note;
+        const attrs = `guid="${guid(c.id)}" name="${esc(c.name)}" isCodable="true" color="${normalizeHex(c.color).toUpperCase()}"`;
+        return inner ? `${ind}<Code ${attrs}>\n${inner}${ind}</Code>\n` : `${ind}<Code ${attrs}/>\n`;
+      })
+      .join('');
+  return walk(null, indent);
+}
+
+export function exportQdc(project: Project): string {
+  const guid = guidMapper();
+  return (
+    `<?xml version="1.0" encoding="utf-8"?>\n` +
+    `<CodeBook xmlns="${NS_CODEBOOK}" origin="${ORIGIN}">\n` +
+    `  <Codes>\n${codesXml(project, guid, '    ')}  </Codes>\n` +
+    `</CodeBook>\n`
+  );
+}
+
+export function exportQdpx(project: Project): Uint8Array {
+  const guid = guidMapper();
+  const userGuid = guid(`user:${project.author || 'default'}`);
+  const files: Record<string, Uint8Array> = {};
+  const sources: string[] = [];
+  const notes: string[] = [];
+  const now = nowIso();
+  const docs = Object.values(project.documents).sort((a, b) => a.order - b.order);
+
+  for (const d of docs) {
+    const g = guid(d.id);
+    files[`sources/${g}.txt`] = u8(d.text);
+    const segs = Object.values(project.segments)
+      .filter((s) => s.documentId === d.id && project.codes[s.codeId])
+      .sort((a, b) => a.start - b.start);
+    const sel = segs
+      .map((s) => {
+        const start = utf16ToCodePoint(d.text, s.start);
+        const end = utf16ToCodePoint(d.text, s.end);
+        const name = esc(d.text.slice(s.start, Math.min(s.end, s.start + 60)).replace(/\s+/g, ' '));
+        const desc = s.comment.trim() ? `        <Description>${esc(s.comment.trim())}</Description>\n` : '';
+        return (
+          `      <PlainTextSelection guid="${guid(s.id)}" name="${name}" startPosition="${start}" endPosition="${end}" creatingUser="${userGuid}" creationDateTime="${s.createdAt || now}">\n` +
+          desc +
+          `        <Coding guid="${uid()}" creatingUser="${userGuid}" creationDateTime="${s.createdAt || now}">\n` +
+          `          <CodeRef targetGUID="${guid(s.codeId)}"/>\n` +
+          `        </Coding>\n` +
+          `      </PlainTextSelection>\n`
+        );
+      })
+      .join('');
+    const varValues = project.variableNames
+      .filter((v) => d.variables[v] !== undefined && d.variables[v] !== '')
+      .map(
+        (v) =>
+          `      <VariableValue>\n        <VariableRef targetGUID="${guid(`var:${v}`)}"/>\n        <TextValue>${esc(d.variables[v])}</TextValue>\n      </VariableValue>\n`,
+      )
+      .join('');
+    const noteRef = d.memo.trim() ? `      <NoteRef targetGUID="${guid(`memo:${d.id}`)}"/>\n` : '';
+    if (d.memo.trim()) notes.push(noteXml(guid(`memo:${d.id}`), `Memo: ${d.name}`, d.memo, userGuid, now));
+    sources.push(
+      `    <TextSource guid="${g}" name="${esc(d.name)}" plainTextPath="internal://${g}.txt" creatingUser="${userGuid}" creationDateTime="${d.createdAt || now}">\n` +
+        sel +
+        varValues +
+        noteRef +
+        `    </TextSource>\n`,
+    );
+  }
+  for (const c of Object.values(project.codes)) {
+    if (c.memo.trim()) notes.push(noteXml(guid(`memo:${c.id}`), `Code-Memo: ${c.name}`, c.memo, userGuid, now));
+  }
+  if (project.memo.trim()) notes.push(noteXml(guid('memo:project'), 'Projektmemo', project.memo, userGuid, now));
+
+  const variables = project.variableNames.length
+    ? `  <Variables>\n${project.variableNames.map((v) => `    <Variable guid="${guid(`var:${v}`)}" name="${esc(v)}" typeOfVariable="Text"/>\n`).join('')}  </Variables>\n`
+    : '';
+
+  const xml =
+    `<?xml version="1.0" encoding="utf-8"?>\n` +
+    `<Project xmlns="${NS_PROJECT}" name="${esc(project.name)}" origin="${ORIGIN}" creatingUserGUID="${userGuid}" creationDateTime="${project.createdAt}" modifiedDateTime="${project.updatedAt}">\n` +
+    `  <Users>\n    <User guid="${userGuid}" name="${esc(project.author || 'QualiCode')}"/>\n  </Users>\n` +
+    `  <CodeBook>\n    <Codes>\n${codesXml(project, guid, '      ', true)}    </Codes>\n  </CodeBook>\n` +
+    variables +
+    (sources.length ? `  <Sources>\n${sources.join('')}  </Sources>\n` : '') +
+    (notes.length ? `  <Notes>\n${notes.join('')}  </Notes>\n` : '') +
+    (project.memo.trim() ? `  <Description>${esc(project.memo.trim())}</Description>\n` : '') +
+    `</Project>\n`;
+  files['project.qde'] = u8(xml);
+  return zipSync(files, { level: 6 });
+}
+
+function noteXml(guid: string, name: string, text: string, user: string, time: string): string {
+  return `    <Note guid="${guid}" name="${esc(name)}" creatingUser="${user}" creationDateTime="${time}">\n      <PlainTextContent>${esc(text)}</PlainTextContent>\n    </Note>\n`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Import                                                              */
+/* ------------------------------------------------------------------ */
+
+function children(el: Element, localName: string): Element[] {
+  return Array.from(el.children).filter((c) => c.localName === localName);
+}
+function child(el: Element, localName: string): Element | undefined {
+  return children(el, localName)[0];
+}
+function textOf(el: Element | undefined): string {
+  return el?.textContent?.trim() ?? '';
+}
+
+function parseXml(xml: string): Document {
+  const doc = new DOMParser().parseFromString(xml.replace(/^﻿/, ''), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Die XML-Datei ist fehlerhaft.');
+  return doc;
+}
+
+/** Zerlegt eine REFI-Beschreibung wieder in Definition / Ankerbeispiel / Kodierregeln. */
+function splitDescription(desc: string): Pick<Code, 'description' | 'anchorExamples' | 'codingRules'> {
+  const anchorIdx = desc.indexOf('Ankerbeispiel(e):\n');
+  const rulesIdx = desc.indexOf('Kodierregeln:\n');
+  if (anchorIdx < 0 && rulesIdx < 0) return { description: desc, anchorExamples: '', codingRules: '' };
+  const cut = [anchorIdx, rulesIdx].filter((i) => i >= 0);
+  const descEnd = Math.min(...cut);
+  const anchor = anchorIdx >= 0 ? desc.slice(anchorIdx + 18, rulesIdx > anchorIdx ? rulesIdx : undefined).trim() : '';
+  const rules = rulesIdx >= 0 ? desc.slice(rulesIdx + 14, anchorIdx > rulesIdx ? anchorIdx : undefined).trim() : '';
+  return { description: desc.slice(0, descEnd).trim(), anchorExamples: anchor, codingRules: rules };
+}
+
+/** Liest <Codes> rekursiv in das Projekt ein. Gibt Map GUID → Code-ID zurück. */
+function readCodes(project: Project, codesEl: Element | undefined, notes: Map<string, string>): Map<string, ID> {
+  const map = new Map<string, ID>();
+  if (!codesEl) return map;
+  const t = nowIso();
+  const walk = (parent: Element, parentId: ID | null) => {
+    children(parent, 'Code').forEach((el, i) => {
+      const guid = el.getAttribute('guid') ?? uid();
+      const id = GUID_RE.test(guid) && !project.codes[guid] ? guid : uid();
+      const parentColor = parentId ? project.codes[parentId].color : undefined;
+      const color = el.getAttribute('color')
+        ? normalizeHex(el.getAttribute('color'))
+        : parentColor ?? nextRootColor(getChildren(project.codes, null).map((c) => c.color));
+      const memo = children(el, 'NoteRef')
+        .map((n) => notes.get(n.getAttribute('targetGUID') ?? '') ?? '')
+        .filter(Boolean)
+        .join('\n\n');
+      project.codes[id] = {
+        id,
+        name: el.getAttribute('name') || 'Code',
+        parentId,
+        order: i,
+        color,
+        ...splitDescription(textOf(child(el, 'Description'))),
+        memo,
+        createdAt: t,
+        updatedAt: t,
+      };
+      map.set(guid, id);
+      walk(el, id);
+    });
+  };
+  walk(codesEl, null);
+  return map;
+}
+
+export interface QdcImport {
+  project: Project;
+  count: number;
+}
+
+/** Liest ein REFI-Codebuch (.qdc) in ein temporäres Projekt (nur Codes). */
+export function importQdc(xml: string): QdcImport {
+  const doc = parseXml(xml);
+  const root = doc.documentElement;
+  const codes = root.localName === 'CodeBook' ? child(root, 'Codes') : child(child(root, 'CodeBook') ?? root, 'Codes');
+  if (!codes) throw new Error('Kein Codebuch (<Codes>) in der Datei gefunden.');
+  const p = createEmptyProject('Codebuch');
+  const map = readCodes(p, codes, new Map());
+  return { project: p, count: map.size };
+}
+
+/** Importiert ein REFI-QDA-Projekt (.qdpx). Unterstützt Textquellen. */
+export function importQdpx(data: Uint8Array): { project: Project; warnings: string[] } {
+  const files = unzipSync(data);
+  const qdeName = Object.keys(files).find((n) => n.toLowerCase().endsWith('.qde'));
+  if (!qdeName) throw new Error('Die QDPX-Datei enthält keine project.qde.');
+  const doc = parseXml(strFromU8(files[qdeName]));
+  const root = doc.documentElement;
+  if (root.localName !== 'Project') throw new Error('Unbekanntes Format (kein <Project>).');
+  const warnings: string[] = [];
+  const project = createEmptyProject(root.getAttribute('name') || 'Importiertes Projekt');
+
+  const notes = new Map<string, string>();
+  const notesEl = child(root, 'Notes');
+  if (notesEl)
+    for (const n of children(notesEl, 'Note'))
+      notes.set(n.getAttribute('guid') ?? '', textOf(child(n, 'PlainTextContent')) || textOf(child(n, 'Description')));
+
+  const codeMap = readCodes(project, child(child(root, 'CodeBook') ?? root, 'Codes'), notes);
+
+  const varNames = new Map<string, string>();
+  const varsEl = child(root, 'Variables');
+  if (varsEl)
+    for (const v of children(varsEl, 'Variable')) {
+      const name = v.getAttribute('name') ?? 'Variable';
+      varNames.set(v.getAttribute('guid') ?? '', name);
+      if (!project.variableNames.includes(name)) project.variableNames.push(name);
+    }
+
+  const fileByPath = (path: string): Uint8Array | undefined => {
+    const rel = path.replace(/^internal:\/\//, '');
+    const candidates = [rel, `sources/${rel}`, `Sources/${rel}`];
+    for (const c of candidates) if (files[c]) return files[c];
+    const lower = rel.toLowerCase();
+    const key = Object.keys(files).find((k) => k.toLowerCase().endsWith(lower));
+    return key ? files[key] : undefined;
+  };
+
+  const sourcesEl = child(root, 'Sources');
+  let skipped = 0;
+  if (sourcesEl) {
+    for (const src of Array.from(sourcesEl.children)) {
+      if (src.localName !== 'TextSource') {
+        skipped++;
+        continue;
+      }
+      let text = textOf(child(src, 'PlainTextContent'));
+      const path = src.getAttribute('plainTextPath');
+      if (!text && path) {
+        const f = fileByPath(path);
+        if (f) text = strFromU8(f).replace(/^﻿/, '');
+      }
+      if (!text) {
+        warnings.push(`Quelle „${src.getAttribute('name')}“ ohne lesbaren Text übersprungen.`);
+        continue;
+      }
+      // Positionen beziehen sich auf den Originaltext → Zeilenumbrüche erst nach Umrechnung normalisieren
+      const original = text;
+      const d = addDocument(project, src.getAttribute('name') || 'Dokument', '');
+      const memo = children(src, 'NoteRef')
+        .map((n) => notes.get(n.getAttribute('targetGUID') ?? '') ?? '')
+        .filter(Boolean)
+        .join('\n\n');
+      const descr = textOf(child(src, 'Description'));
+      d.memo = [descr, memo].filter(Boolean).join('\n\n');
+      for (const vv of children(src, 'VariableValue')) {
+        const name = varNames.get(child(vv, 'VariableRef')?.getAttribute('targetGUID') ?? '');
+        if (!name) continue;
+        const valEl = Array.from(vv.children).find((c) => c.localName.endsWith('Value'));
+        d.variables[name] = textOf(valEl);
+      }
+      // \r\n → \n mit Positionsabbildung
+      const { normalized, map } = normalizeNewlines(original);
+      d.text = normalized;
+      for (const sel of children(src, 'PlainTextSelection')) {
+        const s16 = codePointToUtf16(original, Number(sel.getAttribute('startPosition') ?? 0));
+        const e16 = codePointToUtf16(original, Number(sel.getAttribute('endPosition') ?? 0));
+        const start = map(s16);
+        const end = map(e16);
+        const comment = textOf(child(sel, 'Description'));
+        for (const coding of children(sel, 'Coding')) {
+          const ref = child(coding, 'CodeRef')?.getAttribute('targetGUID') ?? '';
+          const codeId = codeMap.get(ref);
+          if (codeId && end > start) addSegment(project.segments, d.id, codeId, start, end, comment);
+        }
+      }
+    }
+  }
+  if (skipped) warnings.push(`${skipped} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.`);
+  const projDesc = textOf(child(root, 'Description'));
+  if (projDesc) project.memo = projDesc;
+  return { project: sanitizeProject(project), warnings };
+}
+
+function normalizeNewlines(text: string): { normalized: string; map: (i: number) => number } {
+  if (!text.includes('\r')) return { normalized: text, map: (i) => i };
+  const offsets = new Int32Array(text.length + 1);
+  let out = '';
+  let removed = 0;
+  for (let i = 0; i < text.length; i++) {
+    offsets[i] = i - removed;
+    const c = text[i];
+    if (c === '\r') {
+      if (text[i + 1] === '\n') {
+        removed++;
+        continue;
+      }
+      out += '\n';
+      continue;
+    }
+    out += c;
+  }
+  offsets[text.length] = text.length - removed;
+  return { normalized: out, map: (i) => offsets[Math.max(0, Math.min(i, text.length))] };
+}

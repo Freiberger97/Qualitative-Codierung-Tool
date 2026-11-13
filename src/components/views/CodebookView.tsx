@@ -1,0 +1,255 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, ChevronDown, ChevronRight, Download, ListTree, Plus, Search, AlertCircle, Printer, Columns3 } from 'lucide-react';
+import type { ID } from '../../model/types';
+import { visibleRows } from '../../model/codeTree';
+import { useStore, select, toggleCollapsed } from '../../store/store';
+import { useProject, useFrequencies, treeIndex } from '../../store/derived';
+import * as A from '../../store/actions';
+import { AutoTextarea } from '../common/AutoTextarea';
+import { openMenuAt } from '../common/Menu';
+import { exportCodebook, printCodebook } from '../../store/exportActions';
+import { openOutlineImport } from '../codes/OutlineImport';
+import { openCodeMenu } from '../codes/codeMenu';
+import { loadUiPref, saveUiPref } from '../../io/persistence';
+
+type Col = 'description' | 'anchorExamples' | 'codingRules' | 'memo';
+const COLS: { key: Col; label: string; placeholder: string }[] = [
+  { key: 'description', label: 'Definition', placeholder: 'Definition fehlt' },
+  { key: 'anchorExamples', label: 'Ankerbeispiel(e)', placeholder: '—' },
+  { key: 'codingRules', label: 'Kodierregeln / Abgrenzung', placeholder: '—' },
+  { key: 'memo', label: 'Memo', placeholder: '—' },
+];
+
+/** Codierleitfaden: das gesamte Kategoriensystem als bearbeitbare Tabelle. */
+export function CodebookView() {
+  const project = useProject();
+  const freqs = useFrequencies();
+  const collapsed = useStore((s) => s.collapsed);
+  const showNumbers = useStore((s) => s.showNumbers);
+  const selection = useStore((s) => s.selection);
+  const [filter, setFilter] = useState('');
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [cols, setCols] = useState<Record<Col, boolean>>(() =>
+    loadUiPref('global', 'codebookCols', { description: true, anchorExamples: true, codingRules: true, memo: false }),
+  );
+  const [newRoot, setNewRoot] = useState('');
+
+  const collapsedSet = useMemo(() => new Set(Object.keys(collapsed)), [collapsed]);
+  const rows = useMemo(() => {
+    let r = visibleRows(project.codes, collapsedSet, filter, treeIndex(project.codes));
+    if (onlyMissing) r = r.filter((x) => !x.code.description.trim());
+    return r;
+  }, [project.codes, collapsedSet, filter, onlyMissing]);
+
+  const all = Object.values(project.codes);
+  const defined = all.filter((c) => c.description.trim()).length;
+  const withAnchor = all.filter((c) => c.anchorExamples.trim()).length;
+  const activeCols = COLS.filter((c) => cols[c.key]);
+  const selectedId = selection?.kind === 'code' ? selection.id : null;
+  const gridTemplate = `minmax(240px, 1.1fr) ${activeCols.map((c) => (c.key === 'description' ? 'minmax(220px, 1.4fr)' : 'minmax(170px, 1fr)')).join(' ')} 64px`;
+  const minWidth = 240 + activeCols.reduce((n, c) => n + (c.key === 'description' ? 220 : 170), 0) + 64;
+
+  const toggleCol = (k: Col) => {
+    const next = { ...cols, [k]: !cols[k] };
+    setCols(next);
+    saveUiPref('global', 'codebookCols', next);
+  };
+
+  const exportMenu = (el: HTMLElement) =>
+    openMenuAt(
+      el,
+      [
+        { header: 'Codierleitfaden exportieren' },
+        { label: 'Word-Dokument (.doc)', onClick: () => exportCodebook('word') },
+        { label: 'HTML', onClick: () => exportCodebook('html') },
+        { label: 'Markdown', onClick: () => exportCodebook('md') },
+        { label: 'Tabelle (CSV/Excel)', onClick: () => exportCodebook('csv') },
+        { label: 'Gliederung (TXT)', onClick: () => exportCodebook('txt') },
+        { label: 'REFI-QDA-Codebuch (.qdc)', onClick: () => exportCodebook('qdc') },
+        { divider: true },
+        { label: 'Drucken / als PDF speichern …', icon: <Printer size={15} />, onClick: printCodebook },
+      ],
+      'right',
+    );
+
+  const colMenu = (el: HTMLElement) =>
+    openMenuAt(
+      el,
+      [
+        { header: 'Spalten' },
+        ...COLS.map((c) => ({
+          label: `${cols[c.key] ? '✓ ' : '   '}${c.label}`,
+          onClick: () => toggleCol(c.key),
+        })),
+      ],
+      'right',
+    );
+
+  return (
+    <div className="view codebook-view">
+      <div className="view-toolbar">
+        <div className="toolbar-title">
+          <BookOpen size={18} className="accent" />
+          <div>
+            <h2>Codierleitfaden</h2>
+            <span className="muted small">
+              {all.length} Kategorien · {defined} mit Definition · {withAnchor} mit Ankerbeispiel
+            </span>
+          </div>
+        </div>
+        <div className="toolbar-group">
+          <div className="search-box inline">
+            <Search size={14} />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Kategorien filtern …" />
+          </div>
+          <button
+            className={`small ${onlyMissing ? 'toggled-btn' : ''}`}
+            onClick={() => setOnlyMissing(!onlyMissing)}
+            title="Nur Kategorien ohne Definition anzeigen"
+          >
+            <AlertCircle size={14} /> Ohne Definition ({all.length - defined})
+          </button>
+          <button className="small" onClick={(e) => colMenu(e.currentTarget)}>
+            <Columns3 size={14} /> Spalten
+          </button>
+          <button className="small" onClick={() => openOutlineImport(selectedId)}>
+            <ListTree size={14} /> Gliederung einfügen
+          </button>
+          <button className="small primary" onClick={(e) => exportMenu(e.currentTarget)}>
+            <Download size={14} /> Export
+          </button>
+        </div>
+      </div>
+      <div className="view-scroll">
+        <div className="codebook-table" style={{ gridTemplateColumns: gridTemplate, minWidth }} role="table">
+          <div className="cb-head" role="row">
+            <div role="columnheader">Kategorie</div>
+            {activeCols.map((c) => (
+              <div key={c.key} role="columnheader">
+                {c.label}
+              </div>
+            ))}
+            <div role="columnheader" className="num" title="Codierte Segmente (inkl. Subcodes)">
+              n
+            </div>
+          </div>
+          {rows.map((r) => {
+            const c = r.code;
+            const f = freqs.get(c.id);
+            const isCollapsed = !!collapsed[c.id];
+            return (
+              <div
+                key={c.id}
+                className={`cb-row depth-${Math.min(r.depth, 4)} ${selectedId === c.id ? 'selected' : ''}`}
+                role="row"
+                onClick={() => select({ kind: 'code', id: c.id })}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openCodeMenu(c.id, e.clientX, e.clientY);
+                }}
+              >
+                <div className="cb-name" style={{ paddingLeft: 8 + r.depth * 18 }} role="cell">
+                  {r.hasChildren ? (
+                    <button
+                      className="twisty"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCollapsed(c.id);
+                      }}
+                      aria-label={isCollapsed ? 'Ausklappen' : 'Einklappen'}
+                    >
+                      {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  ) : (
+                    <span className="twisty-spacer" />
+                  )}
+                  <span className="swatch" style={{ background: c.color }} />
+                  {showNumbers && <span className="code-number">{r.number}</span>}
+                  <CodeNameCell id={c.id} name={c.name} />
+                </div>
+                {activeCols.map((col) => (
+                  <div key={col.key} role="cell" className={`cb-cell ${col.key} ${col.key === 'description' && !c.description.trim() ? 'missing' : ''}`}>
+                    <AutoTextarea
+                      key={c.id + col.key}
+                      value={c[col.key]}
+                      onChange={(v) => A.setCodeField(c.id, col.key, v)}
+                      placeholder={col.placeholder}
+                      minRows={1}
+                      ariaLabel={`${col.label} von ${c.name}`}
+                    />
+                  </div>
+                ))}
+                <div className="num" role="cell" title={`${f?.own ?? 0} direkt, ${f?.total ?? 0} inkl. Subcodes`}>
+                  {r.hasChildren ? (
+                    <>
+                      {f?.own ?? 0}
+                      <span className="muted small"> ({f?.total ?? 0})</span>
+                    </>
+                  ) : (
+                    f?.own ?? 0
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <div className="cb-add">
+            <Plus size={14} />
+            <input
+              value={newRoot}
+              placeholder="Neue Hauptkategorie … (Enter)"
+              onChange={(e) => setNewRoot(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newRoot.trim()) {
+                  A.createCode({ name: newRoot.trim(), edit: false });
+                  setNewRoot('');
+                }
+              }}
+            />
+          </div>
+        </div>
+        {rows.length === 0 && all.length > 0 && <p className="muted pad center">Keine passenden Kategorien.</p>}
+      </div>
+    </div>
+  );
+}
+
+function CodeNameCell({ id, name }: { id: ID; name: string }) {
+  const [local, setLocal] = useState(name);
+  const [focused, setFocused] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const value = focused ? local : name;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className="cb-name-input"
+      value={value}
+      onFocus={() => {
+        setLocal(name);
+        setFocused(true);
+      }}
+      onChange={(e) => setLocal(e.target.value.replace(/\n/g, ' '))}
+      onBlur={() => {
+        setFocused(false);
+        if (local.trim() && local !== name) A.renameCode(id, local);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          (e.target as HTMLTextAreaElement).blur();
+        }
+        if (e.key === 'Escape') {
+          setLocal(name);
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+      aria-label="Kategoriename"
+    />
+  );
+}

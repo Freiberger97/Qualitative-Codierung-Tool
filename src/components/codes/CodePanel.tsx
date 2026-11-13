@@ -1,0 +1,614 @@
+import { memo, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import {
+  Plus,
+  ListTree,
+  MoreHorizontal,
+  ChevronRight,
+  ChevronDown,
+  Search,
+  X,
+  CornerDownRight,
+  StickyNote,
+  ChevronsUpDown,
+  ChevronsDownUp,
+  Hash,
+  ArrowUpAZ,
+  FileUp,
+  ClipboardCopy,
+  Highlighter,
+  Layers,
+} from 'lucide-react';
+import type { Code, ID } from '../../model/types';
+import { visibleRows, getChildren, isDescendant, type FlatCode } from '../../model/codeTree';
+import {
+  useStore,
+  select,
+  toggleCollapsed,
+  replaceCollapsed,
+  setCollapsedAll,
+  setGlobalPref,
+  setPending,
+  toast,
+} from '../../store/store';
+import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
+import * as A from '../../store/actions';
+import { openMenuAt } from '../common/Menu';
+import { openCodeMenu } from './codeMenu';
+import { openColorMenu } from './ColorMenu';
+import { openOutlineImport } from './OutlineImport';
+import { importCodebookQdc } from '../../store/exportActions';
+import { CODE_MIME, SELECTION_MIME, dragState } from '../dnd';
+import { copyToClipboard } from '../../io/download';
+import { toOutlineText } from '../../model/outline';
+import type { CodeFrequency } from '../../model/stats';
+
+type DropPos = 'before' | 'after' | 'inside' | 'apply';
+
+/* ------------------------------------------------------------------ */
+/* Inline-Editor                                                       */
+/* ------------------------------------------------------------------ */
+
+function NameEditor({ code }: { code: Code }) {
+  const [value, setValue] = useState(code.name === 'Neuer Code' && A.freshCodes.has(code.id) ? '' : code.name);
+  const ref = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+
+  const finish = (name: string | null) => {
+    if (done.current) return 'kept';
+    done.current = true;
+    return A.finishEditing(code.id, name);
+  };
+
+  const refocusTree = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.code-tree')?.focus());
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const wasFresh = A.freshCodes.has(code.id);
+      const res = finish(value);
+      if (res === 'kept' && wasFresh && value.trim()) A.createSiblingAfter(code.id);
+      else refocusTree();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finish(A.freshCodes.has(code.id) ? null : code.name);
+      refocusTree();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      A.editIndent(code.id, value, e.shiftKey ? 'out' : 'in');
+      requestAnimationFrame(() => ref.current?.focus());
+    }
+  };
+
+  return (
+    <input
+      ref={ref}
+      className="name-input"
+      value={value}
+      placeholder="Codename eingeben …"
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={onKeyDown}
+      onBlur={() => finish(value)}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      aria-label="Codename"
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Zeile                                                               */
+/* ------------------------------------------------------------------ */
+
+interface RowProps {
+  row: FlatCode;
+  selected: boolean;
+  editing: boolean;
+  collapsed: boolean;
+  freq: CodeFrequency | undefined;
+  showNumbers: boolean;
+  pendingActive: boolean;
+  drop: DropPos | null;
+  filtering: boolean;
+  onRowClick: (id: ID) => void;
+  onDragOverRow: (e: DragEvent, row: FlatCode) => void;
+  onDropRow: (e: DragEvent, row: FlatCode) => void;
+}
+
+const CodeRow = memo(function CodeRow(props: RowProps) {
+  const { row, selected, editing, collapsed, freq, showNumbers, pendingActive, drop, filtering } = props;
+  const c = row.code;
+  const count = row.hasChildren && collapsed ? freq?.total ?? 0 : freq?.own ?? 0;
+  const aggregated = row.hasChildren && collapsed;
+  return (
+    <div
+      className={`code-row depth-${Math.min(row.depth, 6)} ${selected ? 'selected' : ''} ${pendingActive ? 'can-apply' : ''} ${
+        drop ? `drop-${drop}` : ''
+      }`}
+      data-code-id={c.id}
+      role="treeitem"
+      aria-level={row.depth + 1}
+      aria-selected={selected}
+      aria-expanded={row.hasChildren ? !collapsed : undefined}
+      draggable={!editing}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(CODE_MIME, c.id);
+        e.dataTransfer.effectAllowed = 'move';
+        dragState.codeId = c.id;
+      }}
+      onDragEnd={() => (dragState.codeId = null)}
+      onDragOver={(e) => props.onDragOverRow(e, row)}
+      onDrop={(e) => props.onDropRow(e, row)}
+      onClick={() => props.onRowClick(c.id)}
+      onDoubleClick={() => useStore.setState({ editingCodeId: c.id })}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        select({ kind: 'code', id: c.id });
+        openCodeMenu(c.id, e.clientX, e.clientY);
+      }}
+      title={c.description ? `${c.name}\n\n${c.description}` : c.name}
+    >
+      <span className="indent" style={{ width: row.depth * 16 }} />
+      {row.hasChildren ? (
+        <button
+          className="twisty"
+          tabIndex={-1}
+          aria-label={collapsed ? 'Ausklappen' : 'Einklappen'}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!filtering) toggleCollapsed(c.id);
+          }}
+        >
+          {collapsed && !filtering ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+        </button>
+      ) : (
+        <span className="twisty-spacer" />
+      )}
+      <button
+        className="swatch-btn"
+        tabIndex={-1}
+        style={{ background: c.color }}
+        aria-label="Farbe ändern"
+        title="Farbe ändern"
+        onClick={(e) => {
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          openColorMenu(c.id, r.left, r.bottom + 4);
+        }}
+      />
+      {showNumbers && <span className="code-number">{row.number}</span>}
+      {editing ? <NameEditor code={c} /> : <span className="code-name">{c.name}</span>}
+      {!editing && c.memo.trim() && (
+        <span className="memo-indicator" title="Hat ein Memo">
+          <StickyNote size={12} />
+        </span>
+      )}
+      {!editing && (
+        <>
+          <span className="row-tools">
+            <button
+              className="icon-btn small"
+              tabIndex={-1}
+              title="Neuer Subcode"
+              aria-label="Neuer Subcode"
+              onClick={(e) => {
+                e.stopPropagation();
+                A.createChild(c.id);
+              }}
+            >
+              <CornerDownRight size={13} />
+            </button>
+            <button
+              className="icon-btn small"
+              tabIndex={-1}
+              title="Weitere Aktionen"
+              aria-label="Weitere Aktionen"
+              onClick={(e) => {
+                e.stopPropagation();
+                select({ kind: 'code', id: c.id });
+                const r = e.currentTarget.getBoundingClientRect();
+                openCodeMenu(c.id, r.left, r.bottom + 2);
+              }}
+            >
+              <MoreHorizontal size={14} />
+            </button>
+          </span>
+          <span
+            className={`badge ${count === 0 ? 'zero' : ''} ${aggregated ? 'aggregated' : ''}`}
+            title={
+              freq
+                ? `${freq.own} Segmente direkt · ${freq.total} inkl. Subcodes · in ${freq.docsTotal} Dokument(en)`
+                : 'Keine Segmente'
+            }
+          >
+            {aggregated && count > 0 ? `Σ ${count}` : count}
+          </span>
+        </>
+      )}
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* Panel                                                               */
+/* ------------------------------------------------------------------ */
+
+export function CodePanel() {
+  const project = useProject();
+  const freqs = useFrequencies();
+  const collapsed = useStore((s) => s.collapsed);
+  const filter = useStore((s) => s.codeFilter);
+  const selection = useStore((s) => s.selection);
+  const editingId = useStore((s) => s.editingCodeId);
+  const showNumbers = useStore((s) => s.showNumbers);
+  const pending = useStore((s) => s.pending);
+  const [drop, setDrop] = useState<{ id: ID | 'root'; pos: DropPos } | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+
+  const collapsedSet = useMemo(() => new Set(Object.keys(collapsed)), [collapsed]);
+  const rows = useMemo(
+    () => visibleRows(project.codes, collapsedSet, filter, treeIndex(project.codes)),
+    [project.codes, collapsedSet, filter],
+  );
+  const selectedId = selection?.kind === 'code' ? selection.id : null;
+  const total = Object.keys(project.codes).length;
+
+  // Ausgewählte Zeile sichtbar halten
+  useEffect(() => {
+    if (!selectedId) return;
+    treeRef.current?.querySelector(`[data-code-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId, rows]);
+
+  const onRowClick = (id: ID) => {
+    const st = useStore.getState();
+    if (st.pending) {
+      A.applyCode(id);
+      select({ kind: 'code', id });
+      return;
+    }
+    select({ kind: 'code', id });
+    treeRef.current?.focus({ preventScroll: true });
+  };
+
+  /* ---------------- Drag & Drop ---------------- */
+
+  const onDragOverRow = (e: DragEvent, row: FlatCode) => {
+    const types = e.dataTransfer.types;
+    if (types.includes(SELECTION_MIME)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (drop?.id !== row.code.id || drop.pos !== 'apply') setDrop({ id: row.code.id, pos: 'apply' });
+      return;
+    }
+    if (!types.includes(CODE_MIME)) return;
+    const dragged = dragState.codeId;
+    if (!dragged) return;
+    if (dragged === row.code.id || isDescendant(project.codes, dragged, row.code.id)) {
+      setDrop(null);
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const y = (e.clientY - rect.top) / rect.height;
+    const pos: DropPos = y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside';
+    if (drop?.id !== row.code.id || drop.pos !== pos) setDrop({ id: row.code.id, pos });
+  };
+
+  const onDropRow = (e: DragEvent, row: FlatCode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const target = row.code;
+    const pos = drop?.id === target.id ? drop.pos : null;
+    setDrop(null);
+    const selData = e.dataTransfer.getData(SELECTION_MIME);
+    if (selData) {
+      try {
+        const sel = JSON.parse(selData) as { documentId: ID; start: number; end: number };
+        A.applyCode(target.id, sel);
+        setPending(null);
+        window.getSelection()?.removeAllRanges();
+        select({ kind: 'code', id: target.id });
+      } catch {
+        /* ignorieren */
+      }
+      return;
+    }
+    const dragged = e.dataTransfer.getData(CODE_MIME) || dragState.codeId;
+    dragState.codeId = null;
+    if (!dragged || !pos || dragged === target.id) return;
+    if (pos === 'inside') {
+      A.moveCodeTo(dragged, target.id);
+      return;
+    }
+    const siblings = getChildren(project.codes, target.parentId ?? null).filter((c) => c.id !== dragged);
+    const idx = siblings.findIndex((c) => c.id === target.id);
+    A.moveCodeTo(dragged, target.parentId ?? null, pos === 'before' ? idx : idx + 1);
+  };
+
+  const onDropRoot = (e: DragEvent) => {
+    const dragged = e.dataTransfer.getData(CODE_MIME) || dragState.codeId;
+    setDrop(null);
+    if (!dragged) return;
+    e.preventDefault();
+    dragState.codeId = null;
+    A.moveCodeTo(dragged, null);
+  };
+
+  /* ---------------- Tastatur ---------------- */
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (editingId) return;
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    const idx = rows.findIndex((r) => r.code.id === selectedId);
+    const cur = idx >= 0 ? rows[idx] : null;
+    const mod = e.ctrlKey || e.metaKey;
+    const go = (i: number) => {
+      const r = rows[Math.max(0, Math.min(rows.length - 1, i))];
+      if (r) select({ kind: 'code', id: r.code.id });
+    };
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        if (e.altKey && cur) A.moveCodeDown(cur.code.id);
+        else go(idx + 1);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        if (e.altKey && cur) A.moveCodeUp(cur.code.id);
+        else go(idx < 0 ? 0 : idx - 1);
+        break;
+      case 'ArrowRight':
+        e.preventDefault();
+        if (cur?.hasChildren) {
+          if (collapsed[cur.code.id]) toggleCollapsed(cur.code.id, false);
+          else go(idx + 1);
+        }
+        break;
+      case 'ArrowLeft':
+        e.preventDefault();
+        if (cur) {
+          if (cur.hasChildren && !collapsed[cur.code.id]) toggleCollapsed(cur.code.id, true);
+          else if (cur.code.parentId) select({ kind: 'code', id: cur.code.parentId });
+        }
+        break;
+      case 'Home':
+        e.preventDefault();
+        go(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        go(rows.length - 1);
+        break;
+      case 'Enter':
+        e.preventDefault();
+        if (useStore.getState().pending && cur) A.applyCode(cur.code.id);
+        else if (mod && cur) A.createChild(cur.code.id);
+        else if (cur) A.createSiblingAfter(cur.code.id);
+        else A.createCode();
+        break;
+      case 'Insert':
+        e.preventDefault();
+        if (cur) A.createChild(cur.code.id);
+        else A.createCode();
+        break;
+      case 'F2':
+        e.preventDefault();
+        if (cur) useStore.setState({ editingCodeId: cur.code.id });
+        break;
+      case 'Tab':
+        if (!cur) return;
+        e.preventDefault();
+        if (e.shiftKey) A.outdentCode(cur.code.id);
+        else A.indentCode(cur.code.id);
+        break;
+      case 'Delete':
+      case 'Backspace':
+        if (cur) {
+          e.preventDefault();
+          void A.deleteCodeInteractive(cur.code.id);
+        }
+        break;
+      case ' ':
+        if (cur?.hasChildren) {
+          e.preventDefault();
+          toggleCollapsed(cur.code.id);
+        }
+        break;
+      case 'Escape':
+        if (useStore.getState().pending) {
+          setPending(null);
+          window.getSelection()?.removeAllRanges();
+        }
+        break;
+      default:
+        if (mod && e.key.toLowerCase() === 'd' && cur) {
+          e.preventDefault();
+          A.duplicateCode(cur.code.id);
+        } else if (mod && e.key.toLowerCase() === 'm' && cur) {
+          e.preventDefault();
+          void A.mergeCodeInteractive(cur.code.id);
+        }
+    }
+  };
+
+  /* ---------------- Menüs ---------------- */
+
+  const allParentIds = () => codePreorder(project.codes).filter((r) => r.hasChildren).map((r) => r.code.id);
+
+  const expandToLevel = (level: number) => {
+    const next: Record<ID, true> = {};
+    for (const r of codePreorder(project.codes)) if (r.hasChildren && r.depth >= level - 1) next[r.code.id] = true;
+    replaceCollapsed(next);
+  };
+
+  const moreMenu = (el: HTMLElement) =>
+    openMenuAt(el, [
+      { header: 'Ansicht' },
+      { label: 'Alle aufklappen', icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll(allParentIds(), false) },
+      { label: 'Alle einklappen', icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(allParentIds(), true) },
+      { label: 'Nur Hauptkategorien', icon: <Layers size={15} />, onClick: () => expandToLevel(1) },
+      { label: 'Bis Ebene 2', icon: <Layers size={15} />, onClick: () => expandToLevel(2) },
+      { label: 'Bis Ebene 3', icon: <Layers size={15} />, onClick: () => expandToLevel(3) },
+      {
+        label: showNumbers ? 'Nummerierung ausblenden' : 'Nummerierung einblenden',
+        icon: <Hash size={15} />,
+        onClick: () => setGlobalPref('showNumbers', !showNumbers),
+      },
+      { divider: true },
+      { header: 'Organisieren' },
+      { label: 'Gliederung einfügen …', icon: <ListTree size={15} />, onClick: () => openOutlineImport(selectedId) },
+      { label: 'Hauptkategorien alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, false) },
+      { label: 'Alle Ebenen alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, true) },
+      { label: 'REFI-QDA-Codebuch importieren …', icon: <FileUp size={15} />, onClick: importCodebookQdc },
+      {
+        label: 'Codesystem als Gliederung kopieren',
+        icon: <ClipboardCopy size={15} />,
+        onClick: async () => {
+          const ok = await copyToClipboard(toOutlineText(A.subtreeOutline(null)));
+          toast(ok ? 'Gliederung kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+        },
+      },
+    ]);
+
+  const pendingText = pending ? project.documents[pending.documentId]?.text.slice(pending.start, pending.end) : '';
+
+  return (
+    <section className="panel code-panel">
+      <div className="panel-header">
+        <h2>
+          Codesystem <span className="count">{total}</span>
+        </h2>
+        <div className="panel-actions">
+          <button
+            className="icon-btn"
+            title="Neuer Code auf oberster Ebene"
+            aria-label="Neuer Code"
+            onClick={() => A.createCode({ parentId: null })}
+          >
+            <Plus size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Neuer Subcode des ausgewählten Codes (Strg+Enter)"
+            aria-label="Neuer Subcode"
+            disabled={!selectedId}
+            onClick={() => selectedId && A.createChild(selectedId)}
+          >
+            <CornerDownRight size={16} />
+          </button>
+          <button className="icon-btn" title="Codes aus Gliederung anlegen" aria-label="Gliederung einfügen" onClick={() => openOutlineImport(selectedId)}>
+            <ListTree size={16} />
+          </button>
+          <button className="icon-btn" title="Weitere Optionen" aria-label="Weitere Optionen" onClick={(e) => moreMenu(e.currentTarget)}>
+            <MoreHorizontal size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="search-box">
+        <Search size={14} />
+        <input
+          value={filter}
+          placeholder="Codes filtern …"
+          onChange={(e) => useStore.setState({ codeFilter: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') useStore.setState({ codeFilter: '' });
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (rows[0]) select({ kind: 'code', id: rows[0].code.id });
+              treeRef.current?.focus();
+            }
+          }}
+        />
+        {filter && (
+          <button className="icon-btn small" onClick={() => useStore.setState({ codeFilter: '' })} aria-label="Filter löschen">
+            <X size={13} />
+          </button>
+        )}
+      </div>
+      {pending && (
+        <div className="apply-banner">
+          <Highlighter size={14} />
+          <span>
+            Code anklicken, um „{pendingText && pendingText.length > 40 ? `${pendingText.slice(0, 40)}…` : pendingText}“ zu codieren
+          </span>
+          <button
+            className="icon-btn small"
+            aria-label="Markierung aufheben"
+            onClick={() => {
+              setPending(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+      <div
+        className={`panel-body code-tree ${drop?.id === 'root' ? 'drop-inside' : ''}`}
+        ref={treeRef}
+        tabIndex={0}
+        role="tree"
+        aria-label="Codesystem"
+        onKeyDown={onKeyDown}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes(CODE_MIME)) {
+            e.preventDefault();
+            if (drop?.id !== 'root') setDrop({ id: 'root', pos: 'inside' });
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null);
+        }}
+        onDrop={onDropRoot}
+      >
+        {total === 0 ? (
+          <div className="empty-hint">
+            <p>
+              <strong>Noch keine Codes.</strong>
+            </p>
+            <p className="muted small">
+              Legen Sie Kategorien deduktiv aus Ihrer Theorie an oder entwickeln Sie sie induktiv beim Lesen des Materials.
+            </p>
+            <button className="primary small" onClick={() => A.createCode()}>
+              <Plus size={14} /> Ersten Code anlegen
+            </button>
+            <button className="small" onClick={() => openOutlineImport(null)}>
+              <ListTree size={14} /> Gliederung einfügen
+            </button>
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="empty-hint muted">Keine Codes passen zu „{filter}“.</div>
+        ) : (
+          rows.map((row) => (
+            <CodeRow
+              key={row.code.id}
+              row={row}
+              selected={row.code.id === selectedId}
+              editing={row.code.id === editingId}
+              collapsed={!!collapsed[row.code.id]}
+              freq={freqs.get(row.code.id)}
+              showNumbers={showNumbers}
+              pendingActive={!!pending}
+              drop={drop?.id === row.code.id ? drop.pos : null}
+              filtering={!!filter.trim()}
+              onRowClick={onRowClick}
+              onDragOverRow={onDragOverRow}
+              onDropRow={onDropRow}
+            />
+          ))
+        )}
+        {total > 0 && <div className="tree-drop-tail" />}
+      </div>
+      <div className="panel-footer tree-hint">
+        <kbd>Enter</kbd> neuer Code · <kbd>Tab</kbd> einrücken · <kbd>⇧Tab</kbd> ausrücken · <kbd>F2</kbd> umbenennen
+      </div>
+    </section>
+  );
+}

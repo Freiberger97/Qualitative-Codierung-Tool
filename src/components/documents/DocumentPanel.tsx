@@ -1,0 +1,320 @@
+import { useState, type DragEvent } from 'react';
+import {
+  FileText,
+  FolderPlus,
+  Upload,
+  ClipboardPaste,
+  ChevronRight,
+  ChevronDown,
+  Folder,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  FileEdit,
+  FolderInput,
+} from 'lucide-react';
+import type { ID, QDocument } from '../../model/types';
+import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../../store/store';
+import { useProject, segmentsOfDocuments } from '../../store/derived';
+import { sortedDocuments, sortedGroups } from '../../model/projectOps';
+import * as A from '../../store/actions';
+import { openMenu, type MenuItem } from '../common/Menu';
+import { promptDialog, openModal, ModalHeader } from '../common/modal';
+import { pickFiles } from '../../io/download';
+import { DOCUMENT_ACCEPT, importDocumentFile } from '../../io/importDocs';
+import { DOC_MIME } from '../dnd';
+
+export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null) {
+  const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
+  if (!list.length) return;
+  const docs: { name: string; text: string }[] = [];
+  for (const f of list) {
+    try {
+      const d = await importDocumentFile(f);
+      if (!d.text.trim()) toast(`„${f.name}“ enthält keinen Text.`, 'error');
+      else docs.push(d);
+    } catch (e) {
+      toast(`${f.name}: ${(e as Error).message}`, 'error', { ms: 6000 });
+    }
+  }
+  if (!docs.length) return;
+  const ids = A.addDocuments(docs, groupId);
+  if (ids[0]) openDocument(ids[0]);
+  toast(docs.length === 1 ? `„${docs[0].name}“ importiert` : `${docs.length} Dokumente importiert`, 'success');
+}
+
+export function newDocumentFromText() {
+  void openModal<{ name: string; text: string }>((close) => <PasteDocument close={close} />).then((res) => {
+    if (!res || !res.text.trim()) return;
+    const [id] = A.addDocuments([{ name: res.name || 'Neues Dokument', text: res.text }]);
+    if (id) openDocument(id);
+  });
+}
+
+function PasteDocument({ close }: { close: (v: { name: string; text: string } | null) => void }) {
+  const [name, setName] = useState('Neues Dokument');
+  const [text, setText] = useState('');
+  return (
+    <>
+      <ModalHeader title="Dokument aus Text erstellen" onClose={() => close(null)} />
+      <div className="modal-body">
+        <label className="field-label">Name</label>
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="field-label">Text (jede Zeile wird ein Absatz)</label>
+        <textarea data-autofocus rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder="Text hier einfügen …" />
+      </div>
+      <div className="modal-footer">
+        <button onClick={() => close(null)}>Abbrechen</button>
+        <button className="primary" disabled={!text.trim()} onClick={() => close({ name, text })}>
+          Erstellen
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function editDocumentText(id: ID) {
+  const doc = useStore.getState().project?.documents[id];
+  if (!doc) return;
+  const segCount = Object.values(useStore.getState().project!.segments).filter((s) => s.documentId === id).length;
+  void openModal<string>((close) => <EditText doc={doc} segCount={segCount} close={close} />).then((text) => {
+    if (text !== null && text !== doc.text) A.setDocumentText(id, text);
+  });
+}
+
+function EditText({ doc, segCount, close }: { doc: QDocument; segCount: number; close: (v: string | null) => void }) {
+  const [text, setText] = useState(doc.text);
+  return (
+    <>
+      <ModalHeader title={`Text bearbeiten: ${doc.name}`} onClose={() => close(null)} />
+      <div className="modal-body">
+        {segCount > 0 && (
+          <p className="hint warn">
+            Das Dokument hat {segCount} codierte Segmente. Ihre Positionen werden automatisch angepasst; Codierungen in
+            gelöschten Passagen entfallen.
+          </p>
+        )}
+        <textarea data-autofocus className="mono" rows={20} value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <div className="modal-footer">
+        <button onClick={() => close(null)}>Abbrechen</button>
+        <button className="primary" onClick={() => close(text)}>
+          Speichern
+        </button>
+      </div>
+    </>
+  );
+}
+
+
+export function DocumentPanel() {
+  const project = useProject();
+  const activeId = useStore((s) => s.activeDocumentId);
+  const collapsedGroups = useStore((s) => s.collapsedGroups);
+  const selection = useStore((s) => s.selection);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const byDoc = segmentsOfDocuments(project.segments);
+  const groups = sortedGroups(project);
+  const ungrouped = sortedDocuments(project, null);
+  const total = Object.keys(project.documents).length;
+
+  const docMenu = (doc: QDocument, x: number, y: number) => {
+    const items: MenuItem[] = [
+      {
+        label: 'Umbenennen …',
+        icon: <Pencil size={15} />,
+        onClick: async () => {
+          const n = await promptDialog({ title: 'Dokument umbenennen', initial: doc.name });
+          if (n) A.renameDocument(doc.id, n);
+        },
+      },
+      { label: 'Text bearbeiten …', icon: <FileEdit size={15} />, onClick: () => editDocumentText(doc.id) },
+      { divider: true },
+      { header: 'Verschieben nach' },
+      ...(doc.groupId
+        ? [{ label: 'Ohne Gruppe', icon: <FolderInput size={15} />, onClick: () => A.moveDocument(doc.id, null) } as MenuItem]
+        : []),
+      ...groups
+        .filter((g) => g.id !== doc.groupId)
+        .map((g) => ({ label: g.name, icon: <Folder size={15} />, onClick: () => A.moveDocument(doc.id, g.id) }) as MenuItem),
+      {
+        label: 'Neue Gruppe …',
+        icon: <FolderPlus size={15} />,
+        onClick: async () => {
+          const n = await promptDialog({ title: 'Neue Dokumentgruppe', initial: 'Neue Gruppe' });
+          if (!n) return;
+          const gid = A.addGroup(n);
+          if (gid) A.moveDocument(doc.id, gid);
+        },
+      },
+      { divider: true },
+      { label: 'Löschen …', icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteDocumentInteractive(doc.id) },
+    ];
+    openMenu({ x, y }, items);
+  };
+
+  const groupMenu = (gid: ID, x: number, y: number) => {
+    const g = project.documentGroups[gid];
+    openMenu({ x, y }, [
+      {
+        label: 'Dokumente importieren …',
+        icon: <Upload size={15} />,
+        onClick: () => importDocumentsInteractive(undefined, gid),
+      },
+      {
+        label: 'Umbenennen …',
+        icon: <Pencil size={15} />,
+        onClick: async () => {
+          const n = await promptDialog({ title: 'Gruppe umbenennen', initial: g.name });
+          if (n) A.renameGroup(gid, n);
+        },
+      },
+      { label: 'Gruppe löschen …', icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteGroupInteractive(gid) },
+    ]);
+  };
+
+  const onDrop = (e: DragEvent, groupId: ID | null, index?: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(null);
+    const docId = e.dataTransfer.getData(DOC_MIME);
+    if (docId) {
+      A.moveDocument(docId, groupId, index);
+      return;
+    }
+    if (e.dataTransfer.files.length) void importDocumentsInteractive(Array.from(e.dataTransfer.files), groupId);
+  };
+
+  const allowDrop = (e: DragEvent, key: string) => {
+    if (e.dataTransfer.types.includes(DOC_MIME) || e.dataTransfer.types.includes('Files')) {
+      e.preventDefault();
+      e.stopPropagation();
+      setDropTarget(key);
+    }
+  };
+
+  const renderDoc = (d: QDocument, index: number) => {
+    const n = byDoc.get(d.id)?.length ?? 0;
+    const isActive = d.id === activeId;
+    const isSelected = selection?.kind === 'document' && selection.id === d.id;
+    return (
+      <div
+        key={d.id}
+        className={`doc-row ${isActive ? 'active' : ''} ${isSelected ? 'selected' : ''} ${dropTarget === `doc:${d.id}` ? 'drop-before' : ''}`}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DOC_MIME, d.id);
+          e.dataTransfer.effectAllowed = 'move';
+        }}
+        onDragOver={(e) => allowDrop(e, `doc:${d.id}`)}
+        onDragLeave={() => setDropTarget(null)}
+        onDrop={(e) => onDrop(e, d.groupId, index)}
+        onClick={() => {
+          openDocument(d.id);
+          select({ kind: 'document', id: d.id });
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          docMenu(d, e.clientX, e.clientY);
+        }}
+        title={d.name}
+      >
+        <FileText size={15} className="doc-icon" />
+        <span className="doc-name">{d.name}</span>
+        {n > 0 && <span className="badge">{n}</span>}
+        <button
+          className="icon-btn small row-action"
+          aria-label="Dokumentmenü"
+          onClick={(e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            docMenu(d, r.left, r.bottom);
+          }}
+        >
+          <MoreHorizontal size={14} />
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <section className="panel doc-panel">
+      <div className="panel-header">
+        <h2>
+          Dokumente <span className="count">{total}</span>
+        </h2>
+        <div className="panel-actions">
+          <button className="icon-btn" title="Dokumente importieren (DOCX, RTF, TXT, MD, HTML)" onClick={() => importDocumentsInteractive()}>
+            <Upload size={16} />
+          </button>
+          <button className="icon-btn" title="Dokument aus eingefügtem Text erstellen" onClick={newDocumentFromText}>
+            <ClipboardPaste size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Neue Dokumentgruppe"
+            onClick={async () => {
+              const n = await promptDialog({ title: 'Neue Dokumentgruppe', initial: 'Neue Gruppe' });
+              if (n) A.addGroup(n);
+            }}
+          >
+            <FolderPlus size={16} />
+          </button>
+        </div>
+      </div>
+      <div
+        className={`panel-body doc-list ${dropTarget === 'root' ? 'drop-inside' : ''}`}
+        onDragOver={(e) => allowDrop(e, 'root')}
+        onDragLeave={() => setDropTarget(null)}
+        onDrop={(e) => onDrop(e, null)}
+      >
+        {total === 0 && groups.length === 0 && (
+          <div className="empty-hint">
+            <p>Noch keine Dokumente.</p>
+            <button className="primary small" onClick={() => importDocumentsInteractive()}>
+              <Upload size={14} /> Dateien importieren
+            </button>
+            <p className="muted small">oder Dateien hierher ziehen</p>
+          </div>
+        )}
+        {ungrouped.map(renderDoc)}
+        {groups.map((g) => {
+          const docs = sortedDocuments(project, g.id);
+          const open = !collapsedGroups[g.id];
+          return (
+            <div key={g.id} className="doc-group">
+              <div
+                className={`group-row ${dropTarget === `group:${g.id}` ? 'drop-inside' : ''}`}
+                onClick={() => toggleGroupCollapsed(g.id)}
+                onDragOver={(e) => allowDrop(e, `group:${g.id}`)}
+                onDragLeave={() => setDropTarget(null)}
+                onDrop={(e) => onDrop(e, g.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  groupMenu(g.id, e.clientX, e.clientY);
+                }}
+              >
+                {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                <Folder size={15} />
+                <span className="doc-name">{g.name}</span>
+                <span className="count">{docs.length}</span>
+                <button
+                  className="icon-btn small row-action"
+                  aria-label="Gruppenmenü"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const r = e.currentTarget.getBoundingClientRect();
+                    groupMenu(g.id, r.left, r.bottom);
+                  }}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              </div>
+              {open && <div className="group-children">{docs.map(renderDoc)}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

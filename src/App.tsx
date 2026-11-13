@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { useStore, openProject, undo, redo } from './store/store';
+import { lastProjectId, loadProject, saveProject } from './io/persistence';
+import { ProjectStart } from './components/projects/ProjectStart';
+import { Workspace } from './components/layout/Workspace';
+import { ModalHost } from './components/common/modal';
+import { Toasts } from './components/common/Toasts';
+
+/** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
+function useAutosave() {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastSaved = useStore.getState().project;
+    const flush = async () => {
+      const p = useStore.getState().project;
+      if (!p || p === lastSaved) return;
+      useStore.setState({ saveState: 'saving' });
+      try {
+        await saveProject(p);
+        lastSaved = p;
+        if (useStore.getState().project === p) useStore.setState({ saveState: 'saved' });
+      } catch (e) {
+        console.error(e);
+        useStore.setState({ saveState: 'error' });
+      }
+    };
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.project === prev.project) return;
+      if (s.project && prev.project && s.project.id !== prev.project.id) lastSaved = s.project; // frisch geöffnet
+      if (!s.project) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, 600);
+    });
+    const onUnload = (e: BeforeUnloadEvent) => {
+      const st = useStore.getState().saveState;
+      if (st === 'pending' || st === 'saving') {
+        void flush();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      unsub();
+      window.removeEventListener('beforeunload', onUnload);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+}
+
+function useGlobalShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField = !!target?.closest('input, textarea, [contenteditable="true"], select');
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || inField) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
+export function App() {
+  const hasProject = useStore((s) => !!s.project);
+  const [booting, setBooting] = useState(true);
+  useAutosave();
+  useGlobalShortcuts();
+
+  useEffect(() => {
+    const id = lastProjectId();
+    if (!id) {
+      setBooting(false);
+      return;
+    }
+    loadProject(id)
+      .then((p) => {
+        if (p) openProject(p);
+      })
+      .catch(console.error)
+      .finally(() => setBooting(false));
+  }, []);
+
+  return (
+    <>
+      {booting ? <div className="boot">Lade …</div> : hasProject ? <Workspace /> : <ProjectStart />}
+      <ModalHost />
+      <Toasts />
+    </>
+  );
+}

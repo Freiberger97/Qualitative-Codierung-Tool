@@ -1,0 +1,184 @@
+import { useMemo, useState } from 'react';
+import { Search, Tags, FileText } from 'lucide-react';
+import type { ID } from '../../model/types';
+import { searchDocuments, expandHit, contextOf, type HitScope, type SearchHit } from '../../model/search';
+import { paragraphLabel, splitParagraphs } from '../../model/segments';
+import { allDocumentsOrdered } from '../../model/projectOps';
+import { openDocument, setPending, toast } from '../../store/store';
+import { useProject } from '../../store/derived';
+import * as A from '../../store/actions';
+import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
+
+const hitKey = (h: SearchHit) => `${h.documentId}:${h.start}`;
+
+/** Lexikalische Suche über alle Dokumente mit optionaler Autocodierung der Treffer. */
+export function SearchView() {
+  const project = useProject();
+  const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState('');
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [regex, setRegex] = useState(false);
+  const [scope, setScope] = useState<HitScope>('sentence');
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+
+  const docs = useMemo(() => allDocumentsOrdered(project), [project]);
+  const hits = useMemo(
+    () => (submitted ? searchDocuments(docs, submitted, { caseSensitive, wholeWord, regex }) : []),
+    [docs, submitted, caseSensitive, wholeWord, regex],
+  );
+  const paraCache = useMemo(() => new Map<ID, ReturnType<typeof splitParagraphs>>(), [project.documents]);
+  const paras = (id: ID) => {
+    let p = paraCache.get(id);
+    if (!p) paraCache.set(id, (p = splitParagraphs(project.documents[id].text)));
+    return p;
+  };
+  const selectedHits = hits.filter((h) => !excluded.has(hitKey(h)));
+  const docCount = new Set(hits.map((h) => h.documentId)).size;
+
+  const autocode = async () => {
+    const codeId = await pickCode({
+      title: `${selectedHits.length} Treffer codieren mit …`,
+      hint: `Codiert wird jeweils ${scope === 'hit' ? 'das Suchwort' : scope === 'sentence' ? 'der ganze Satz' : 'der ganze Absatz'}. Überlappende Stellen desselben Codes werden zusammengefasst.`,
+      confirmLabel: 'Codieren',
+    });
+    if (!codeId || codeId === ROOT_CHOICE) return;
+    const ranges = selectedHits.map((h) => {
+      const [start, end] = expandHit(project.documents[h.documentId].text, h, scope);
+      return { documentId: h.documentId, start, end };
+    });
+    const n = A.applyCodeToRanges(codeId, ranges);
+    toast(`${n} Stellen mit „${project.codes[codeId]?.name}“ codiert`, 'success', { undo: true });
+  };
+
+  let lastDoc: ID | null = null;
+
+  return (
+    <div className="view">
+      <div className="view-toolbar search-toolbar">
+        <form
+          className="search-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSubmitted(query);
+            setExcluded(new Set());
+          }}
+        >
+          <div className="search-box inline big">
+            <Search size={16} />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Suchbegriff(e) – z. B. Kolleg* OR Team"
+              aria-label="Suchbegriff"
+            />
+          </div>
+          <button type="submit" className="primary small">
+            Suchen
+          </button>
+          <label className="check small">
+            <input type="checkbox" checked={caseSensitive} onChange={(e) => setCaseSensitive(e.target.checked)} />
+            <span>Groß-/Kleinschreibung</span>
+          </label>
+          <label className="check small">
+            <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
+            <span>Ganzes Wort</span>
+          </label>
+          <label className="check small">
+            <input type="checkbox" checked={regex} onChange={(e) => setRegex(e.target.checked)} />
+            <span>Regulärer Ausdruck</span>
+          </label>
+        </form>
+      </div>
+      {submitted && (
+        <div className="view-toolbar sub">
+          <span className="small">
+            <strong>{hits.length}</strong> Treffer in {docCount} Dokument(en)
+            {hits.length > 0 && ` · ${selectedHits.length} ausgewählt`}
+          </span>
+          <div className="toolbar-group">
+            <label className="inline-field">
+              Umfang
+              <select value={scope} onChange={(e) => setScope(e.target.value as HitScope)}>
+                <option value="hit">nur Suchbegriff</option>
+                <option value="sentence">ganzer Satz</option>
+                <option value="paragraph">ganzer Absatz</option>
+              </select>
+            </label>
+            <button className="small primary" disabled={!selectedHits.length} onClick={autocode}>
+              <Tags size={14} /> Treffer autocodieren …
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="view-scroll">
+        {!submitted ? (
+          <div className="view-empty">
+            <Search size={32} />
+            <h2>Textsuche</h2>
+            <p className="muted">
+              Durchsuchen Sie alle Dokumente nach Begriffen. <code>*</code> ist Platzhalter, mehrere Begriffe mit <code>OR</code> oder{' '}
+              <code>|</code> verknüpfen. Treffer lassen sich anklicken (öffnet die Stelle markiert zum Codieren) oder gesammelt
+              autocodieren.
+            </p>
+          </div>
+        ) : hits.length === 0 ? (
+          <div className="view-empty">
+            <p className="muted">Keine Treffer für „{submitted}“.</p>
+          </div>
+        ) : (
+          <div className="hit-list">
+            {hits.map((h) => {
+              const d = project.documents[h.documentId];
+              const ctx = contextOf(d.text, h.start, h.end, 70);
+              const header =
+                h.documentId !== lastDoc ? (
+                  <h3 className="seg-group" key={`h-${h.documentId}`}>
+                    <FileText size={14} /> {d.name}
+                  </h3>
+                ) : null;
+              lastDoc = h.documentId;
+              const key = hitKey(h);
+              const on = !excluded.has(key);
+              return (
+                <div key={key}>
+                  {header}
+                  <div className={`hit ${on ? '' : 'off'}`}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => {
+                        const next = new Set(excluded);
+                        if (on) next.add(key);
+                        else next.delete(key);
+                        setExcluded(next);
+                      }}
+                      aria-label="Treffer auswählen"
+                    />
+                    <button
+                      className="hit-body"
+                      onClick={() => {
+                        openDocument(h.documentId, { start: h.start, end: h.end });
+                        const [s, e] = expandHit(d.text, h, scope);
+                        setPending({ documentId: h.documentId, start: s, end: e });
+                      }}
+                      title="Im Dokument öffnen und markieren"
+                    >
+                      <span className="hit-ref muted">{paragraphLabel(paras(d.id), h.start, h.end)}</span>
+                      <span className="hit-ctx">
+                        {ctx.before}
+                        <mark>{ctx.match}</mark>
+                        {ctx.after}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

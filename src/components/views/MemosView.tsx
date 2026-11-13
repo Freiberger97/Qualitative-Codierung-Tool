@@ -1,0 +1,168 @@
+import { useMemo, useState } from 'react';
+import { StickyNote, Search, Download, Tags, FileText, MessageSquareText, FolderOpen } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { getPath } from '../../model/codeTree';
+import { paragraphLabel, splitParagraphs, clipText } from '../../model/segments';
+import { select, showSegment } from '../../store/store';
+import { useProject, codePreorder } from '../../store/derived';
+import { allDocumentsOrdered } from '../../model/projectOps';
+import { downloadText, safeFilename } from '../../io/download';
+
+interface MemoItem {
+  key: string;
+  kind: 'project' | 'code' | 'document' | 'segment';
+  title: string;
+  subtitle?: string;
+  text: string;
+  color?: string;
+  onOpen: () => void;
+}
+
+const KIND_LABEL: Record<MemoItem['kind'], string> = {
+  project: 'Projekt',
+  code: 'Code-Memos',
+  document: 'Dokument-Memos',
+  segment: 'Segment-Kommentare',
+};
+
+const KIND_ICON: Record<MemoItem['kind'], ReactNode> = {
+  project: <FolderOpen size={14} />,
+  code: <Tags size={14} />,
+  document: <FileText size={14} />,
+  segment: <MessageSquareText size={14} />,
+};
+
+/** Übersicht aller Memos und Kommentare im Projekt. */
+export function MemosView() {
+  const project = useProject();
+  const [q, setQ] = useState('');
+  const [kinds, setKinds] = useState<Record<MemoItem['kind'], boolean>>({ project: true, code: true, document: true, segment: true });
+
+  const items = useMemo(() => {
+    const out: MemoItem[] = [];
+    if (project.memo.trim())
+      out.push({ key: 'p', kind: 'project', title: project.name, text: project.memo, onOpen: () => select({ kind: 'project' }) });
+    for (const r of codePreorder(project.codes))
+      if (r.code.memo.trim())
+        out.push({
+          key: `c${r.code.id}`,
+          kind: 'code',
+          title: r.code.name,
+          subtitle: getPath(project.codes, r.code.id),
+          text: r.code.memo,
+          color: r.code.color,
+          onOpen: () => select({ kind: 'code', id: r.code.id }),
+        });
+    const docs = allDocumentsOrdered(project);
+    for (const d of docs)
+      if (d.memo.trim())
+        out.push({ key: `d${d.id}`, kind: 'document', title: d.name, text: d.memo, onOpen: () => select({ kind: 'document', id: d.id }) });
+    for (const d of docs) {
+      const segs = Object.values(project.segments)
+        .filter((s) => s.documentId === d.id && s.comment.trim())
+        .sort((a, b) => a.start - b.start);
+      if (!segs.length) continue;
+      const paras = splitParagraphs(d.text);
+      for (const s of segs) {
+        const c = project.codes[s.codeId];
+        out.push({
+          key: `s${s.id}`,
+          kind: 'segment',
+          title: c?.name ?? 'Segment',
+          subtitle: `${d.name}, ${paragraphLabel(paras, s.start, s.end)} – „${clipText(d.text.slice(s.start, s.end), 90)}“`,
+          text: s.comment,
+          color: c?.color,
+          onOpen: () => showSegment(s.id),
+        });
+      }
+    }
+    return out;
+  }, [project]);
+
+  const query = q.trim().toLowerCase();
+  const visible = items.filter(
+    (i) => kinds[i.kind] && (!query || `${i.title}\n${i.subtitle ?? ''}\n${i.text}`.toLowerCase().includes(query)),
+  );
+
+  const exportMd = () => {
+    const lines = [`# Memos: ${project.name}`, ''];
+    let last = '';
+    for (const i of visible) {
+      if (i.kind !== last) {
+        lines.push(`## ${KIND_LABEL[i.kind]}`, '');
+        last = i.kind;
+      }
+      lines.push(`### ${i.title}`);
+      if (i.subtitle) lines.push(`*${i.subtitle}*`);
+      lines.push('', i.text.trim(), '');
+    }
+    downloadText(lines.join('\n'), `Memos_${safeFilename(project.name)}.md`, 'text/markdown;charset=utf-8');
+  };
+
+  let lastKind = '';
+  return (
+    <div className="view">
+      <div className="view-toolbar">
+        <div className="toolbar-title">
+          <StickyNote size={18} className="accent" />
+          <div>
+            <h2>Memos & Kommentare</h2>
+            <span className="muted small">{items.length} Einträge</span>
+          </div>
+        </div>
+        <div className="toolbar-group">
+          {(Object.keys(KIND_LABEL) as MemoItem['kind'][]).map((k) => (
+            <label key={k} className="check small">
+              <input type="checkbox" checked={kinds[k]} onChange={(e) => setKinds({ ...kinds, [k]: e.target.checked })} />
+              <span>{KIND_LABEL[k]}</span>
+            </label>
+          ))}
+          <div className="search-box inline">
+            <Search size={14} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Memos durchsuchen …" />
+          </div>
+          <button className="small" onClick={exportMd} disabled={!visible.length}>
+            <Download size={14} /> Markdown
+          </button>
+        </div>
+      </div>
+      <div className="view-scroll">
+        {items.length === 0 ? (
+          <div className="view-empty">
+            <StickyNote size={32} />
+            <h2>Noch keine Memos</h2>
+            <p className="muted">
+              Memos halten Ideen, Interpretationen und Entscheidungen fest. Schreiben Sie sie im Detailbereich zu Projekt, Codes,
+              Dokumenten oder als Kommentar zu einzelnen Segmenten.
+            </p>
+          </div>
+        ) : (
+          <div className="memo-list">
+            {visible.map((i) => {
+              const header =
+                i.kind !== lastKind ? (
+                  <h3 className="seg-group" key={`h-${i.kind}`}>
+                    {KIND_ICON[i.kind]} {KIND_LABEL[i.kind]}
+                  </h3>
+                ) : null;
+              lastKind = i.kind;
+              return (
+                <div key={i.key}>
+                  {header}
+                  <article className="memo-card" style={{ borderLeftColor: i.color ?? 'var(--accent)' }} onClick={i.onOpen}>
+                    <div className="memo-title">
+                      {i.color && <span className="swatch" style={{ background: i.color }} />}
+                      <strong>{i.title}</strong>
+                    </div>
+                    {i.subtitle && <div className="memo-sub muted small">{i.subtitle}</div>}
+                    <div className="memo-text">{i.text}</div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

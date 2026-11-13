@@ -1,0 +1,119 @@
+import { useStore, toast, closeProject } from './store';
+import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles } from '../io/download';
+import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
+import { exportQdc, exportQdpx, importQdc } from '../io/refi';
+import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
+import { saveProject } from '../io/persistence';
+import { update } from './store';
+import * as tree from '../model/codeTree';
+import { getChildren } from '../model/codeTree';
+import type { Code, ID } from '../model/types';
+import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
+import { choiceDialog } from '../components/common/modal';
+import { uid } from '../model/ids';
+
+const project = () => useStore.getState().project!;
+const base = () => `${safeFilename(project().name)}_${dateStamp()}`;
+
+export function exportProjectFile() {
+  downloadText(serializeProject(project()), `${base()}${PROJECT_FILE_EXT}`, 'application/json');
+  toast('Projektdatei gespeichert', 'success');
+}
+
+export function exportProjectQdpx() {
+  const data = exportQdpx(project());
+  downloadBlob(new Blob([data], { type: 'application/zip' }), `${base()}.qdpx`);
+  toast('REFI-QDA-Projekt (.qdpx) exportiert', 'success');
+}
+
+export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
+
+export function exportCodebook(format: CodebookFormat) {
+  const p = project();
+  const name = `Codierleitfaden_${base()}`;
+  switch (format) {
+    case 'word':
+      downloadText(codebookHtml(p, { forWord: true }), `${name}.doc`, 'application/msword');
+      break;
+    case 'html':
+      downloadText(codebookHtml(p), `${name}.html`, 'text/html;charset=utf-8');
+      break;
+    case 'md':
+      downloadText(codebookMarkdown(p), `${name}.md`, 'text/markdown;charset=utf-8');
+      break;
+    case 'csv':
+      downloadText(codebookCsv(p), `${name}.csv`, 'text/csv;charset=utf-8');
+      break;
+    case 'qdc':
+      downloadText(exportQdc(p), `${name}.qdc`, 'application/xml');
+      break;
+    case 'txt':
+      downloadText(codebookOutline(p, true), `${name}.txt`);
+      break;
+  }
+}
+
+export function printCodebook() {
+  const w = window.open('', '_blank');
+  if (!w) {
+    toast('Pop-up wurde blockiert. Bitte als HTML exportieren und drucken.', 'error');
+    return;
+  }
+  w.document.write(codebookHtml(project()));
+  w.document.close();
+  setTimeout(() => w.print(), 300);
+}
+
+/** Importiert ein REFI-QDA-Codebuch (.qdc) in das aktuelle Projekt. */
+export async function importCodebookQdc() {
+  const [file] = await pickFiles('.qdc,.xml');
+  if (!file) return;
+  let imported;
+  try {
+    imported = importQdc(await file.text());
+  } catch (e) {
+    toast((e as Error).message, 'error');
+    return;
+  }
+  const target = await pickCode({
+    title: `${imported.count} Codes importieren unter …`,
+    hint: 'Gleichnamige Codes auf derselben Ebene werden zusammengeführt.',
+    allowRoot: true,
+    rootLabel: 'Oberste Ebene',
+    confirmLabel: 'Importieren',
+  });
+  if (!target) return;
+  const parentId = target === ROOT_CHOICE ? null : target;
+  let created = 0;
+  update(`Codebuch „${file.name}“ importiert`, (p) => {
+    const src = imported.project.codes;
+    const walk = (srcParent: ID | null, dstParent: ID | null) => {
+      for (const c of getChildren(src, srcParent)) {
+        let dst: Code | undefined = tree.findSibling(p.codes, dstParent, c.name);
+        if (!dst) {
+          dst = { ...c, id: uid(), parentId: dstParent };
+          tree.placeCode(p.codes, dst, dstParent);
+          created++;
+        }
+        walk(c.id, dst.id);
+      }
+    };
+    walk(null, parentId);
+  });
+  toast(`${created} Codes importiert`, 'success', { undo: true });
+}
+
+export async function closeProjectSafely() {
+  const s = useStore.getState();
+  if (s.project && s.saveState !== 'saved') {
+    try {
+      await saveProject(s.project);
+    } catch {
+      const c = await choiceDialog<'close'>('Speichern fehlgeschlagen', 'Das Projekt konnte nicht gespeichert werden.', [
+        { value: 'close', label: 'Trotzdem schließen', danger: true },
+      ]);
+      if (!c) return;
+    }
+  }
+  closeProject();
+}

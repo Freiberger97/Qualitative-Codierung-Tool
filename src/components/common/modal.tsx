@@ -1,0 +1,210 @@
+import { create } from 'zustand';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+
+/** Einfaches, Promise-basiertes Modal-System. */
+
+interface ModalEntry {
+  id: number;
+  render: (close: (value: unknown) => void) => ReactNode;
+  resolve: (value: unknown) => void;
+}
+
+const useModals = create<{ stack: ModalEntry[] }>(() => ({ stack: [] }));
+let counter = 0;
+
+export function openModal<T>(render: (close: (value: T | null) => void) => ReactNode): Promise<T | null> {
+  return new Promise((resolve) => {
+    const id = ++counter;
+    const entry: ModalEntry = {
+      id,
+      render: render as ModalEntry['render'],
+      resolve: (v) => {
+        useModals.setState((s) => ({ stack: s.stack.filter((e) => e.id !== id) }));
+        resolve(v as T | null);
+      },
+    };
+    useModals.setState((s) => ({ stack: [...s.stack, entry] }));
+  });
+}
+
+export function ModalHost() {
+  const stack = useModals((s) => s.stack);
+  return (
+    <>
+      {stack.map((e) => (
+        <ModalFrame key={e.id} onClose={() => e.resolve(null)}>
+          {e.render(e.resolve)}
+        </ModalFrame>
+      ))}
+    </>
+  );
+}
+
+function ModalFrame({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const el = ref.current;
+    const focusable =
+      el?.querySelector<HTMLElement>('[data-autofocus]') ??
+      el?.querySelector<HTMLElement>('.modal-body input, .modal-body textarea, .modal-body select') ??
+      el?.querySelector<HTMLElement>('button.primary') ??
+      el?.querySelector<HTMLElement>('.modal-body button, .modal-footer button');
+    focusable?.focus();
+    // Fokus verzögert zurückgeben, damit z. B. ein Enter nicht den auslösenden Button erneut aktiviert
+    return () => {
+      setTimeout(() => {
+        if (prev && document.contains(prev) && (document.activeElement === document.body || !document.activeElement)) prev.focus?.();
+      }, 0);
+    };
+  }, []);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="modal" ref={ref} role="dialog" aria-modal="true">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ModalHeader({ title, onClose }: { title: ReactNode; onClose: () => void }) {
+  return (
+    <div className="modal-header">
+      <h2>{title}</h2>
+      <button className="icon-btn" onClick={onClose} title="Schließen (Esc)" aria-label="Schließen">
+        <X size={18} />
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Standarddialoge                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface ConfirmOptions {
+  title: string;
+  message: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+
+export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
+  return openModal<boolean>((close) => (
+    <>
+      <ModalHeader title={opts.title} onClose={() => close(false)} />
+      <div className="modal-body">{typeof opts.message === 'string' ? <p>{opts.message}</p> : opts.message}</div>
+      <div className="modal-footer">
+        <button onClick={() => close(false)}>{opts.cancelLabel ?? 'Abbrechen'}</button>
+        <button className={opts.danger ? 'danger' : 'primary'} onClick={() => close(true)} data-autofocus>
+          {opts.confirmLabel ?? 'OK'}
+        </button>
+      </div>
+    </>
+  )).then((v) => v === true);
+}
+
+export interface Choice<T extends string> {
+  value: T;
+  label: string;
+  description?: string;
+  danger?: boolean;
+}
+
+export function choiceDialog<T extends string>(title: string, message: ReactNode, choices: Choice<T>[]): Promise<T | null> {
+  return openModal<T>((close) => (
+    <>
+      <ModalHeader title={title} onClose={() => close(null)} />
+      <div className="modal-body">
+        {typeof message === 'string' ? <p>{message}</p> : message}
+        <div className="choice-list">
+          {choices.map((c, i) => (
+            <button
+              key={c.value}
+              className={`choice ${c.danger ? 'danger-outline' : ''}`}
+              onClick={() => close(c.value)}
+              data-autofocus={i === 0 ? true : undefined}
+            >
+              <strong>{c.label}</strong>
+              {c.description && <span>{c.description}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="modal-footer">
+        <button onClick={() => close(null)}>Abbrechen</button>
+      </div>
+    </>
+  ));
+}
+
+export interface PromptOptions {
+  title: string;
+  label?: string;
+  initial?: string;
+  placeholder?: string;
+  multiline?: boolean;
+  confirmLabel?: string;
+}
+
+export function promptDialog(opts: PromptOptions): Promise<string | null> {
+  return openModal<string>((close) => <PromptBody opts={opts} close={close} />);
+}
+
+function PromptBody({ opts, close }: { opts: PromptOptions; close: (v: string | null) => void }) {
+  const [value, setValue] = useState(opts.initial ?? '');
+  const submit = () => close(value);
+  return (
+    <>
+      <ModalHeader title={opts.title} onClose={() => close(null)} />
+      <div className="modal-body">
+        {opts.label && <label className="field-label">{opts.label}</label>}
+        {opts.multiline ? (
+          <textarea
+            data-autofocus
+            rows={10}
+            value={value}
+            placeholder={opts.placeholder}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
+            }}
+          />
+        ) : (
+          <input
+            data-autofocus
+            value={value}
+            placeholder={opts.placeholder}
+            onChange={(e) => setValue(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+        )}
+      </div>
+      <div className="modal-footer">
+        <button onClick={() => close(null)}>Abbrechen</button>
+        <button className="primary" onClick={submit}>
+          {opts.confirmLabel ?? 'OK'}
+        </button>
+      </div>
+    </>
+  );
+}

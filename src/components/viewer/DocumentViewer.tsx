@@ -1,0 +1,634 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import {
+  Highlighter,
+  EyeOff,
+  Target,
+  Minus,
+  Plus,
+  Tags,
+  FileEdit,
+  ChevronLeft,
+  ChevronRight,
+  Upload,
+  ClipboardPaste,
+  MessageSquareText,
+  Zap,
+  Quote,
+  Trash2,
+  MousePointerClick,
+} from 'lucide-react';
+import type { Code, ID, QDocument, Segment } from '../../model/types';
+import { splitParagraphs, layoutStripes, type Paragraph } from '../../model/segments';
+import { withAlpha } from '../../model/colors';
+import { getDescendantIds } from '../../model/codeTree';
+import { wordCount } from '../../model/stats';
+import { allDocumentsOrdered } from '../../model/projectOps';
+import { useStore, setPending, select, openDocument, setGlobalPref, type HighlightMode } from '../../store/store';
+import { useProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
+import * as A from '../../store/actions';
+import { selectionToRange, selectRange, locateOffset } from './selection';
+import { QuickCode } from './QuickCode';
+import { SELECTION_MIME } from '../dnd';
+import { openMenu, type MenuItem } from '../common/Menu';
+import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
+import { promptDialog } from '../common/modal';
+import { importDocumentsInteractive, newDocumentFromText, editDocumentText } from '../documents/DocumentPanel';
+import { loadUiPref, saveUiPref } from '../../io/persistence';
+
+const STRIPE_COL = 11;
+const LABEL_LANE = 150;
+
+/* ------------------------------------------------------------------ */
+/* Absatz                                                              */
+/* ------------------------------------------------------------------ */
+
+interface ParagraphProps {
+  para: Paragraph;
+  text: string;
+  segs: Segment[];
+  codes: Record<ID, Code>;
+  visible: Set<ID> | null; // null = alle
+  mode: HighlightMode;
+  pStart: number; // Markierung innerhalb des Absatzes oder -1
+  pEnd: number;
+}
+
+const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, visible, mode, pStart, pEnd }: ParagraphProps) {
+  const points = new Set<number>([para.start, para.end]);
+  for (const s of segs) {
+    if (s.start > para.start && s.start < para.end) points.add(s.start);
+    if (s.end > para.start && s.end < para.end) points.add(s.end);
+  }
+  if (pStart >= 0) {
+    points.add(pStart);
+    points.add(pEnd);
+  }
+  const sorted = Array.from(points).sort((a, b) => a - b);
+  const spans: JSX.Element[] = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    if (b <= a) continue;
+    const covering = segs.filter((s) => s.start <= a && s.end >= b);
+    let cls = 'tx';
+    for (const s of covering) cls += ` s-${s.id}`;
+    if (pStart >= 0 && a >= pStart && b <= pEnd) cls += ' pending';
+    let style: CSSProperties | undefined;
+    if (mode !== 'none') {
+      const vis = covering
+        .filter((s) => codes[s.codeId] && (!visible || visible.has(s.codeId)))
+        .sort((x, y) => x.end - x.start - (y.end - y.start));
+      if (vis.length) {
+        const shadows = vis
+          .slice(0, 4)
+          .map((s, k) => `inset 0 -${2 * (k + 1)}px 0 0 ${codes[s.codeId].color}`)
+          .join(', ');
+        style = { backgroundColor: withAlpha(codes[vis[0].codeId].color, vis.length > 1 ? 0.26 : 0.18), boxShadow: shadows };
+        cls += ' coded';
+      }
+    }
+    spans.push(
+      <span key={a} data-s={a} className={cls} style={style}>
+        {text.slice(a, b)}
+      </span>,
+    );
+  }
+  if (spans.length === 0)
+    spans.push(
+      <span key="empty" data-s={para.start} className="tx empty">
+        {''}
+      </span>,
+    );
+  return (
+    <div className="para" data-pstart={para.start} data-pend={para.end}>
+      <span className="pnum" data-pindex={para.index} title="Klicken: Absatz markieren · Umschalt+Klick: erweitern">
+        {para.index + 1}
+      </span>
+      <div className="ptext">{spans}</div>
+    </div>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* Codierstreifen                                                      */
+/* ------------------------------------------------------------------ */
+
+interface StripePos {
+  seg: Segment;
+  top: number;
+  bottom: number;
+  col: number;
+  labelTop: number;
+}
+
+function Stripes({
+  positions,
+  columns,
+  codes,
+  showLabels,
+  selectedSegmentId,
+}: {
+  positions: StripePos[];
+  columns: number;
+  codes: Record<ID, Code>;
+  showLabels: boolean;
+  selectedSegmentId: ID | null;
+}) {
+  const width = columns * STRIPE_COL;
+  return (
+    <div className="stripe-margin" style={{ width: width + (showLabels ? LABEL_LANE : 0) + 12 }}>
+      {positions.map((p) => {
+        const c = codes[p.seg.codeId];
+        if (!c) return null;
+        const sel = p.seg.id === selectedSegmentId;
+        const handlers = {
+          onMouseEnter: () => useStore.setState({ hoverSegmentId: p.seg.id }),
+          onMouseLeave: () => useStore.setState({ hoverSegmentId: null }),
+          onClick: () => select({ kind: 'segment', id: p.seg.id }),
+          onContextMenu: (e: MouseEvent) => {
+            e.preventDefault();
+            segmentMenu(p.seg.id, e.clientX, e.clientY);
+          },
+        };
+        return (
+          <div key={p.seg.id}>
+            <div
+              className={`stripe ${sel ? 'selected' : ''}`}
+              style={{ top: p.top, height: Math.max(6, p.bottom - p.top), left: 6 + p.col * STRIPE_COL, background: c.color }}
+              title={`${c.name}${p.seg.comment ? `\n💬 ${p.seg.comment}` : ''}`}
+              {...handlers}
+            />
+            {showLabels && (
+              <div
+                className={`stripe-label ${sel ? 'selected' : ''}`}
+                style={{ top: p.labelTop, left: width + 10, borderLeftColor: c.color }}
+                title={`${c.name}${p.seg.comment ? `\n💬 ${p.seg.comment}` : ''}`}
+                {...handlers}
+              >
+                {p.seg.comment && <MessageSquareText size={11} />}
+                <span>{c.name}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function segmentMenu(id: ID, x: number, y: number) {
+  const p = useStore.getState().project!;
+  const s = p.segments[id];
+  if (!s) return;
+  const c = p.codes[s.codeId];
+  openMenu({ x, y }, [
+    { header: c?.name ?? 'Segment' },
+    { label: 'Segment auswählen', icon: <MousePointerClick size={15} />, onClick: () => select({ kind: 'segment', id }) },
+    { label: 'Kommentar bearbeiten', icon: <MessageSquareText size={15} />, onClick: () => select({ kind: 'segment', id }) },
+    { label: 'Als Ankerbeispiel übernehmen', icon: <Quote size={15} />, onClick: () => A.addAnchorExample(id) },
+    { label: 'Code ändern …', icon: <Tags size={15} />, onClick: () => A.changeSegmentCode(id) },
+    { divider: true },
+    { label: 'Codierung entfernen', icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) },
+  ]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Haupt-Komponente                                                    */
+/* ------------------------------------------------------------------ */
+
+export function DocumentViewer() {
+  const project = useProject();
+  const docId = useStore((s) => s.activeDocumentId);
+  const doc = docId ? project.documents[docId] : undefined;
+  if (!doc) return <NoDocument />;
+  return <DocumentView key={doc.id} doc={doc} />;
+}
+
+function NoDocument() {
+  const count = useStore((s) => Object.keys(s.project!.documents).length);
+  return (
+    <div className="view-empty">
+      <Highlighter size={36} />
+      <h2>{count ? 'Dokument auswählen' : 'Dokumente importieren'}</h2>
+      <p className="muted">
+        {count
+          ? 'Wählen Sie links ein Dokument aus, um es zu lesen und zu codieren.'
+          : 'Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.'}
+      </p>
+      {!count && (
+        <div className="row-gap">
+          <button className="primary" onClick={() => importDocumentsInteractive()}>
+            <Upload size={15} /> Dateien importieren
+          </button>
+          <button onClick={newDocumentFromText}>
+            <ClipboardPaste size={15} /> Text einfügen
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DocumentView({ doc }: { doc: QDocument }) {
+  const project = useProject();
+  const pending = useStore((s) => s.pending);
+  const selection = useStore((s) => s.selection);
+  const mode = useStore((s) => s.highlightMode);
+  const fontSize = useStore((s) => s.fontSize);
+  const hoverSegmentId = useStore((s) => s.hoverSegmentId);
+  const focusTarget = useStore((s) => s.focusTarget);
+  const [showLabels, setShowLabels] = useState(() => loadUiPref('global', 'stripeLabels', true));
+  const [quickEnabled, setQuickEnabled] = useState(() => loadUiPref('global', 'quickCode', true));
+  const contentRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const anchorPara = useRef<number | null>(null);
+  const [positions, setPositions] = useState<StripePos[]>([]);
+  const [layoutTick, setLayoutTick] = useState(0);
+
+  const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
+  const docSegs = segmentsOfDocuments(project.segments).get(doc.id) ?? EMPTY;
+  const segsByPara = useMemo(() => {
+    const m = new Map<number, Segment[]>();
+    let i = 0;
+    for (const p of paras) {
+      const arr: Segment[] = [];
+      // docSegs ist nach Start sortiert
+      while (i < docSegs.length && docSegs[i].end <= p.start) i++;
+      for (let j = i; j < docSegs.length && docSegs[j].start < p.end; j++) if (docSegs[j].end > p.start) arr.push(docSegs[j]);
+      if (arr.length) m.set(p.index, arr);
+    }
+    return m;
+  }, [paras, docSegs]);
+
+  const selectedCodeId = selection?.kind === 'code' ? selection.id : null;
+  const selectedSegmentId = selection?.kind === 'segment' ? selection.id : null;
+  const visible = useMemo(() => {
+    if (mode !== 'selected') return null;
+    if (!selectedCodeId) return new Set<ID>();
+    return new Set([selectedCodeId, ...getDescendantIds(project.codes, selectedCodeId, treeIndex(project.codes))]);
+  }, [mode, selectedCodeId, project.codes]);
+
+  const docPending = pending?.documentId === doc.id ? pending : null;
+
+  /* ---------- Streifen-Layout messen ---------- */
+  useLayoutEffect(() => {
+    const root = textRef.current;
+    const content = contentRef.current;
+    if (!root || !content) return;
+    const base = content.getBoundingClientRect().top;
+    const { column, columns } = layoutStripes(docSegs);
+    void columns;
+    const out: StripePos[] = [];
+    for (const s of docSegs) {
+      const a = locateOffset(root, s.start);
+      const b = locateOffset(root, s.end, true);
+      if (!a || !b) continue;
+      const r = document.createRange();
+      try {
+        r.setStart(a.node, a.offset);
+        r.setEnd(b.node, b.offset);
+      } catch {
+        continue;
+      }
+      const rects = r.getClientRects();
+      if (!rects.length) continue;
+      out.push({
+        seg: s,
+        top: rects[0].top - base,
+        bottom: rects[rects.length - 1].bottom - base,
+        col: column.get(s.id) ?? 0,
+        labelTop: 0,
+      });
+    }
+    out.sort((x, y) => x.top - y.top || x.col - y.col);
+    let lastBottom = -Infinity;
+    for (const p of out) {
+      p.labelTop = Math.max(p.top, lastBottom + 2);
+      lastBottom = p.labelTop + 18;
+    }
+    setPositions(out);
+  }, [docSegs, fontSize, layoutTick, showLabels, doc.text]);
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        setLayoutTick((t) => t + 1);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  /* ---------- Zu Fundstelle scrollen ---------- */
+  useEffect(() => {
+    if (!focusTarget || focusTarget.documentId !== doc.id || !textRef.current) return;
+    const loc = locateOffset(textRef.current, focusTarget.start);
+    const el = loc?.node.nodeType === Node.TEXT_NODE ? loc.node.parentElement : (loc?.node as HTMLElement | undefined);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusTarget, doc.id]);
+
+  /* ---------- Dynamische Hervorhebung (Hover / Auswahl) ---------- */
+  const dynamicCss = useMemo(() => {
+    const rules: string[] = [];
+    const add = (id: ID | null, strong: boolean) => {
+      const s = id ? project.segments[id] : null;
+      if (!s || s.documentId !== doc.id) return;
+      const c = project.codes[s.codeId];
+      if (!c) return;
+      rules.push(
+        `.doc-text .s-${id} { background-color: ${withAlpha(c.color, strong ? 0.42 : 0.34)} !important; ${
+          strong ? `outline: 1px solid ${withAlpha(c.color, 0.7)};` : ''
+        } }`,
+      );
+    };
+    add(selectedSegmentId, true);
+    add(hoverSegmentId, false);
+    return rules.join('\n');
+  }, [selectedSegmentId, hoverSegmentId, project.segments, project.codes, doc.id]);
+
+  /* ---------- Markieren ---------- */
+  const captureSelection = useCallback(() => {
+    const root = textRef.current;
+    if (!root) return;
+    const r = selectionToRange(root);
+    if (!r) return;
+    const content = contentRef.current!.getBoundingClientRect();
+    setPending({
+      documentId: doc.id,
+      start: r.start,
+      end: r.end,
+      rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
+    });
+  }, [doc.id]);
+
+  const setRange = useCallback(
+    (start: number, end: number) => {
+      const root = textRef.current;
+      if (!root) return;
+      const rect = selectRange(root, start, end);
+      const content = contentRef.current!.getBoundingClientRect();
+      setPending({
+        documentId: doc.id,
+        start,
+        end,
+        rect: rect
+          ? { left: rect.left - content.left, right: rect.right - content.left, top: rect.top - content.top, bottom: rect.bottom - content.top }
+          : undefined,
+      });
+    },
+    [doc.id],
+  );
+
+  // Markierung von außen (z. B. Suchtreffer) sichtbar machen und Schnellcodier-Fenster positionieren
+  useEffect(() => {
+    if (docPending && !docPending.rect && textRef.current) setRange(docPending.start, docPending.end);
+  }, [docPending, setRange]);
+
+  const onMouseDown = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const pnum = target.closest('.pnum') as HTMLElement | null;
+    if (pnum) {
+      e.preventDefault();
+      const idx = Number(pnum.dataset.pindex);
+      if (e.shiftKey && anchorPara.current !== null) {
+        const a = Math.min(anchorPara.current, idx);
+        const b = Math.max(anchorPara.current, idx);
+        setRange(paras[a].start, paras[b].end);
+      } else {
+        anchorPara.current = idx;
+        if (paras[idx].end > paras[idx].start) setRange(paras[idx].start, paras[idx].end);
+      }
+    }
+  };
+
+  const onMouseUp = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest('.pnum, .quick-code')) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
+      if (docPending && e.button === 0) setPending(null);
+      return;
+    }
+    captureSelection();
+  };
+
+  const onKeyUp = (e: React.KeyboardEvent) => {
+    if (e.shiftKey) captureSelection();
+    if (e.key === 'Escape') {
+      setPending(null);
+      window.getSelection()?.removeAllRanges();
+    }
+  };
+
+  const onContextMenu = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('.quick-code')) return;
+    const st = useStore.getState();
+    const p = st.project!;
+    const pend = st.pending?.documentId === doc.id ? st.pending : null;
+    if (pend) {
+      e.preventDefault();
+      const items: MenuItem[] = [
+        { header: 'Markierung codieren' },
+        ...st.recentCodeIds.slice(0, 6).map(
+          (id) =>
+            ({
+              label: p.codes[id]?.name ?? '',
+              icon: <span className="swatch" style={{ background: p.codes[id]?.color }} />,
+              onClick: () => A.applyCode(id),
+            }) as MenuItem,
+        ),
+        {
+          label: 'Mit Code … codieren',
+          icon: <Tags size={15} />,
+          onClick: async () => {
+            const id = await pickCode({ title: 'Markierung codieren mit …', confirmLabel: 'Codieren' });
+            if (id && id !== ROOT_CHOICE) A.applyCode(id, pend);
+            setPending(null);
+          },
+        },
+        {
+          label: 'Neuer Code …',
+          icon: <Plus size={15} />,
+          onClick: async () => {
+            const name = await promptDialog({ title: 'Neuer Code', label: 'Name des neuen Codes (oberste Ebene)' });
+            if (name) {
+              useStore.setState({ pending: pend });
+              A.createCodeAndApply(name, null);
+            }
+          },
+        },
+        { label: 'In-Vivo codieren', icon: <Quote size={15} />, onClick: () => A.inVivoCode(null) },
+      ];
+      openMenu({ x: e.clientX, y: e.clientY }, items);
+      return;
+    }
+    const span = target.closest('.tx') as HTMLElement | null;
+    if (!span) return;
+    const ids = Array.from(span.classList)
+      .filter((c) => c.startsWith('s-'))
+      .map((c) => c.slice(2))
+      .filter((id) => p.segments[id]);
+    if (!ids.length) return;
+    e.preventDefault();
+    const items: MenuItem[] = [{ header: 'Codierungen an dieser Stelle' }];
+    for (const id of ids) {
+      const c = p.codes[p.segments[id].codeId];
+      items.push({
+        label: `${c?.name} – auswählen`,
+        icon: <span className="swatch" style={{ background: c?.color }} />,
+        onClick: () => select({ kind: 'segment', id }),
+      });
+    }
+    items.push({ divider: true });
+    for (const id of ids) {
+      const c = p.codes[p.segments[id].codeId];
+      items.push({ label: `„${c?.name}“ entfernen`, icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
+    }
+    openMenu({ x: e.clientX, y: e.clientY }, items);
+  };
+
+  const onDragStart = (e: React.DragEvent) => {
+    const st = useStore.getState();
+    const pend = st.pending?.documentId === doc.id ? st.pending : null;
+    if (!pend) return;
+    e.dataTransfer.setData(SELECTION_MIME, JSON.stringify({ documentId: pend.documentId, start: pend.start, end: pend.end }));
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+
+  /* ---------- Navigation ---------- */
+  const docs = allDocumentsOrdered(project);
+  const idx = docs.findIndex((d) => d.id === doc.id);
+  const stripeCols = useMemo(() => layoutStripes(docSegs).columns, [docSegs]);
+  const words = useMemo(() => wordCount(doc.text), [doc.text]);
+
+  // Schnellcodier-Fenster positionieren
+  let qcTop = 0;
+  let qcLeft = 0;
+  if (docPending?.rect && contentRef.current) {
+    const w = textRef.current?.clientWidth ?? 600;
+    qcTop = docPending.rect.bottom + 8;
+    qcLeft = Math.max(8, Math.min(docPending.rect.left, w - 330));
+  }
+
+  const setMode = (m: HighlightMode) => setGlobalPref('highlightMode', m);
+
+  return (
+    <div className="viewer">
+      <div className="view-toolbar">
+        <div className="toolbar-title">
+          <button className="icon-btn" disabled={idx <= 0} onClick={() => openDocument(docs[idx - 1].id)} title="Vorheriges Dokument">
+            <ChevronLeft size={16} />
+          </button>
+          <div>
+            <h2 title={doc.name}>{doc.name}</h2>
+            <span className="muted small">
+              {paras.length} Absätze · {words.toLocaleString('de-DE')} Wörter · {docSegs.length} Codierungen
+            </span>
+          </div>
+          <button
+            className="icon-btn"
+            disabled={idx < 0 || idx >= docs.length - 1}
+            onClick={() => openDocument(docs[idx + 1].id)}
+            title="Nächstes Dokument"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        <div className="toolbar-group">
+          <div className="segmented" role="group" aria-label="Hervorhebung">
+            <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')} title="Alle Codierungen farbig hinterlegen">
+              <Highlighter size={14} />
+            </button>
+            <button
+              className={mode === 'selected' ? 'active' : ''}
+              onClick={() => setMode('selected')}
+              title="Nur den ausgewählten Code (inkl. Subcodes) hervorheben"
+            >
+              <Target size={14} />
+            </button>
+            <button className={mode === 'none' ? 'active' : ''} onClick={() => setMode('none')} title="Keine Hervorhebung (nur Codierstreifen)">
+              <EyeOff size={14} />
+            </button>
+          </div>
+          <button
+            className={`icon-btn ${showLabels ? 'toggled' : ''}`}
+            onClick={() => {
+              setShowLabels(!showLabels);
+              saveUiPref('global', 'stripeLabels', !showLabels);
+            }}
+            title="Codenamen an den Codierstreifen anzeigen"
+          >
+            <Tags size={16} />
+          </button>
+          <button
+            className={`icon-btn ${quickEnabled ? 'toggled' : ''}`}
+            onClick={() => {
+              setQuickEnabled(!quickEnabled);
+              saveUiPref('global', 'quickCode', !quickEnabled);
+            }}
+            title="Schnellcodier-Fenster beim Markieren öffnen"
+          >
+            <Zap size={16} />
+          </button>
+          <span className="sep" />
+          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.max(11, fontSize - 1))} title="Schrift verkleinern">
+            <Minus size={16} />
+          </button>
+          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.min(24, fontSize + 1))} title="Schrift vergrößern">
+            <Plus size={16} />
+          </button>
+          <span className="sep" />
+          <button className="icon-btn" onClick={() => editDocumentText(doc.id)} title="Text bearbeiten">
+            <FileEdit size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="viewer-scroll" ref={scrollRef}>
+        <div className="viewer-content" ref={contentRef} style={{ fontSize }}>
+          <style>{dynamicCss}</style>
+          <div
+            className="doc-text"
+            ref={textRef}
+            onMouseDown={onMouseDown}
+            onMouseUp={onMouseUp}
+            onKeyUp={onKeyUp}
+            onContextMenu={onContextMenu}
+            onDragStart={onDragStart}
+          >
+            {paras.map((p) => {
+              const inPending = docPending && docPending.start < Math.max(p.end, p.start + 1) && docPending.end > p.start;
+              return (
+                <ParagraphView
+                  key={p.index}
+                  para={p}
+                  text={doc.text}
+                  segs={segsByPara.get(p.index) ?? EMPTY}
+                  codes={project.codes}
+                  visible={visible}
+                  mode={mode}
+                  pStart={inPending ? Math.max(p.start, docPending.start) : -1}
+                  pEnd={inPending ? Math.min(p.end, docPending.end) : -1}
+                />
+              );
+            })}
+          </div>
+          <Stripes
+            positions={positions}
+            columns={stripeCols}
+            codes={project.codes}
+            showLabels={showLabels}
+            selectedSegmentId={selectedSegmentId}
+          />
+          {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} onExpand={setRange} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const EMPTY: Segment[] = [];

@@ -1,0 +1,84 @@
+/**
+ * Kern-Datenmodell. Alle Textpositionen sind UTF-16-Indizes in `QDocument.text`
+ * (halboffenes Intervall [start, end)). Bei REFI-QDA-Export werden sie in
+ * Unicode-Codepoints umgerechnet.
+ */
+
+export type ID = string;
+
+export interface Code {
+  id: ID;
+  name: string;
+  parentId: ID | null;
+  /** Position unter Geschwistern (0..n-1). */
+  order: number;
+  color: string;
+  /** Definition / Beschreibung der Kategorie (Codierleitfaden). */
+  description: string;
+  /** Ankerbeispiele – prototypische Textstellen. */
+  anchorExamples: string;
+  /** Kodierregeln / Abgrenzung zu anderen Kategorien. */
+  codingRules: string;
+  memo: string;
+  /** Kürzel für schnelles Codieren per Tastatur (1-9) */
+  shortcut?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentGroup {
+  id: ID;
+  name: string;
+  order: number;
+}
+
+export interface QDocument {
+  id: ID;
+  name: string;
+  text: string;
+  groupId: ID | null;
+  order: number;
+  memo: string;
+  /** Dokumentvariablen / Fallmerkmale (z. B. Alter, Geschlecht). */
+  variables: Record<string, string>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Segment {
+  id: ID;
+  documentId: ID;
+  codeId: ID;
+  start: number;
+  end: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface Project {
+  schemaVersion: number;
+  id: ID;
+  name: string;
+  /** Projektmemo / Forschungsfrage */
+  memo: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+  codes: Record<ID, Code>;
+  documents: Record<ID, QDocument>;
+  documentGroups: Record<ID, DocumentGroup>;
+  segments: Record<ID, Segment>;
+  /** Namen der Dokumentvariablen in Reihenfolge */
+  variableNames: string[];
+}
+
+export const SCHEMA_VERSION = 1;
+
+export interface ProjectMeta {
+  id: ID;
+  name: string;
+  updatedAt: string;
+  documentCount: number;
+  codeCount: number;
+  segmentCount: number;
+}

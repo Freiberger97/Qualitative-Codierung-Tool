@@ -1,0 +1,357 @@
+import { create } from 'zustand';
+import { produce, setAutoFreeze } from 'immer';
+import type { ID, Project } from '../model/types';
+import { nowIso, uid } from '../model/ids';
+import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
+
+setAutoFreeze(true);
+
+export type ViewKind = 'document' | 'codebook' | 'retrieval' | 'matrix' | 'cooccurrence' | 'map' | 'search' | 'memos';
+
+export type Selection =
+  | { kind: 'code'; id: ID }
+  | { kind: 'segment'; id: ID }
+  | { kind: 'document'; id: ID }
+  | { kind: 'project' }
+  | null;
+
+export interface PendingSelection {
+  documentId: ID;
+  start: number;
+  end: number;
+  /** Bildschirmposition für das Schnellcodier-Fenster */
+  rect?: { left: number; top: number; bottom: number; right: number };
+}
+
+export interface RetrievalFilter {
+  codeIds: ID[];
+  documentIds: ID[] | null; // null = alle
+  includeSubcodes: boolean;
+  text: string;
+}
+
+export type HighlightMode = 'all' | 'selected' | 'none';
+
+interface HistoryEntry {
+  project: Project;
+  label: string;
+  key?: string;
+  time: number;
+}
+
+export interface Toast {
+  id: string;
+  text: string;
+  kind: 'info' | 'success' | 'error';
+  undo?: boolean;
+}
+
+export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
+
+export interface AppState {
+  project: Project | null;
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  saveState: SaveState;
+
+  view: ViewKind;
+  activeDocumentId: ID | null;
+  selection: Selection;
+  pending: PendingSelection | null;
+  /** Kurzzeitig hervorgehobenes Segment / Scrollziel im Dokument */
+  focusTarget: { documentId: ID; start: number; end: number; nonce: number } | null;
+  collapsed: Record<ID, true>;
+  collapsedGroups: Record<ID, true>;
+  codeFilter: string;
+  editingCodeId: ID | null;
+  recentCodeIds: ID[];
+  showNumbers: boolean;
+  highlightMode: HighlightMode;
+  fontSize: number;
+  hoverSegmentId: ID | null;
+  retrieval: RetrievalFilter;
+  inspectorOpen: boolean;
+  toasts: Toast[];
+}
+
+const HISTORY_LIMIT = 200;
+const COALESCE_MS = 1500;
+
+const initialUi = {
+  view: 'document' as ViewKind,
+  activeDocumentId: null,
+  selection: null,
+  pending: null,
+  focusTarget: null,
+  collapsed: {},
+  collapsedGroups: {},
+  codeFilter: '',
+  editingCodeId: null,
+  recentCodeIds: [],
+  hoverSegmentId: null,
+  retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '' },
+};
+
+export const useStore = create<AppState>()(() => ({
+  project: null,
+  past: [],
+  future: [],
+  saveState: 'saved',
+  ...initialUi,
+  showNumbers: loadGlobal('showNumbers', true),
+  highlightMode: loadGlobal<HighlightMode>('highlightMode', 'all'),
+  fontSize: loadGlobal('fontSize', 15),
+  inspectorOpen: loadGlobal('inspectorOpen', true),
+  toasts: [],
+}));
+
+function loadGlobal<T>(key: string, fallback: T): T {
+  return loadUiPref('global', key, fallback);
+}
+
+export function setGlobalPref<K extends 'showNumbers' | 'highlightMode' | 'fontSize' | 'inspectorOpen'>(
+  key: K,
+  value: AppState[K],
+) {
+  useStore.setState({ [key]: value } as Partial<AppState>);
+  saveUiPref('global', key, value);
+}
+
+const get = () => useStore.getState();
+const setState = useStore.setState;
+
+/* ------------------------------------------------------------------ */
+/* Projekt öffnen / schließen                                          */
+/* ------------------------------------------------------------------ */
+
+export function openProject(project: Project) {
+  const docs = Object.values(project.documents).sort((a, b) => a.order - b.order);
+  const lastDoc = loadUiPref<string | null>(project.id, 'activeDocument', null);
+  setState({
+    project,
+    past: [],
+    future: [],
+    saveState: 'saved',
+    ...initialUi,
+    collapsed: loadUiPref(project.id, 'collapsed', {}),
+    collapsedGroups: loadUiPref(project.id, 'collapsedGroups', {}),
+    recentCodeIds: loadUiPref<ID[]>(project.id, 'recent', []).filter((id) => project.codes[id]),
+    activeDocumentId: lastDoc && project.documents[lastDoc] ? lastDoc : docs[0]?.id ?? null,
+    selection: { kind: 'project' },
+  });
+  rememberLastProject(project.id);
+}
+
+export function closeProject() {
+  setState({ project: null, past: [], future: [], ...initialUi });
+  rememberLastProject(null);
+}
+
+/* ------------------------------------------------------------------ */
+/* Änderungen mit Undo/Redo                                            */
+/* ------------------------------------------------------------------ */
+
+export interface UpdateOptions {
+  /** Aufeinanderfolgende Änderungen mit gleichem Schlüssel werden zu einem Undo-Schritt zusammengefasst. */
+  coalesceKey?: string;
+  /** Zusammenfassen auch nach Ablauf des Zeitfensters (z. B. Anlegen + Benennen eines Codes). */
+  coalesceAlways?: boolean;
+}
+
+/** Führt eine Projektänderung durch und legt einen Undo-Schritt an. */
+export function update(label: string, recipe: (draft: Project) => void, opts: UpdateOptions = {}): boolean {
+  const { project, past } = get();
+  if (!project) return false;
+  const next = produce(project, (draft) => {
+    recipe(draft);
+  });
+  if (next === project) return false;
+  const stamped = produce(next, (d) => {
+    d.updatedAt = nowIso();
+  });
+  const now = Date.now();
+  const last = past[past.length - 1];
+  let newPast = past;
+  const merge =
+    !!opts.coalesceKey && !!last && last.key === opts.coalesceKey && (opts.coalesceAlways || now - last.time < COALESCE_MS);
+  if (!merge) {
+    newPast = [...past, { project, label, key: opts.coalesceKey, time: now }];
+    if (newPast.length > HISTORY_LIMIT) newPast = newPast.slice(newPast.length - HISTORY_LIMIT);
+  } else {
+    newPast = [...past.slice(0, -1), { ...last, label: opts.coalesceAlways ? label : last.label, time: now }];
+  }
+  setState({ project: stamped, past: newPast, future: [], saveState: 'pending' });
+  sanitizeUi();
+  return true;
+}
+
+/** Verwirft den letzten Undo-Schritt stillschweigend, wenn `key` passt (z. B. leer angelegter Code). */
+export function revertLast(key: string): boolean {
+  const { past } = get();
+  const last = past[past.length - 1];
+  if (!last || last.key !== key) return false;
+  setState({ project: last.project, past: past.slice(0, -1), saveState: 'pending' });
+  sanitizeUi();
+  return true;
+}
+
+export function canUndo() {
+  return get().past.length > 0;
+}
+
+export function undo() {
+  const { project, past, future } = get();
+  if (!project || !past.length) return;
+  const entry = past[past.length - 1];
+  setState({
+    project: entry.project,
+    past: past.slice(0, -1),
+    future: [...future, { project, label: entry.label, time: Date.now() }],
+    saveState: 'pending',
+  });
+  sanitizeUi();
+  toast(`Rückgängig: ${entry.label}`);
+}
+
+export function redo() {
+  const { project, past, future } = get();
+  if (!project || !future.length) return;
+  const entry = future[future.length - 1];
+  setState({
+    project: entry.project,
+    future: future.slice(0, -1),
+    past: [...past, { project, label: entry.label, time: Date.now() }],
+    saveState: 'pending',
+  });
+  sanitizeUi();
+  toast(`Wiederhergestellt: ${entry.label}`);
+}
+
+export function undoLabel(): string | null {
+  const p = get().past;
+  return p.length ? p[p.length - 1].label : null;
+}
+
+export function redoLabel(): string | null {
+  const f = get().future;
+  return f.length ? f[f.length - 1].label : null;
+}
+
+/** Entfernt UI-Verweise auf gelöschte Objekte. */
+function sanitizeUi() {
+  const s = get();
+  const p = s.project;
+  if (!p) return;
+  const patch: Partial<AppState> = {};
+  const sel = s.selection;
+  if (sel) {
+    const gone =
+      (sel.kind === 'code' && !p.codes[sel.id]) ||
+      (sel.kind === 'segment' && !p.segments[sel.id]) ||
+      (sel.kind === 'document' && !p.documents[sel.id]);
+    if (gone) patch.selection = null;
+  }
+  if (s.activeDocumentId && !p.documents[s.activeDocumentId]) {
+    const first = Object.values(p.documents).sort((a, b) => a.order - b.order)[0];
+    patch.activeDocumentId = first?.id ?? null;
+  }
+  if (s.pending && !p.documents[s.pending.documentId]) patch.pending = null;
+  if (s.editingCodeId && !p.codes[s.editingCodeId]) patch.editingCodeId = null;
+  const recent = s.recentCodeIds.filter((id) => p.codes[id]);
+  if (recent.length !== s.recentCodeIds.length) patch.recentCodeIds = recent;
+  const rc = s.retrieval.codeIds.filter((id) => p.codes[id]);
+  if (rc.length !== s.retrieval.codeIds.length) patch.retrieval = { ...s.retrieval, codeIds: rc };
+  if (Object.keys(patch).length) setState(patch);
+}
+
+/* ------------------------------------------------------------------ */
+/* UI-Helfer                                                           */
+/* ------------------------------------------------------------------ */
+
+export function setView(view: ViewKind) {
+  setState({ view });
+}
+
+export function select(selection: Selection) {
+  setState({ selection, inspectorOpen: selection ? true : get().inspectorOpen });
+}
+
+export function openDocument(id: ID, focus?: { start: number; end: number }) {
+  const p = get().project;
+  if (!p?.documents[id]) return;
+  setState({
+    activeDocumentId: id,
+    view: 'document',
+    pending: get().pending?.documentId === id ? get().pending : null,
+    focusTarget: focus ? { documentId: id, ...focus, nonce: Date.now() } : get().focusTarget,
+  });
+  saveUiPref(p.id, 'activeDocument', id);
+}
+
+export function showSegment(segmentId: ID) {
+  const s = get().project?.segments[segmentId];
+  if (!s) return;
+  openDocument(s.documentId, { start: s.start, end: s.end });
+  select({ kind: 'segment', id: segmentId });
+}
+
+export function setPending(pending: PendingSelection | null) {
+  setState({ pending });
+}
+
+export function toggleCollapsed(id: ID, value?: boolean) {
+  const { collapsed, project } = get();
+  const next = { ...collapsed };
+  const shouldCollapse = value ?? !next[id];
+  if (shouldCollapse) next[id] = true;
+  else delete next[id];
+  setState({ collapsed: next });
+  if (project) saveUiPref(project.id, 'collapsed', next);
+}
+
+export function setCollapsedAll(ids: ID[], collapsedValue: boolean) {
+  const { collapsed, project } = get();
+  const next = { ...collapsed };
+  for (const id of ids) {
+    if (collapsedValue) next[id] = true;
+    else delete next[id];
+  }
+  setState({ collapsed: next });
+  if (project) saveUiPref(project.id, 'collapsed', next);
+}
+
+export function replaceCollapsed(next: Record<ID, true>) {
+  setState({ collapsed: next });
+  const p = get().project;
+  if (p) saveUiPref(p.id, 'collapsed', next);
+}
+
+export function toggleGroupCollapsed(id: ID) {
+  const { collapsedGroups, project } = get();
+  const next = { ...collapsedGroups };
+  if (next[id]) delete next[id];
+  else next[id] = true;
+  setState({ collapsedGroups: next });
+  if (project) saveUiPref(project.id, 'collapsedGroups', next);
+}
+
+export function pushRecentCode(id: ID) {
+  const { recentCodeIds, project } = get();
+  const next = [id, ...recentCodeIds.filter((x) => x !== id)].slice(0, 8);
+  setState({ recentCodeIds: next });
+  if (project) saveUiPref(project.id, 'recent', next);
+}
+
+export function setRetrieval(patch: Partial<RetrievalFilter>) {
+  setState({ retrieval: { ...get().retrieval, ...patch } });
+}
+
+export function toast(text: string, kind: Toast['kind'] = 'info', opts: { undo?: boolean; ms?: number } = {}) {
+  const t: Toast = { id: uid(), text, kind, undo: opts.undo };
+  setState({ toasts: [...get().toasts.slice(-3), t] });
+  setTimeout(() => dismissToast(t.id), opts.ms ?? (opts.undo ? 6000 : 3000));
+}
+
+export function dismissToast(id: string) {
+  setState({ toasts: get().toasts.filter((t) => t.id !== id) });
+}

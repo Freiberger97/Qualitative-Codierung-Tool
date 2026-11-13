@@ -1,0 +1,117 @@
+import { useMemo, useState } from 'react';
+import type { ID } from '../../model/types';
+import { parseOutline, countOutline, type OutlineNode } from '../../model/outline';
+import { openModal, ModalHeader } from '../common/modal';
+import { useStore } from '../../store/store';
+import { importOutline } from '../../store/actions';
+import { getPath } from '../../model/codeTree';
+
+const EXAMPLE = `Arbeitsbedingungen :: Rahmenbedingungen der Erwerbsarbeit
+  Arbeitszeit
+    Flexibilität
+    Überstunden
+  Arbeitsort
+Belastungen
+  psychisch
+  körperlich
+Ressourcen
+  soziale Unterstützung
+  Selbstorganisation`;
+
+function Preview({ nodes, depth = 0 }: { nodes: OutlineNode[]; depth?: number }) {
+  return (
+    <ul className={depth === 0 ? 'outline-preview' : ''}>
+      {nodes.map((n, i) => (
+        <li key={i}>
+          <span className={depth === 0 ? 'strong' : ''}>{n.name}</span>
+          {n.description && <span className="muted"> – {n.description}</span>}
+          {n.children.length > 0 && <Preview nodes={n.children} depth={depth + 1} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v: boolean | null) => void }) {
+  const codes = useStore((s) => s.project!.codes);
+  const [text, setText] = useState('');
+  const [colon, setColon] = useState(false);
+  const [target, setTarget] = useState<ID | null>(parentId);
+  const nodes = useMemo(() => parseOutline(text, { colonAsDescription: colon }), [text, colon]);
+  const count = countOutline(nodes);
+
+  return (
+    <>
+      <ModalHeader title="Codes aus Gliederung anlegen" onClose={() => close(null)} />
+      <div className="modal-body outline-import">
+        <p className="muted">
+          Fügen Sie eine eingerückte Liste ein – z. B. aus Word, einem Theorie-Kapitel oder einem bestehenden Kategoriensystem.
+          Einrückung (Leerzeichen/Tab), Aufzählungszeichen (–, •, *), Nummerierungen (1.2.3) und Markdown-Überschriften (#, ##)
+          bestimmen die Ebene. Text nach <code>::</code> wird als Definition übernommen.
+        </p>
+        <div className="outline-columns">
+          <div>
+            <div className="row-between">
+              <label className="field-label">Gliederung</label>
+              {!text && (
+                <button className="link small" onClick={() => setText(EXAMPLE)}>
+                  Beispiel einfügen
+                </button>
+              )}
+            </div>
+            <textarea
+              data-autofocus
+              className="mono"
+              rows={16}
+              value={text}
+              placeholder={'Hauptkategorie A\n  Subkategorie A1\n  Subkategorie A2\nHauptkategorie B'}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                // Tab im Textfeld einfügen statt Fokuswechsel
+                if (e.key === 'Tab') {
+                  e.preventDefault();
+                  const el = e.currentTarget;
+                  const { selectionStart: s, selectionEnd: en } = el;
+                  const next = text.slice(0, s) + '  ' + text.slice(en);
+                  setText(next);
+                  requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+                }
+              }}
+            />
+            <label className="check">
+              <input type="checkbox" checked={colon} onChange={(e) => setColon(e.target.checked)} />
+              <span>„Name: Definition“ – Text nach Doppelpunkt als Definition übernehmen</span>
+            </label>
+          </div>
+          <div>
+            <label className="field-label">Vorschau ({count} Codes)</label>
+            <div className="outline-preview-box">{count ? <Preview nodes={nodes} /> : <p className="muted">Noch keine Einträge.</p>}</div>
+          </div>
+        </div>
+        <label className="field-label">Einfügen unter</label>
+        <select value={target ?? ''} onChange={(e) => setTarget(e.target.value || null)}>
+          <option value="">Oberste Ebene (Hauptkategorien)</option>
+          {parentId && <option value={parentId}>{getPath(codes, parentId)}</option>}
+        </select>
+        <p className="muted small">Gleichnamige Codes auf derselben Ebene werden nicht doppelt angelegt, sondern ergänzt.</p>
+      </div>
+      <div className="modal-footer">
+        <button onClick={() => close(null)}>Abbrechen</button>
+        <button
+          className="primary"
+          disabled={!count}
+          onClick={() => {
+            importOutline(nodes, target);
+            close(true);
+          }}
+        >
+          {count} Codes anlegen
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function openOutlineImport(parentId: ID | null) {
+  void openModal<boolean>((close) => <OutlineImportBody parentId={parentId} close={close} />);
+}

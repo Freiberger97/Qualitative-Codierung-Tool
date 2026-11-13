@@ -1,0 +1,83 @@
+import { createStore, get, set, del } from 'idb-keyval';
+import type { Project, ProjectMeta } from '../model/types';
+import { sanitizeProject } from '../model/projectOps';
+
+/**
+ * Lokale Speicherung aller Projekte im Browser (IndexedDB). Es werden keine
+ * Daten an einen Server übertragen – wichtig für vertrauliche Interviewdaten.
+ */
+
+const store = typeof indexedDB !== 'undefined' ? createStore('qualicode', 'projects') : undefined;
+const META_KEY = 'meta';
+const projectKey = (id: string) => `project:${id}`;
+
+export function metaOf(p: Project): ProjectMeta {
+  return {
+    id: p.id,
+    name: p.name,
+    updatedAt: p.updatedAt,
+    documentCount: Object.keys(p.documents).length,
+    codeCount: Object.keys(p.codes).length,
+    segmentCount: Object.keys(p.segments).length,
+  };
+}
+
+export async function listProjects(): Promise<ProjectMeta[]> {
+  const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).slice();
+  return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function loadProject(id: string): Promise<Project | null> {
+  const p = await get<Project>(projectKey(id), store);
+  return p ? sanitizeProject(p) : null;
+}
+
+export async function saveProject(p: Project): Promise<void> {
+  await set(projectKey(p.id), p, store);
+  const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== p.id);
+  list.push(metaOf(p));
+  await set(META_KEY, list, store);
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await del(projectKey(id), store);
+  const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== id);
+  await set(META_KEY, list, store);
+}
+
+const LAST_KEY = 'qualicode:lastProject';
+
+export function rememberLastProject(id: string | null) {
+  try {
+    if (id) localStorage.setItem(LAST_KEY, id);
+    else localStorage.removeItem(LAST_KEY);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+export function lastProjectId(): string | null {
+  try {
+    return localStorage.getItem(LAST_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Kleine UI-Einstellungen pro Projekt (z. B. eingeklappte Codes). */
+export function loadUiPref<T>(projectId: string, key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(`qualicode:${projectId}:${key}`);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveUiPref(projectId: string, key: string, value: unknown) {
+  try {
+    localStorage.setItem(`qualicode:${projectId}:${key}`, JSON.stringify(value));
+  } catch {
+    /* ignorieren */
+  }
+}
