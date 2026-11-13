@@ -25,7 +25,11 @@ import {
   AlertTriangle,
   Database,
   FolderOpen,
+  History,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useBackup } from '../../store/backupService';
+import { showBackups, relativeTime } from './BackupDialog';
 import { useStore, undo, redo, setView, setGlobalPref, select, type ViewKind } from '../../store/store';
 import { openMenuAt, type MenuItem } from '../common/Menu';
 import {
@@ -55,22 +59,50 @@ const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[]
 
 function SaveIndicator() {
   const state = useStore((s) => s.saveState);
+  const backup = useBackup();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const fileWarn = backup.fileStatus === 'needs-permission' || backup.fileStatus === 'error';
+  const title = [
+    state === 'error' ? 'Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern' : 'Änderungen werden sofort im Browser gespeichert',
+    `Letzter Sicherungspunkt: ${relativeTime(backup.lastBackupAt)} (automatisch alle ${backup.intervalMin} min bei Änderungen)`,
+    backup.fileName
+      ? fileWarn
+        ? `Sicherungsdatei „${backup.fileName}“: Bestätigung nötig – klicken`
+        : `Sicherungsdatei „${backup.fileName}“: ${relativeTime(backup.lastFileWriteAt)}`
+      : '',
+    'Klicken für Sicherungen und Wiederherstellung',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  let content: JSX.Element;
   if (state === 'error')
-    return (
-      <span className="save-state error" title="Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern">
+    content = (
+      <>
         <AlertTriangle size={14} /> <span>Nicht gespeichert</span>
-      </span>
+      </>
     );
-  if (state === 'saving' || state === 'pending')
-    return (
-      <span className="save-state" title="Änderungen werden im Browser gespeichert">
+  else if (state === 'saving' || state === 'pending')
+    content = (
+      <>
         <Loader2 size={14} className="spin" /> <span>Speichert …</span>
-      </span>
+      </>
+    );
+  else
+    content = (
+      <>
+        <Check size={14} /> <span>Gespeichert</span>
+      </>
     );
   return (
-    <span className="save-state ok" title="Alle Änderungen sind lokal im Browser gespeichert">
-      <Check size={14} /> <span>Gespeichert</span>
-    </span>
+    <button className={`save-state ${state === 'error' ? 'error' : state === 'saved' ? 'ok' : ''}`} title={title} onClick={showBackups}>
+      {content}
+      <History size={14} className={fileWarn ? 'warn-icon' : 'muted'} />
+      {fileWarn && <span className="warn-dot" />}
+    </button>
   );
 }
 
@@ -94,6 +126,7 @@ export function TopBar() {
         },
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
+      { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
       { label: 'Als Taguette-Projekt exportieren (.sqlite3)', icon: <Database size={15} />, onClick: exportTaguetteFile },
       {

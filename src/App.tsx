@@ -5,6 +5,7 @@ import { ProjectStart } from './components/projects/ProjectStart';
 import { Workspace } from './components/layout/Workspace';
 import { ModalHost } from './components/common/modal';
 import { Toasts } from './components/common/Toasts';
+import { startBackupService } from './store/backupService';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
 function useAutosave() {
@@ -73,6 +74,7 @@ export function App() {
   const [booting, setBooting] = useState(true);
   useAutosave();
   useGlobalShortcuts();
+  useEffect(() => startBackupService(), []);
 
   useEffect(() => {
     const id = lastProjectId();

@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import { HardDrive, History, RotateCcw, Copy, FileDown, Link2, Unlink, Play, Save, Trash2 } from 'lucide-react';
+import { openModal, ModalHeader, confirmDialog } from '../common/modal';
+import { useStore } from '../../store/store';
+import {
+  useBackup,
+  backupNow,
+  restoreBackup,
+  openBackupAsCopy,
+  linkBackupFile,
+  unlinkBackupFile,
+  resumeFileBackup,
+  setBackupInterval,
+} from '../../store/backupService';
+import { listBackups, loadBackup, deleteBackup, storageEstimate, type BackupInfo } from '../../io/backups';
+import { serializeProject } from '../../io/projectFile';
+import { downloadText, safeFilename } from '../../io/download';
+
+const REASON: Record<BackupInfo['reason'], string> = {
+  auto: 'automatisch',
+  manual: 'manuell',
+  'before-restore': 'vor Wiederherstellung',
+  'before-sync': 'vor Synchronisation',
+  close: 'beim Verlassen',
+};
+
+function fmtTime(t: number) {
+  return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+function dayLabel(t: number) {
+  const d = new Date(t);
+  const today = new Date();
+  const y = new Date(today);
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Heute';
+  if (d.toDateString() === y.toDateString()) return 'Gestern';
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function fmtBytes(n: number) {
+  if (n > 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  if (n > 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  return `${Math.round(n / 1e3)} kB`;
+}
+
+export function relativeTime(t: number | null): string {
+  if (!t) return 'noch nicht';
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 10) return 'gerade eben';
+  if (s < 60) return `vor ${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `vor ${m} min`;
+  return fmtTime(t);
+}
+
+function BackupBody({ close }: { close: () => void }) {
+  const project = useStore((s) => s.project)!;
+  const st = useBackup();
+  const [list, setList] = useState<BackupInfo[] | null>(null);
+  const [usage, setUsage] = useState<string>('');
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    void listBackups(project.id).then(setList);
+    void storageEstimate().then((e) => e && setUsage(`${fmtBytes(e.usage)} von ${fmtBytes(e.quota)} Browserspeicher belegt`));
+  }, [project.id, st.revision]);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 10_000);
+    return () => clearInterval(t);
+  }, []);
+
+  let lastDay = '';
+  return (
+    <>
+      <ModalHeader title="Sicherungen" onClose={close} />
+      <div className="modal-body backup-dialog">
+        <section className="backup-status">
+          <div className="backup-row">
+            <History size={18} className="accent" />
+            <div>
+              <strong>Sicherungspunkte im Browser</strong>
+              <span className="muted small">
+                Bei Änderungen automatisch alle{' '}
+                <select value={st.intervalMin} onChange={(e) => setBackupInterval(Number(e.target.value))} aria-label="Intervall">
+                  <option value={1}>1 Minute</option>
+                  <option value={2}>2 Minuten</option>
+                  <option value={5}>5 Minuten</option>
+                  <option value={10}>10 Minuten</option>
+                </select>{' '}
+                · letzte: {relativeTime(st.lastBackupAt)}
+              </span>
+            </div>
+            <button className="small" onClick={() => void backupNow()}>
+              <Save size={14} /> Jetzt sichern
+            </button>
+          </div>
+          <div className="backup-row">
+            <HardDrive size={18} className="accent" />
+            <div>
+              <strong>Sicherungsdatei auf diesem Gerät</strong>
+              {st.fileStatus === 'unsupported' && (
+                <span className="muted small">
+                  Ihr Browser erlaubt kein automatisches Schreiben von Dateien (nur Chrome, Edge, Opera). Nutzen Sie die
+                  Sicherungspunkte unten oder „Als Projektdatei sichern“.
+                </span>
+              )}
+              {st.fileStatus === 'none' && (
+                <span className="muted small">Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.</span>
+              )}
+              {st.fileStatus === 'ok' && (
+                <span className="muted small">
+                  „{st.fileName}“ · aktualisiert {relativeTime(st.lastFileWriteAt)}
+                </span>
+              )}
+              {st.fileStatus === 'needs-permission' && (
+                <span className="warn-text small">„{st.fileName}“ – Schreibzugriff muss nach dem Browser-Neustart bestätigt werden.</span>
+              )}
+              {st.fileStatus === 'error' && <span className="warn-text small">Fehler beim Schreiben: {st.fileError}</span>}
+            </div>
+            {st.fileStatus === 'none' && (
+              <button className="small primary" onClick={() => void linkBackupFile()}>
+                <Link2 size={14} /> Datei wählen …
+              </button>
+            )}
+            {st.fileStatus === 'needs-permission' && (
+              <button className="small primary" onClick={() => void resumeFileBackup()}>
+                <Play size={14} /> Fortsetzen
+              </button>
+            )}
+            {(st.fileStatus === 'ok' || st.fileStatus === 'error' || st.fileStatus === 'needs-permission') && (
+              <button className="small" onClick={() => void unlinkBackupFile()} title="Verknüpfung aufheben (Datei bleibt erhalten)">
+                <Unlink size={14} /> Trennen
+              </button>
+            )}
+          </div>
+        </section>
+
+        <h3 className="backup-list-title">
+          Wiederherstellen <span className="muted small">– alle der letzten Stunde, danach stündlich (2 Tage) und täglich (30 Tage)</span>
+        </h3>
+        {list === null ? (
+          <p className="muted">Lade …</p>
+        ) : list.length === 0 ? (
+          <p className="muted">Noch keine Sicherungspunkte. Der erste entsteht automatisch nach der nächsten Änderung.</p>
+        ) : (
+          <div className="backup-list">
+            {list.map((b) => {
+              const day = dayLabel(b.time);
+              const header = day !== lastDay ? <div className="backup-day">{day}</div> : null;
+              lastDay = day;
+              return (
+                <div key={b.key}>
+                  {header}
+                  <div className="backup-item">
+                    <span className="backup-time">{fmtTime(b.time)}</span>
+                    <span className="muted small backup-meta">
+                      {REASON[b.reason]} · {b.documents} Dok. · {b.codes} Codes · {b.segments} Segmente
+                    </span>
+                    <span className="backup-actions">
+                      <button
+                        className="icon-btn small"
+                        title="Diesen Stand wiederherstellen (rückgängig machbar)"
+                        onClick={async () => {
+                          const ok = await confirmDialog({
+                            title: 'Sicherung wiederherstellen?',
+                            message: `Das Projekt wird auf den Stand von ${dayLabel(b.time)}, ${fmtTime(b.time)} zurückgesetzt. Der aktuelle Stand wird vorher gesichert; der Schritt lässt sich mit Strg+Z rückgängig machen.`,
+                            confirmLabel: 'Wiederherstellen',
+                          });
+                          if (!ok) return;
+                          await restoreBackup(b.key);
+                          close();
+                        }}
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                      <button
+                        className="icon-btn small"
+                        title="Als eigenes Projekt öffnen (Vergleich)"
+                        onClick={async () => {
+                          await openBackupAsCopy(b.key);
+                          close();
+                        }}
+                      >
+                        <Copy size={14} />
+                      </button>
+                      <button
+                        className="icon-btn small"
+                        title="Als Projektdatei herunterladen"
+                        onClick={async () => {
+                          const p = await loadBackup(b.key);
+                          if (p) downloadText(serializeProject(p), `${safeFilename(p.name)}_${new Date(b.time).toISOString().slice(0, 16).replace(':', '-')}.qcproj`, 'application/json');
+                        }}
+                      >
+                        <FileDown size={14} />
+                      </button>
+                      <button
+                        className="icon-btn small"
+                        title="Sicherungspunkt löschen"
+                        onClick={async () => {
+                          await deleteBackup(project.id, b.key);
+                          setList(await listBackups(project.id));
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {usage && <p className="muted small">{usage}</p>}
+      </div>
+    </>
+  );
+}
+
+export function showBackups() {
+  void openModal<void>((close) => <BackupBody close={() => close(null)} />);
+}

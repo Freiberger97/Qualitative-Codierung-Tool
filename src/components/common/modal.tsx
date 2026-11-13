@@ -32,8 +32,8 @@ export function ModalHost() {
   const stack = useModals((s) => s.stack);
   return (
     <>
-      {stack.map((e) => (
-        <ModalFrame key={e.id} onClose={() => e.resolve(null)}>
+      {stack.map((e, i) => (
+        <ModalFrame key={e.id} onClose={() => e.resolve(null)} top={i === stack.length - 1}>
           {e.render(e.resolve)}
         </ModalFrame>
       ))}
@@ -41,8 +41,20 @@ export function ModalHost() {
   );
 }
 
-function ModalFrame({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+function ModalFrame({ children, onClose, top }: { children: ReactNode; onClose: () => void; top: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Esc schließt den obersten Dialog – auch wenn der Fokus außerhalb liegt
+  useEffect(() => {
+    if (!top) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.menu')) return; // offenes Menü zuerst schließen
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [top, onClose]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
@@ -64,12 +76,6 @@ function ModalFrame({ children, onClose }: { children: ReactNode; onClose: () =>
       className="modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          onClose();
-        }
       }}
     >
       <div className="modal" ref={ref} role="dialog" aria-modal="true">

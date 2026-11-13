@@ -185,6 +185,24 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   return true;
 }
 
+/**
+ * Ersetzt den gesamten Projektinhalt (z. B. Wiederherstellen einer Sicherung
+ * oder Übernahme einer synchronisierten Version) als rückgängig machbaren Schritt.
+ * Die Projekt-ID bleibt erhalten.
+ */
+export function replaceProject(label: string, next: Project, opts: { undoable?: boolean } = {}) {
+  const { project, past } = get();
+  if (!project) return;
+  const replacement = { ...next, id: project.id };
+  if (opts.undoable === false) {
+    setState({ project: replacement, saveState: 'pending' });
+  } else {
+    const newPast = [...past, { project, label, time: Date.now() }].slice(-HISTORY_LIMIT);
+    setState({ project: replacement, past: newPast, future: [], saveState: 'pending' });
+  }
+  sanitizeUi();
+}
+
 /** Verwirft den letzten Undo-Schritt stillschweigend, wenn `key` passt (z. B. leer angelegter Code). */
 export function revertLast(key: string): boolean {
   const { past } = get();

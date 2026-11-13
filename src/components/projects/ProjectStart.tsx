@@ -7,6 +7,8 @@ import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
 import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
+import { deleteAllBackups } from '../../io/backups';
+import { unlinkFile } from '../../io/fileBackup';
 
 function formatDate(iso: string) {
   try {
@@ -55,6 +57,8 @@ export function ProjectStart() {
     });
     if (!ok) return;
     await deleteProject(m.id);
+    await deleteAllBackups(m.id).catch(() => undefined);
+    await unlinkFile(m.id).catch(() => undefined);
     void refresh();
   };
 
