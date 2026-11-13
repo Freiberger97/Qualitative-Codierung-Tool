@@ -19,11 +19,13 @@ interface Item {
 interface Props {
   top: number;
   left: number;
+  /** oberhalb der Markierung anzeigen */
+  above?: boolean;
   onExpand: (start: number, end: number) => void;
 }
 
 /** Schnellcodier-Fenster: erscheint beim Markieren von Text. */
-export function QuickCode({ top, left, onExpand }: Props) {
+export function QuickCode({ top, left, above, onExpand }: Props) {
   const project = useStore((s) => s.project)!;
   const pending = useStore((s) => s.pending)!;
   const recent = useStore((s) => s.recentCodeIds);
@@ -110,7 +112,7 @@ export function QuickCode({ top, left, onExpand }: Props) {
 
   return (
     <div
-      className="quick-code"
+      className={`quick-code ${above ? 'above' : ''}`}
       style={{ top, left }}
       onMouseDown={(ev) => ev.stopPropagation()}
       onMouseUp={(ev) => ev.stopPropagation()}

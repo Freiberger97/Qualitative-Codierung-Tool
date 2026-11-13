@@ -2316,3 +2316,8 @@ table.matrix {
   writing-mode: horizontal-tb;
   transform: none;
 }
+
+.quick-code.above {
+  transform: translateY(-100%);
+  animation: none;
+}

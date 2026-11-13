@@ -509,10 +509,17 @@ function DocumentView({ doc }: { doc: QDocument }) {
   // Schnellcodier-Fenster positionieren
   let qcTop = 0;
   let qcLeft = 0;
-  if (docPending?.rect && contentRef.current) {
+  let qcAbove = false;
+  if (docPending?.rect && contentRef.current && scrollRef.current) {
     const w = textRef.current?.clientWidth ?? 600;
-    qcTop = docPending.rect.bottom + 8;
     qcLeft = Math.max(8, Math.min(docPending.rect.left, w - 330));
+    // Nach oben aufklappen, wenn unterhalb der Markierung zu wenig Platz ist
+    const contentTop = contentRef.current.getBoundingClientRect().top;
+    const view = scrollRef.current.getBoundingClientRect();
+    const spaceBelow = view.bottom - (contentTop + docPending.rect.bottom);
+    const spaceAbove = contentTop + docPending.rect.top - view.top;
+    qcAbove = spaceBelow < 380 && spaceAbove > spaceBelow;
+    qcTop = qcAbove ? docPending.rect.top - 8 : docPending.rect.bottom + 8;
   }
 
   const setMode = (m: HighlightMode) => setGlobalPref('highlightMode', m);
@@ -624,7 +631,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
             showLabels={showLabels}
             selectedSegmentId={selectedSegmentId}
           />
-          {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} onExpand={setRange} />}
+          {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} onExpand={setRange} />}
         </div>
       </div>
     </div>
