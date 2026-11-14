@@ -121,7 +121,7 @@ export function CodebookView() {
           </button>
         </div>
       </div>
-      <div className="view-scroll">
+      <div className="view-scroll" tabIndex={0}>
         <div className="codebook-table" style={{ gridTemplateColumns: gridTemplate, minWidth }} role="table">
           <div className="cb-head" role="row">
             <div role="columnheader">{t("Kategorie")}</div>
@@ -193,10 +193,12 @@ export function CodebookView() {
               </div>
             );
           })}
-          <div className="cb-add">
+          <div className="cb-add" role="row">
+            <div role="cell" className="cb-add-cell">
             <Plus size={14} />
             <input
               value={newRoot}
+              aria-label={t("Neue Hauptkategorie")}
               placeholder={t("Neue Hauptkategorie … (Enter)")}
               onChange={(e) => setNewRoot(e.target.value)}
               onKeyDown={(e) => {
@@ -206,6 +208,7 @@ export function CodebookView() {
                 }
               }}
             />
+            </div>
           </div>
         </div>
         {rows.length === 0 && all.length > 0 && <p className="muted pad center">{t("Keine passenden Kategorien.")}</p>}

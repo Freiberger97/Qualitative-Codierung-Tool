@@ -1,0 +1,76 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { openSample, collectErrors, newProject } from './helpers';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function violations(page: Page, where: string): Promise<string[]> {
+  const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  return r.violations.map((v) => `${where}: ${v.impact} ${v.id} – ${v.help} (${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')})`);
+}
+
+// Automatische Prüfung nach WCAG 2.1 A/AA (axe-core) in allen Hauptansichten
+test('Barrierefreiheit: keine WCAG-Verstöße in den Ansichten', async ({ page }) => {
+  test.setTimeout(180_000);
+  const found: string[] = [];
+  await page.goto('/');
+  found.push(...(await violations(page, 'Start')));
+  await openSample(page);
+  found.push(...(await violations(page, 'Codieren')));
+  for (const tab of ['Codebuch', 'Segmente', 'Matrix', 'Zusammenfassen', 'Themen', 'Überschneidungen', 'Landkarte', 'Suche', 'Memos', 'Intercoder']) {
+    await page.locator('.view-tab', { hasText: tab }).click();
+    await page.waitForTimeout(300);
+    found.push(...(await violations(page, tab)));
+  }
+  await page.locator('.view-tab', { hasText: 'Codieren' }).click();
+  await page.locator('.para').nth(1).locator('.ptext').click({ clickCount: 3 });
+  found.push(...(await violations(page, 'Schnellcodier-Fenster')));
+  await page.keyboard.press('Escape');
+  await page.locator('.brand').click();
+  found.push(...(await violations(page, 'Projektmenü')));
+  await page.locator('.menu-item', { hasText: 'Verschlüsselung' }).click();
+  await page.waitForTimeout(500); // Einblendung abwarten (sonst misst axe halbtransparente Farben)
+  found.push(...(await violations(page, 'Dialog Verschlüsselung')));
+  expect(found).toEqual([]);
+});
+
+test('Barrierefreiheit: Dialoge halten den Fokus und sind benannt', async ({ page }) => {
+  await openSample(page);
+  await page.locator('.brand').click();
+  await page.locator('.menu-item', { hasText: 'Verschlüsselung' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Verschlüsselung' });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.modal'))).toBe(true);
+  }
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.modal'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Barrierefreiheit: Codieren nur mit der Tastatur', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  await page.getByTitle('Dokument aus eingefügtem Text erstellen').click();
+  await page.locator('.modal textarea').fill('Erster Absatz.\nZweiter Absatz über Arbeit.\nDritter Absatz.');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await expect(page.locator('.para')).toHaveCount(3);
+
+  const viewer = page.locator('.viewer-scroll');
+  await viewer.focus();
+  await page.keyboard.press('Alt+ArrowDown'); // 1. Absatz
+  await expect(page.locator('.quick-code')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.quick-code')).toHaveCount(0);
+  await viewer.focus();
+  await page.keyboard.press('Alt+ArrowDown'); // 2. Absatz
+  await expect(page.locator('.quick-code')).toBeVisible();
+  await page.keyboard.type('Arbeit');
+  await page.keyboard.press('Enter'); // neuer Code wird angelegt und vergeben
+  await expect(page.locator('.stripe')).toHaveCount(1);
+  await expect(page.locator('.stripe-label')).toHaveText(/Arbeit/);
+  await expect(page.locator('.para .tx.coded')).toHaveText(['Zweiter Absatz über Arbeit.']);
+  expect(errors).toEqual([]);
+});

@@ -68,13 +68,14 @@ function Field({ label, hint, children, icon }: { label: string; hint?: string; 
   );
 }
 
-function NameInput({ value, onCommit, className }: { value: string; onCommit: (v: string) => void; className?: string }) {
+function NameInput({ value, onCommit, className, label = t('Name') }: { value: string; onCommit: (v: string) => void; className?: string; label?: string }) {
   const [local, setLocal] = useState(value);
   const [focused, setFocused] = useState(false);
   const shown = focused ? local : value;
   return (
     <input
       className={`name-field ${className ?? ''}`}
+      aria-label={label}
       value={shown}
       onFocus={() => {
         setLocal(value);

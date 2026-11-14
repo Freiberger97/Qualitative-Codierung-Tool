@@ -151,7 +151,7 @@ export function MatrixView() {
           </button>
         </div>
       </div>
-      <div className="view-scroll pad-view">
+      <div className="view-scroll pad-view" tabIndex={0}>
         {columns.length === 0 || rows.length === 0 ? (
           <div className="view-empty">
             <p className="muted">{tr("Für die Matrix werden Codes und Dokumente benötigt.")}</p>

@@ -154,6 +154,8 @@ export function CodeMapView() {
       </div>
       <div
         className="view-scroll map-scroll"
+        tabIndex={0}
+        aria-label={t("Code-Landkarte")}
         onWheel={(e) => {
           if (e.ctrlKey || e.metaKey) {
             e.preventDefault();

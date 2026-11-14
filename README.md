@@ -77,6 +77,13 @@ Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Q
 - **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
 - Ziehen und Ablegen von Codes ist mit dem Finger nicht in allen Browsern möglich; *Verschieben nach …* im Code-Menü funktioniert überall.
 
+## Barrierefreiheit
+
+- **Alles per Tastatur:** Menüs (Pfeiltasten, Enter, Esc), Codebaum (siehe *Tastenkürzel*), Dialoge (der Fokus bleibt im Dialog, Esc schließt, danach kehrt der Fokus zurück). Im Dokument markiert **Alt+↓ / Alt+↑** den nächsten bzw. vorigen Absatz und öffnet das Schnellcodier-Fenster, mit Umschalt wird die Markierung erweitert; Code tippen, Enter.
+- **Bildschirmleser:** Dialoge, Menüs, Codebaum und Tabellen tragen passende Rollen und Namen; alle Eingabefelder sind beschriftet, scrollbare Bereiche erreichbar.
+- **Kontrast** nach WCAG AA (4,5 : 1) im hellen und dunklen Farbschema; *Interviewer abblenden* nutzt ein gedämpftes Grau, das diese Grenze einhält.
+- Geprüft wird automatisch mit [axe-core](https://github.com/dequelabs/axe-core) nach WCAG 2.1 A/AA in allen Hauptansichten (`e2e/a11y-scan.spec.ts`). Eine Prüfung mit echten Bildschirmlesern (NVDA, VoiceOver) steht noch aus; die Code-Landkarte ist eine Grafik und hat die Baumansicht bzw. das Codebuch als zugängliche Alternative.
+
 ## Funktionen
 
 ### Hierarchisches Codesystem

@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("Code im Baum anklicken"), t("Markierung mit diesem Code codieren")],
       [t("Markierung auf Code ziehen"), t("Per Drag & Drop codieren")],
       [t("Absatznummer anklicken"), t("Ganzen Absatz markieren (Umschalt: erweitern)")],
+      [t("Alt+↓ / Alt+↑ (im Text)"), t("Nächsten / vorigen Absatz markieren (Umschalt: erweitern)")],
       [t("Esc"), t("Markierung aufheben")],
     ],
   },

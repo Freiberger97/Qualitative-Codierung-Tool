@@ -56,7 +56,40 @@ function ModalFrame({ children, onClose, top }: { children: ReactNode; onClose: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [top, onClose]);
+  // Fokusfalle: Tab bleibt im obersten Dialog
   useEffect(() => {
+    if (!top) return;
+    const onTab = (e: KeyboardEvent) => {
+      const el = ref.current;
+      if (e.key !== 'Tab' || !el) return;
+      const items = Array.from(
+        el.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((x) => x.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !el.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onTab);
+    return () => window.removeEventListener('keydown', onTab);
+  }, [top]);
+  useEffect(() => {
+    // zugänglicher Name aus der Überschrift
+    const h = ref.current?.querySelector('.modal-header h2');
+    if (h && ref.current) {
+      if (!h.id) h.id = `modal-title-${Math.random().toString(36).slice(2, 8)}`;
+      ref.current.setAttribute('aria-labelledby', h.id);
+    }
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
     const focusable =

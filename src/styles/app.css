@@ -11,7 +11,7 @@
   --border-strong: #cdd2da;
   --text: #1b1f24;
   --text-2: #3f4651;
-  --muted: #6b7380;
+  --muted: #5c6370;
   --accent: #3d5a80;
   --accent-strong: #2c4566;
   --accent-soft: #e5ecf5;
@@ -1393,7 +1393,6 @@ label.check {
   user-select: none;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  opacity: 0.7;
 }
 .pnum:hover {
   color: var(--accent);
@@ -1980,6 +1979,22 @@ label.check {
 .cb-add input {
   border-style: dashed;
   max-width: 420px;
+}
+.cb-add-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+/* Fokusrahmen für per Tastatur erreichbare Scrollbereiche */
+.view-scroll:focus-visible,
+.viewer-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.view-scroll:focus:not(:focus-visible),
+.viewer-scroll:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* ---------------- Segmentliste ---------------- */
@@ -3366,10 +3381,10 @@ button.save-state:hover {
 
 /* ---------------- Sprecher ---------------- */
 .dim-interviewer .para.interviewer .ptext {
-  opacity: 0.5;
+  color: var(--muted); /* gedämpft, aber weiterhin Kontrast ≥ 4,5 : 1 */
 }
 .dim-interviewer .para.interviewer:hover .ptext {
-  opacity: 0.85;
+  color: inherit;
 }
 .speaker-table {
   width: 100%;

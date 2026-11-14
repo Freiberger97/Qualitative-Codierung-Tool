@@ -157,7 +157,7 @@ export function MemosView() {
           </button>
         </div>
       </div>
-      <div className="view-scroll">
+      <div className="view-scroll" tabIndex={0}>
         {items.length === 0 ? (
           <div className="view-empty">
             <StickyNote size={32} />

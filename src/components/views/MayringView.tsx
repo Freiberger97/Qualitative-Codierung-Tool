@@ -121,7 +121,7 @@ export function MayringView() {
           </p>
         </div>
       ) : (
-        <div className="view-scroll mayring-body">
+        <div className="view-scroll mayring-body" tabIndex={0}>
           <label className="mayring-level">
             <span className="field-label">{t("Abstraktionsniveau")}</span>
             <AutoTextarea

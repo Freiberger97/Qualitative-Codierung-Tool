@@ -92,7 +92,7 @@ export function CooccurrenceView() {
           </button>
         </div>
       </div>
-      <div className="view-scroll pad-view">
+      <div className="view-scroll pad-view" tabIndex={0}>
         {rows.length < 2 ? (
           <div className="view-empty">
             <p className="muted">{t("Mindestens zwei Codes werden benötigt.")}</p>

@@ -161,7 +161,7 @@ export function SearchView() {
           </div>
         </div>
       )}
-      <div className="view-scroll">
+      <div className="view-scroll" tabIndex={0}>
         {!submitted ? (
           <div className="view-empty">
             <Search size={32} />

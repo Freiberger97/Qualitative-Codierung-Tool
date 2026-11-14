@@ -106,7 +106,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
           <Download size={14} /> {t("CSV")}
         </button>
       </div>
-      <div className="view-scroll">
+      <div className="view-scroll" tabIndex={0}>
         <p className="muted small words-summary">
           {total.toLocaleString(locale())} {t("Wörter gezählt ·")}{' '} {words.length.toLocaleString(locale())} {t("verschiedene · Klick auf ein Wort zeigt alle Stellen")}
         </p>

@@ -468,6 +468,28 @@ function DocumentView({ doc }: { doc: QDocument }) {
     captureSelection();
   };
 
+  /** Tastatur: Alt+↓/↑ wählt den nächsten/vorigen Absatz aus (Umschalt erweitert) → Schnellcodier-Fenster */
+  const kbPara = useRef<number | null>(null);
+  const onViewerKey = (e: React.KeyboardEvent) => {
+    if (!e.altKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    if ((e.target as HTMLElement).closest('input, textarea, .quick-code')) return;
+    e.preventDefault();
+    const nonEmpty = paras.filter((p) => p.end > p.start);
+    if (!nonEmpty.length) return;
+    const cur = kbPara.current;
+    let idx = cur === null ? (e.key === 'ArrowDown' ? 0 : nonEmpty.length - 1) : nonEmpty.findIndex((p) => p.index === cur) + (e.key === 'ArrowDown' ? 1 : -1);
+    idx = Math.max(0, Math.min(nonEmpty.length - 1, idx));
+    const target = nonEmpty[idx];
+    if (e.shiftKey && docPending) {
+      setRange(Math.min(docPending.start, target.start), Math.max(docPending.end, target.end));
+    } else {
+      setRange(target.start, target.end);
+      anchorPara.current = target.index;
+    }
+    kbPara.current = target.index;
+    document.querySelector(`.para[data-pstart="${target.start}"]`)?.scrollIntoView({ block: 'nearest' });
+  };
+
   const onKeyUp = (e: React.KeyboardEvent) => {
     if (e.shiftKey) captureSelection();
     if (e.key === 'Escape') {
@@ -662,7 +684,13 @@ function DocumentView({ doc }: { doc: QDocument }) {
           </button>
         </div>
       )}
-      <div className="viewer-scroll" ref={scrollRef}>
+      <div
+        className="viewer-scroll"
+        ref={scrollRef}
+        tabIndex={0}
+        aria-label={tr('Dokumenttext – Alt+Pfeiltasten wählen Absätze zum Codieren aus')}
+        onKeyDown={onViewerKey}
+      >
         <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''}`} ref={contentRef} style={{ fontSize }}>
           <style>{dynamicCss}</style>
           <div

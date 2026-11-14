@@ -212,7 +212,7 @@ export function AgreementView() {
           </button>
         </div>
       </div>
-      <div className="view-scroll pad-view">
+      <div className="view-scroll pad-view" tabIndex={0}>
         {!result ? (
           <p className="muted">{tr("Bitte für A und B zwei verschiedene Personen wählen.")}</p>
         ) : result.documentIds.length === 0 ? (

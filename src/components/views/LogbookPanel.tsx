@@ -79,7 +79,7 @@ export function LogbookPanel() {
           </button>
         </div>
       </div>
-      <div className="view-scroll">
+      <div className="view-scroll" tabIndex={0}>
         {all.length === 0 ? (
           <div className="view-empty">
             <NotebookPen size={32} />
