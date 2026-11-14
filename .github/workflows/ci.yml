@@ -21,6 +21,12 @@ jobs:
         run: npm test
       - name: Produktions-Build
         run: npm run build
+      - name: Webspace-Paket bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualicode-web
+          path: dist
+          retention-days: 30
       - name: Browser installieren
         run: npx playwright install --with-deps chromium
       - name: Browser-Tests

@@ -8,6 +8,8 @@ QualiCode ist ein browserbasiertes Werkzeug zum Codieren von Texten nach den Ver
 
 ## Schnellstart
 
+Voraussetzung ist Node.js 20.19 oder neuer (empfohlen: 22).
+
 ```bash
 npm install
 npm run dev        # Entwicklungsserver auf http://localhost:5173
@@ -15,21 +17,44 @@ npm run dev        # Entwicklungsserver auf http://localhost:5173
 
 Auf der Startseite können Sie das **Beispielprojekt** öffnen (drei fiktive Interviews zum Thema Homeoffice mit fertigem Kategoriensystem) oder ein leeres Projekt anlegen.
 
-Für den Produktivbetrieb:
+## Veröffentlichen
 
-```bash
-npm run build      # statische Dateien in dist/
+QualiCode ist eine rein statische Web-App: Es gibt keinen Server, der Daten speichert. Jeder Webspace genügt, die Pfade sind relativ, auch ein Unterordner wie `https://…/institut/qualicode/` funktioniert.
+
+**Variante A – eigener Webspace (z. B. Uni-Webspace):**
+
+1. Paket holen: In GitHub unter *Actions → CI → letzter Lauf → Artifacts* liegt `qualicode-web` (der Inhalt von `dist/`). Alternativ lokal `npm run build`.
+2. Den Inhalt per SFTP/WebDAV in den gewünschten Ordner kopieren und dabei `index.html` und `assets/` gemeinsam hochladen.
+3. Bei Updates den Ordner komplett ersetzen. Wer die App geöffnet hat, bekommt den Hinweis „Neue Version verfügbar“.
+
+Für Apache lohnt sich optional eine `.htaccess` im Ordner, damit Updates sofort ankommen. Nur verwenden, wenn der Server `.htaccess` mit `AllowOverride FileInfo` erlaubt, sonst antwortet er mit Fehler 500:
+
+```apache
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
 ```
 
-Den Ordner `dist/` können Sie auf jedem statischen Webserver ablegen, etwa GitHub Pages, einem Uni-Webspace oder `npx serve dist`. Die Pfade sind relativ, ein Unterverzeichnis funktioniert also auch.
+**Variante B – GitHub Pages (automatisch nach jedem erfolgreichen CI-Lauf):**
 
-### Als App installieren und offline arbeiten
+1. *Settings → Pages → Build and deployment → Source:* „GitHub Actions“.
+2. *Settings → Secrets and variables → Actions → Variables:* `DEPLOY_PAGES` mit Wert `true` anlegen.
+3. Ab dem nächsten Push auf den Standard-Branch veröffentlicht der Workflow `deploy-pages.yml` die App; die Adresse steht danach unter *Settings → Pages*. Manuell geht es über *Actions → Veröffentlichen → Run workflow*.
+
+Für **private** Repositories setzt GitHub Pages ein kostenpflichtiges Konto (Pro, Team oder Enterprise) voraus. Bei öffentlichen Repositories ist es kostenlos. Öffentlich ist dann nur das Programm. Ihre Projektdaten liegen weiterhin nur im Browser der Nutzenden.
+
+**Versionen:** Ein Tag wie `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`) erzeugt über `release.yml` ein GitHub-Release mit dem fertigen Paket `qualicode-web-v1.0.0.zip`.
+
+## Als App installieren und offline arbeiten
 
 Die Produktionsversion ist eine installierbare Web-App (PWA). Beim ersten Besuch speichert der Browser alle Programmdateien, einschließlich der SQLite-Laufzeit für Taguette. Danach startet QualiCode auch ohne Internetverbindung. Ihre Projekte liegen ohnehin lokal im Browser.
 
 - **Installieren:** in Chrome oder Edge über „Als App installieren“ auf der Startseite bzw. im Projektmenü oder über das Symbol in der Adressleiste, in Safari über „Teilen → Zum Home-Bildschirm“ bzw. „Zum Dock hinzufügen“. QualiCode läuft dann in einem eigenen Fenster.
 - **Projektdateien per Doppelklick:** Die installierte App meldet sich in Chrome und Edge als Programm für `.qcproj`, `.qdpx` und `.sqlite3`. Ist sie als Standardprogramm gewählt, öffnet ein Doppelklick die Datei direkt.
 - **Updates:** Liegt eine neue Version auf dem Server, erscheint der Hinweis „Eine neue Version von QualiCode ist verfügbar“. „Jetzt aktualisieren“ speichert vorher alle Änderungen.
+- **Dauerhafter Speicher:** Beim ersten Öffnen eines Projekts bittet QualiCode den Browser um dauerhaften Speicher. Ohne diese Zusage darf der Browser die Daten bei Platzmangel löschen; Safari löscht sie sogar nach sieben Tagen ohne Nutzung, wenn die App nicht installiert ist. Chrome und Edge gewähren die Zusage still, besonders bei installierter App, Firefox fragt nach. Der Stand steht im Sicherungsdialog (Klick auf „Gespeichert“). Unabhängig davon gilt: regelmäßig eine Projektdatei sichern oder die Sicherungsdatei auf dem Gerät nutzen.
 
 Google Drive braucht natürlich eine Verbindung. Der gemeinsame Ordner funktioniert offline weiter, die Nextcloud-App gleicht nach, sobald das Netz wieder da ist.
 
