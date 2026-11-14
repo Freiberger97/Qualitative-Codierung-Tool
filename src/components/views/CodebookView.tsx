@@ -176,7 +176,7 @@ export function CodebookView() {
                       onChange={(v) => A.setCodeField(c.id, col.key, v)}
                       placeholder={col.placeholder}
                       minRows={1}
-                      ariaLabel={`${col.label} von ${c.name}`}
+                      ariaLabel={t('{0} von {1}', [col.label, c.name])}
                     />
                   </div>
                 ))}

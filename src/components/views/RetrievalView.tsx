@@ -91,14 +91,19 @@ export function RetrievalView() {
   const chosenNames = filter.codeIds.map((id) => project.codes[id]?.name).filter(Boolean);
   const title =
     filter.mode !== 'any' && chosenNames.length > 1
-      ? chosenNames.join(' UND ')
+      ? chosenNames.join(tr(' UND '))
       : filter.codeIds.length === 1
-        ? `Segmente: ${chosenNames[0]}`
-        : 'Codierte Segmente';
+        ? tr("Segmente: {0}", [chosenNames[0]])
+        : tr("Codierte Segmente");
   const subtitleExtra = [
-    filter.mode !== 'any' && chosenNames.length > 1 ? MODE_LABELS[filter.mode].replace(/ \(UND\)$/, '') : '',
-    filter.excludeCodeIds.length ? `ohne ${filter.excludeCodeIds.map((id) => project.codes[id]?.name).join(', ')}` : '',
-    filter.variables.filter((v) => v.name).length ? filter.variables.filter((v) => v.name).map((v) => `${v.name} ${v.op} ${v.value}`).join(' und ') : '',
+    filter.mode !== 'any' && chosenNames.length > 1 ? MODE_LABELS[filter.mode].replace(/ \((UND|AND)\)$/, '') : '',
+    filter.excludeCodeIds.length ? tr('ohne {0}', [filter.excludeCodeIds.map((id) => project.codes[id]?.name).join(', ')]) : '',
+    filter.variables.filter((v) => v.name).length
+      ? filter.variables
+          .filter((v) => v.name)
+          .map((v) => `${v.name} ${tr(v.op)} ${v.value}`)
+          .join(tr(' und '))
+      : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -303,7 +308,7 @@ export function RetrievalView() {
                   <select value={v.op} onChange={(e) => setVar({ op: e.target.value as VarOp })} aria-label={tr("Vergleich")}>
                     {(['=', '≠', 'enthält', '<', '>'] as VarOp[]).map((o) => (
                       <option key={o} value={o}>
-                        {o}
+                        {tr(o)}
                       </option>
                     ))}
                   </select>

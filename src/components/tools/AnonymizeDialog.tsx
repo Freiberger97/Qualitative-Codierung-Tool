@@ -40,7 +40,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
     });
     if (!ok) return;
     let res = { counts: [] as number[], documents: 0, removedSegments: 0 };
-    update('Anonymisiert', (p) => {
+    update(t("Anonymisiert"), (p) => {
       res = anonymizeProject(p, rules, { includeNotes });
     });
     const n = res.counts.reduce((a, b) => a + b, 0);
@@ -156,7 +156,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
                       setPicked(new Set());
                     }}
                   >
-                    {picked.size} {t("übernehmen")}
+                    {t('{0} übernehmen', [picked.size])}
                   </button>
                 </div>
               </>

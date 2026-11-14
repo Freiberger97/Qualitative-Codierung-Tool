@@ -137,7 +137,7 @@ function EncryptionBody({ close }: { close: () => void }) {
                 <strong>{t("Ohne Passwort keine Wiederherstellung.")}</strong> {t("Geht das Passwort verloren, lassen sich die verschlüsselten Dateien nicht mehr öffnen. Die Fassung in Ihrem Browser bleibt lesbar. Nicht verschlüsselt werden Dateinamen, die Daten im Browser selbst sowie Exporte für andere Programme (REFI-QDA, Taguette, CSV, Word).")}
               </div>
             </div>
-            <PasswordForm busy={busy} submitLabel="Verschlüsselung einschalten" onSubmit={(pw, r) => void apply(pw, r, 'Verschlüsselung eingeschaltet – Dateien werden neu geschrieben')} />
+            <PasswordForm busy={busy} submitLabel={t("Verschlüsselung einschalten")} onSubmit={(pw, r) => void apply(pw, r, t('Verschlüsselung eingeschaltet – Dateien werden neu geschrieben'))} />
           </>
         ) : (
           <>
@@ -145,17 +145,17 @@ function EncryptionBody({ close }: { close: () => void }) {
               <ShieldCheck size={16} /> {t("Verschlüsselt seit")}{' '} {new Date(enc.since).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}.
             </p>
             <p className="small">
-              {keyState === 'remembered' && 'Der Schlüssel ist auf diesem Gerät gespeichert; Abgleich und Sicherungen laufen ohne erneute Eingabe.'}
-              {keyState === 'session' && 'Der Schlüssel liegt nur für diese Sitzung vor; nach dem Schließen des Tabs wird das Passwort erneut abgefragt.'}
+              {keyState === 'remembered' && t("Der Schlüssel ist auf diesem Gerät gespeichert; Abgleich und Sicherungen laufen ohne erneute Eingabe.")}
+              {keyState === 'session' && t("Der Schlüssel liegt nur für diese Sitzung vor; nach dem Schließen des Tabs wird das Passwort erneut abgefragt.")}
               {keyState === 'missing' &&
-                'Auf diesem Gerät fehlt das Passwort. Bis zur Eingabe werden keine Dateien geschrieben (sie werden niemals unverschlüsselt geschrieben).'}
+                t("Auf diesem Gerät fehlt das Passwort. Bis zur Eingabe werden keine Dateien geschrieben (sie werden niemals unverschlüsselt geschrieben).")}
             </p>
             {mode === 'change' ? (
               <>
                 <p className="small muted">
                   {t("Neues Passwort: Alle Dateien werden neu verschlüsselt. Die anderen Beteiligten müssen danach das neue Passwort eingeben.")}
                 </p>
-                <PasswordForm busy={busy} submitLabel="Passwort ändern" onSubmit={(pw, r) => void apply(pw, r, 'Passwort geändert – Dateien werden neu verschlüsselt')} />
+                <PasswordForm busy={busy} submitLabel={t("Passwort ändern")} onSubmit={(pw, r) => void apply(pw, r, t('Passwort geändert – Dateien werden neu verschlüsselt'))} />
               </>
             ) : (
               <div className="enc-actions">
@@ -187,7 +187,7 @@ function EncryptionBody({ close }: { close: () => void }) {
                       danger: true,
                     });
                     if (!ok) return;
-                    if (keyState === 'missing' && !(await unlockDialog(enc.keyId, enc.kdf, 'Zum Ausschalten bitte das bisherige Passwort eingeben.')))
+                    if (keyState === 'missing' && !(await unlockDialog(enc.keyId, enc.kdf, t("Zum Ausschalten bitte das bisherige Passwort eingeben."))))
                       return;
                     setProjectEncryption(undefined);
                     toast(t("Verschlüsselung ausgeschaltet"), 'info');

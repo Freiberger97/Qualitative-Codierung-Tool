@@ -60,6 +60,12 @@ Google Drive braucht natürlich eine Verbindung. Der gemeinsame Ordner funktioni
 
 Der Service Worker ist nur in der gebauten Version aktiv (`npm run build` und `npm run preview`), nicht im Entwicklungsserver. Die App-Symbole erzeugt `node scripts/make-icons.cjs` aus `public/favicon.svg`.
 
+## Sprache
+
+Die Oberfläche gibt es auf **Deutsch und Englisch**. Beim ersten Start richtet sie sich nach der Browsersprache; umschalten lässt sie sich auf der Startseite oder im Projektmenü (*English (switch language)* bzw. *Deutsch (Sprache wechseln)*). Datum und Zahlen folgen der gewählten Sprache. Projektinhalte wie Codes, Dokumente und Memos werden nicht übersetzt, ebenso wenig das deutsche Beispielprojekt.
+
+Technisch dient der deutsche Text als Schlüssel (`t('Code löschen')`), die englischen Texte stehen in `src/i18n/en.json`. `npm run i18n:check` meldet Oberflächentexte ohne `t()` und fehlende Übersetzungen; ein Unit-Test schlägt fehl, wenn eine Übersetzung fehlt. Weitere Sprachen brauchen nur einen weiteren Katalog.
+
 ## Tablet
 
 Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Querformat):
@@ -329,6 +335,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Nextcloud direkt per WebDAV (zwei Personen, falsches/richtiges App-Passwort, CORS)
 - Tablet: Markieren per Touch, langes Drücken, Auswahlmodus
 - Leistung bei langen Dokumenten (3000 Absätze, ~120 000 Wörter, 2000 Codierungen) als Wächter gegen Rückschritte
+- Sprachwechsel Deutsch ↔ Englisch
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
@@ -359,6 +366,7 @@ src/
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
   io/crypto.ts, keystore.ts, secure.ts  Verschlüsselung (AES-GCM, PBKDF2), Schlüssel je Gerät
   io/webdav.ts  Nextcloud direkt (WebDAV) mit derselben Ordner-Schnittstelle
+  i18n/         Übersetzung: t(), englischer Katalog en.json
   io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
                 Sicherungs- und Drive-Dienst (minütlich)
@@ -374,7 +382,7 @@ tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
                 Zusammenführung, Synchronisation (simuliertes Drive und
                 simulierter gemeinsamer Ordner)
 scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole,
-                PDF-Testdatei
+                PDF-Testdatei, Übersetzung (Umbau, Prüfung)
 e2e/            Browser-Tests (Playwright)
 ```
 

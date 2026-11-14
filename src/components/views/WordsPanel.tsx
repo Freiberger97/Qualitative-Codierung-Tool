@@ -160,7 +160,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
         )}
         {!prefs.cloud && words.length > limit && (
           <button className="link small words-summary" onClick={() => setLimit(limit + 300)}>
-            {t("weitere")}{' '} {Math.min(300, words.length - limit)} {t("anzeigen …")}
+            {t('weitere {0} anzeigen …', [Math.min(300, words.length - limit)])}
           </button>
         )}
       </div>

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "e2e": "playwright test",
-    "test:all": "npm run typecheck && npm test && npm run e2e"
+    "test:all": "npm run typecheck && npm test && npm run e2e",
+    "i18n:check": "node scripts/i18n-check.mjs && node scripts/i18n-missing.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.2",

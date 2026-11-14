@@ -32,10 +32,12 @@ const INCLUDE = (p) => {
   ].includes(r);
 };
 
-const ATTRS = new Set(['title', 'placeholder', 'aria-label', 'label', 'alt', 'hint', 'confirmLabel', 'rootLabel', 'reason', 'description', 'emptyText']);
+const ATTRS = new Set(['title', 'placeholder', 'aria-label', 'label', 'alt', 'hint', 'confirmLabel', 'rootLabel', 'reason', 'description', 'emptyText', 'submitLabel']);
 const PROPS = new Set(['label', 'title', 'message', 'hint', 'header', 'confirmLabel', 'rootLabel', 'description', 'placeholder', 'reason', 'error', 'subtitle']);
-const CALLS_ALL = new Set(['toast', 'choiceDialog', 'setError', 'alert']);
-const CALLS_FIRST = new Set(['toast', 'setError', 'alert']);
+const CALLS_ALL = new Set(['toast', 'choiceDialog', 'setError', 'alert', 'unlockDialog', 'withUnlock']);
+const CALLS_FIRST = new Set(['toast', 'setError', 'alert', 'update', 'setUsage', 'replaceProject']);
+const ASSIGN_NAMES = new Set(['title', 'message', 'label', 'text', 'hint', 'error', 'tip', 'subtitle']);
+const UI_FILE = (f) => /[\\/](components|store)[\\/]/.test(f);
 const PUSH_TARGETS = new Set(['notes', 'warnings', 'lost', 'unreadableNotes']);
 const ERROR_CTORS = /Error$/;
 
@@ -63,7 +65,8 @@ for (const file of FILES.filter(INCLUDE)) {
   let usesT = false;
   const scan = (n) => {
     if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n)) && n.name && ts.isIdentifier(n.name) && n.name.text === 't') usesT = true;
-    if (ts.isImportSpecifier(n) && n.name.text === 't') usesT = true;
+    // ein bestehender Import { t } aus i18n ist kein Konflikt
+    if (ts.isImportSpecifier(n) && n.name.text === 't' && !/i18n['"]/.test(n.parent.parent.parent.moduleSpecifier.getText(sf))) usesT = true;
     ts.forEachChild(n, scan);
   };
   scan(sf);
@@ -80,7 +83,7 @@ for (const file of FILES.filter(INCLUDE)) {
       const b = wrapExpr(e.whenFalse);
       return a || b;
     }
-    if (ts.isBinaryExpression(e) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(e.operatorToken.kind)) {
+    if (ts.isBinaryExpression(e) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(e.operatorToken.kind)) {
       return wrapExpr(e.right);
     }
     if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) {
@@ -154,6 +157,22 @@ for (const file of FILES.filter(INCLUDE)) {
       if (PROPS.has(name) || /LABELS?$/.test(parentConst)) {
         if (wrapExpr(n.initializer)) return;
       }
+    }
+    // Zuweisungen und Deklarationen typischer Textvariablen: title = '…', const title = …
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(n.left) && ASSIGN_NAMES.has(n.left.text)) {
+      if (wrapExpr(n.right)) return;
+    }
+    if (ts.isVariableDeclaration(n) && n.initializer && ts.isIdentifier(n.name) && (ASSIGN_NAMES.has(n.name.text) || /(Title|Label|Text|Message|Extra)$/.test(n.name.text))) {
+      wrapExpr(n.initializer);
+    }
+    // Rückgabewerte in Oberflächen-Dateien (z. B. relativeTime → „gerade eben“)
+    if (ts.isReturnStatement(n) && n.expression && UI_FILE(file)) {
+      if (wrapExpr(n.expression)) return;
+    }
+    // Tabellen wie die Tastenkürzel: items: [['Taste', 'Beschreibung'], …]
+    if (ts.isArrayLiteralExpression(n) && ts.isArrayLiteralExpression(n.parent) && ts.isPropertyAssignment(n.parent.parent) && n.parent.parent.name.getText(sf) === 'items') {
+      n.elements.forEach((el) => wrapExpr(el));
+      return;
     }
     // Aufrufe
     if (ts.isCallExpression(n) || ts.isNewExpression(n)) {

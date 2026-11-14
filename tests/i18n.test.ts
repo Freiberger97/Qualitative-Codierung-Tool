@@ -22,3 +22,11 @@ describe('Übersetzung', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('Vollständigkeit des englischen Katalogs', () => {
+  it('jeder Oberflächentext mit t() hat eine Übersetzung', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const out = execFileSync('node', ['scripts/i18n-missing.mjs'], { encoding: 'utf8' });
+    expect(out).toMatch(/fehlend 0\b/);
+  });
+});

@@ -78,8 +78,8 @@ export function ProjectStart() {
             <h1>{t("QualiCode")}</h1>
             <p>{t("Qualitative Inhaltsanalyse mit übersichtlichen, hierarchischen Codesystemen")}</p>
           </div>
-          <button className="lang-switch small" onClick={() => void switchLanguage()} title={getLang() === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}>
-            <Languages size={14} /> {getLang() === 'de' ? 'English' : 'Deutsch'}
+          <button className="lang-switch small" onClick={() => void switchLanguage()} title={getLang() === 'de' ? t("Switch to English") : t("Auf Deutsch umstellen")}>
+            <Languages size={14} /> {getLang() === 'de' ? t("English") : t("Deutsch")}
           </button>
           {canInstall && (
             <button className="install-btn" onClick={() => void installApp()} title={t("QualiCode als eigenes Programm installieren – startet dann auch ohne Internet")}>

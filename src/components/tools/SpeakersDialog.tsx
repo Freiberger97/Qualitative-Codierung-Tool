@@ -21,7 +21,7 @@ function SpeakersBody({ close }: { close: () => void }) {
     const ranges = speakerRanges(project, label);
     let codeId: string | null = null;
     if (asNew) {
-      update(`Code „Sprecher ${label}“ angelegt`, (p) => {
+      update(t("Code „Sprecher {0}“ angelegt", [label]), (p) => {
         codeId = addCode(p, { name: `Sprecher ${label}`, description: t("Alle Beiträge mit der Kennung „{0}:“ (automatisch codiert).", [label]) }).id;
       });
     } else {

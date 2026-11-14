@@ -132,7 +132,7 @@ export function syncFolderNow(interactive = false): Promise<void> {
       // verschlüsselte Dateien ohne Passwort: interaktiv nachfragen und erneut abgleichen
       if (res.locked.length && interactive) {
         const l = res.locked[0];
-        if (await unlockDialog(l.keyId, l.kdf, 'Der gemeinsame Ordner enthält verschlüsselte Projektdateien.')) {
+        if (await unlockDialog(l.keyId, l.kdf, t("Der gemeinsame Ordner enthält verschlüsselte Projektdateien."))) {
           await saveFolderState(res.state);
           res = await folderSyncOnce(dir, project, participant, res.state, peerBaseStore(project.id), res.writeBlocked ? null : res.project);
         }
@@ -299,7 +299,7 @@ async function scanWithUnlock(handle: DirLike): Promise<{ handle: DirLike; proje
     const l = scan.locked.find((x) => !asked.has(x.keyId));
     if (!l) break;
     asked.add(l.keyId);
-    if (!(await unlockDialog(l.keyId, l.kdf, 'Im Ordner liegt ein verschlüsseltes Projekt.'))) break;
+    if (!(await unlockDialog(l.keyId, l.kdf, t("Im Ordner liegt ein verschlüsseltes Projekt.")))) break;
     scan = await scanFolderProjects(handle);
   }
   const unreadable = [...scan.unreadable, ...scan.locked.map((l) => `${l.file} (Passwort fehlt)`)];

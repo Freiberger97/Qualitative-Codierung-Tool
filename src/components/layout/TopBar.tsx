@@ -96,43 +96,43 @@ function DriveIndicator() {
   }, []);
   let icon = <Cloud size={16} />;
   let cls = 'muted';
-  let title = 'Google Drive: nicht verbunden – klicken zum Speichern/Teilen';
+  let title = tr("Google Drive: nicht verbunden – klicken zum Speichern/Teilen");
   if (st.link) {
     switch (st.status) {
       case 'syncing':
         icon = <RefreshCw size={16} className="spin" />;
         cls = 'accent';
-        title = 'Synchronisiere mit Google Drive …';
+        title = tr("Synchronisiere mit Google Drive …");
         break;
       case 'error':
         icon = <CloudAlert size={16} />;
         cls = 'warn-icon';
-        title = `Synchronisation fehlgeschlagen: ${st.error ?? ''}`;
+        title = tr("Synchronisation fehlgeschlagen: {0}", [st.error ?? '']);
         break;
       case 'auth':
         icon = <CloudOff size={16} />;
         cls = 'warn-icon';
-        title = 'Google-Anmeldung erforderlich, um weiter zu synchronisieren';
+        title = tr("Google-Anmeldung erforderlich, um weiter zu synchronisieren");
         break;
       case 'offline':
         icon = <CloudOff size={16} />;
         cls = 'muted';
-        title = 'Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht';
+        title = tr("Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht");
         break;
       case 'locked':
         icon = <Lock size={16} />;
         cls = 'warn-icon';
-        title = 'Google Drive: Passwort für die verschlüsselte Datei nötig – klicken';
+        title = tr("Google Drive: Passwort für die verschlüsselte Datei nötig – klicken");
         break;
       case 'readonly':
         icon = <Eye size={16} />;
         cls = 'accent';
-        title = `Google Drive (nur lesen) · synchronisiert ${relativeTime(st.lastSyncAt)}`;
+        title = tr("Google Drive (nur lesen) · synchronisiert {0}", [relativeTime(st.lastSyncAt)]);
         break;
       default:
         icon = <Cloud size={16} />;
         cls = 'ok-icon';
-        title = `Mit Google Drive synchronisiert ${relativeTime(st.lastSyncAt)} („${st.link.fileName}“)`;
+        title = tr("Mit Google Drive synchronisiert {0} („{1}“)", [relativeTime(st.lastSyncAt), st.link.fileName]);
     }
   }
   return (
@@ -175,23 +175,23 @@ function FolderIndicator() {
   const st = useFolder();
   let icon = <FolderSync size={16} />;
   let cls = 'ok-icon';
-  let title = `Gemeinsamer Ordner „${st.folderName}“ · abgeglichen ${relativeTime(st.lastSyncAt)}`;
+  let title = tr("Gemeinsamer Ordner „{0}“ · abgeglichen {1}", [st.folderName, relativeTime(st.lastSyncAt)]);
   if (st.status === 'syncing') {
     icon = <RefreshCw size={16} className="spin" />;
     cls = 'accent';
-    title = 'Gleiche mit dem gemeinsamen Ordner ab …';
+    title = tr("Gleiche mit dem gemeinsamen Ordner ab …");
   } else if (st.status === 'locked') {
     icon = <Lock size={16} />;
     cls = 'warn-icon';
-    title = 'Gemeinsamer Ordner: Passwort für verschlüsselte Dateien nötig – klicken';
+    title = tr("Gemeinsamer Ordner: Passwort für verschlüsselte Dateien nötig – klicken");
   } else if (st.status === 'needs-permission' || st.status === 'needs-name' || st.status === 'error') {
     cls = 'warn-icon';
     title =
       st.status === 'needs-permission'
-        ? 'Zugriff auf den gemeinsamen Ordner bestätigen – klicken'
+        ? tr("Zugriff auf den gemeinsamen Ordner bestätigen – klicken")
         : st.status === 'needs-name'
-          ? 'Bitte Ihren Namen eintragen – klicken'
-          : `Abgleich fehlgeschlagen: ${st.error ?? ''}`;
+          ? tr("Bitte Ihren Namen eintragen – klicken")
+          : tr("Abgleich fehlgeschlagen: {0}", [st.error ?? '']);
   }
   return (
     <button
@@ -241,14 +241,14 @@ function SaveIndicator() {
   }, []);
   const fileWarn = backup.fileStatus === 'needs-permission' || backup.fileStatus === 'error';
   const title = [
-    state === 'error' ? 'Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern' : 'Änderungen werden sofort im Browser gespeichert',
-    `Letzter Sicherungspunkt: ${relativeTime(backup.lastBackupAt)} (automatisch alle ${backup.intervalMin} min bei Änderungen)`,
+    state === 'error' ? tr('Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern') : tr('Änderungen werden sofort im Browser gespeichert'),
+    tr('Letzter Sicherungspunkt: {0} (automatisch alle {1} min bei Änderungen)', [relativeTime(backup.lastBackupAt), backup.intervalMin]),
     backup.fileName
       ? fileWarn
-        ? `Sicherungsdatei „${backup.fileName}“: Bestätigung nötig – klicken`
-        : `Sicherungsdatei „${backup.fileName}“: ${relativeTime(backup.lastFileWriteAt)}`
+        ? tr('Sicherungsdatei „{0}“: Bestätigung nötig – klicken', [backup.fileName])
+        : tr('Sicherungsdatei „{0}“: {1}', [backup.fileName, relativeTime(backup.lastFileWriteAt)])
       : '',
-    'Klicken für Sicherungen und Wiederherstellung',
+    tr('Klicken für Sicherungen und Wiederherstellung'),
   ]
     .filter(Boolean)
     .join('\n');
@@ -363,7 +363,7 @@ export function TopBar() {
       { divider: true },
       ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),
       { label: tr("Tastenkürzel"), icon: <Keyboard size={15} />, onClick: showShortcuts },
-      { label: getLang() === 'de' ? 'English (switch language)' : 'Deutsch (Sprache wechseln)', icon: <Languages size={15} />, onClick: () => void switchLanguage() },
+      { label: getLang() === 'de' ? tr("English (switch language)") : tr("Deutsch (Sprache wechseln)"), icon: <Languages size={15} />, onClick: () => void switchLanguage() },
       { label: tr("Projekt schließen"), icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
     ];
     openMenuAt(el, items);

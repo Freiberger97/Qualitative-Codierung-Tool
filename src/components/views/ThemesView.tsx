@@ -16,7 +16,7 @@ import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { WeightBadge } from '../common/WeightInput';
 import { CoderBadge } from '../collab/CoderMenu';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 interface ThemePrefs {
   /** gewählte Kategorien (null = alle Hauptkategorien) */
@@ -154,7 +154,7 @@ export function ThemesView() {
           <div>
             <h2>{t("Themenmatrix")}</h2>
             <span className="muted small">
-              {docs.length} {t("Fälle ×")}{' '} {columns.length} {t("Kategorien ·")}{' '} {written} {t("Zusammenfassung")}{written === 1 ? '' : 'en'} {t("geschrieben")}
+              {tn('{1} Fälle × {2} Kategorien · {0} Zusammenfassung geschrieben', '{1} Fälle × {2} Kategorien · {0} Zusammenfassungen geschrieben', written, [docs.length, columns.length])}
             </span>
           </div>
         </div>

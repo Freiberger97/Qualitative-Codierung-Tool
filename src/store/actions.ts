@@ -13,7 +13,7 @@ import { update, updateSetting, useStore, select, toast, pushRecentCode, setPend
 import { choiceDialog, confirmDialog, promptDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 const state = () => useStore.getState();
 const project = () => state().project!;
@@ -32,7 +32,7 @@ export function createCode(opts: { parentId?: ID | null; index?: number; name?: 
   const edit = opts.edit !== false;
   const code = ops.newCode(project(), { name: opts.name ?? 'Neuer Code', parentId });
   update(
-    `Code „${code.name}“ erstellt`,
+    t("Code „{0}“ erstellt", [code.name]),
     (p) => {
       code.createdBy = ensureCoder(p, getCoderIdentity()).id;
       tree.placeCode(p.codes, code, code.parentId, opts.index);
@@ -61,7 +61,7 @@ export function finishEditing(id: ID, name: string | null): 'kept' | 'discarded'
   useStore.setState({ editingCodeId: null });
   const n = name?.trim() ?? '';
   if (isFresh && (name === null || !n)) {
-    if (!revertLast(freshKey(id))) update('Leeren Code entfernt', (p) => void ops.deleteCode(p, id));
+    if (!revertLast(freshKey(id))) update(t("Leeren Code entfernt"), (p) => void ops.deleteCode(p, id));
     return 'discarded';
   }
   if (n && project().codes[id] && project().codes[id].name !== n) {
@@ -80,10 +80,10 @@ export function finishEditing(id: ID, name: string | null): 'kept' | 'discarded'
 export function editIndent(id: ID, name: string, direction: 'in' | 'out') {
   const n = name.trim();
   const label = freshCodes.has(id)
-    ? `Code „${n || project().codes[id]?.name}“ erstellt`
+    ? t("Code „{0}“ erstellt", [n || project().codes[id]?.name])
     : direction === 'in'
-      ? 'Code eingerückt'
-      : 'Code ausgerückt';
+      ? t("Code eingerückt")
+      : t("Code ausgerückt");
   const isFresh = freshCodes.has(id);
   freshUpdate(id, label, (p) => {
     if (n) p.codes[id].name = n;
@@ -122,7 +122,7 @@ export function renameCode(id: ID, name: string) {
   const n = name.trim();
   const c = project().codes[id];
   if (!c || !n || c.name === n) return;
-  update(`Code umbenannt in „${n}“`, (p) => {
+  update(t("Code umbenannt in „{0}“", [n]), (p) => {
     p.codes[id].name = n;
     p.codes[id].updatedAt = nowIso();
   });
@@ -138,7 +138,7 @@ const FIELD_LABEL: Record<CodeTextField, string> = {
 
 export function setCodeField(id: ID, field: CodeTextField, value: string) {
   update(
-    `${FIELD_LABEL[field]} bearbeitet`,
+    t("{0} bearbeitet", [FIELD_LABEL[field]]),
     (p) => {
       const c = p.codes[id];
       if (!c || c[field] === value) return;
@@ -150,13 +150,13 @@ export function setCodeField(id: ID, field: CodeTextField, value: string) {
 }
 
 export function setCodeColor(id: ID, color: string, includeDescendants = false) {
-  update('Farbe geändert', (p) => ops.setCodeColor(p, id, color, includeDescendants));
+  update(t("Farbe geändert"), (p) => ops.setCodeColor(p, id, color, includeDescendants));
 }
 
 export function moveCodeTo(id: ID, parentId: ID | null, index?: number) {
   const name = project().codes[id]?.name;
   let ok = false;
-  update(`„${name}“ verschoben`, (p) => {
+  update(t("„{0}“ verschoben", [name]), (p) => {
     ok = tree.moveCode(p.codes, id, parentId, index);
   });
   if (!ok && parentId) toast(t("Ein Code kann nicht in seine eigenen Subcodes verschoben werden."), 'error');
@@ -165,40 +165,40 @@ export function moveCodeTo(id: ID, parentId: ID | null, index?: number) {
 
 export function indentCode(id: ID) {
   let parent: ID | null = null;
-  update('Code eingerückt', (p) => {
+  update(t("Code eingerückt"), (p) => {
     parent = tree.indent(p.codes, id);
   });
   if (parent) toggleCollapsed(parent, false);
 }
 
 export function outdentCode(id: ID) {
-  update('Code ausgerückt', (p) => {
+  update(t("Code ausgerückt"), (p) => {
     tree.outdent(p.codes, id);
   });
 }
 
 export function moveCodeUp(id: ID) {
-  update('Code nach oben verschoben', (p) => {
+  update(t("Code nach oben verschoben"), (p) => {
     tree.moveUp(p.codes, id);
   });
 }
 
 export function moveCodeDown(id: ID) {
-  update('Code nach unten verschoben', (p) => {
+  update(t("Code nach unten verschoben"), (p) => {
     tree.moveDown(p.codes, id);
   });
 }
 
 export function duplicateCode(id: ID) {
   let newId: ID | null = null;
-  update('Code dupliziert', (p) => {
+  update(t("Code dupliziert"), (p) => {
     newId = ops.duplicateCode(p, id, true);
   });
   if (newId) select({ kind: 'code', id: newId });
 }
 
 export function sortChildren(parentId: ID | null, recursive: boolean) {
-  update('Codes alphabetisch sortiert', (p) => tree.sortChildrenAlphabetically(p.codes, parentId, recursive));
+  update(t("Codes alphabetisch sortiert"), (p) => tree.sortChildrenAlphabetically(p.codes, parentId, recursive));
 }
 
 export async function deleteCodeInteractive(id: ID) {
@@ -215,12 +215,16 @@ export async function deleteCodeInteractive(id: ID) {
   if (desc.length > 0) {
     mode = await choiceDialog<'all' | 'lift'>(
       t("„{0}“ löschen", [code.name]),
-      `Der Code hat ${desc.length} Subcode${desc.length === 1 ? '' : 's'}${total ? ` und insgesamt ${total} codierte Segmente` : ''}.`,
+      total
+        ? t('Der Code hat {0} Subcode(s) und insgesamt {1} codierte Segmente.', [desc.length, total])
+        : t('Der Code hat {0} Subcode(s).', [desc.length]),
       [
         {
           value: 'lift',
           label: t("Nur diesen Code löschen"),
-          description: `Subcodes rücken eine Ebene nach oben. ${own ? `${own} Segment(e) dieses Codes werden entfernt.` : ''}`,
+          description: own
+            ? t('Subcodes rücken eine Ebene nach oben. {0} Segment(e) dieses Codes werden entfernt.', [own])
+            : t('Subcodes rücken eine Ebene nach oben.'),
         },
         {
           value: 'all',
@@ -240,7 +244,7 @@ export async function deleteCodeInteractive(id: ID) {
     if (!ok) mode = null;
   }
   if (!mode) return;
-  update(`Code „${code.name}“ gelöscht`, (d) => {
+  update(t("Code „{0}“ gelöscht", [code.name]), (d) => {
     ops.deleteCode(d, id, mode === 'lift');
   });
   toast(t("„{0}“ gelöscht", [code.name]), 'info', { undo: true });
@@ -259,7 +263,7 @@ export async function mergeCodeInteractive(id: ID) {
   if (!target || target === ROOT_CHOICE) return;
   const targetName = project().codes[target]?.name;
   let result = { ok: false, reason: '' } as ops.MergeResult;
-  update(`„${code.name}“ mit „${targetName}“ zusammengeführt`, (p) => {
+  update(t("„{0}“ mit „{1}“ zusammengeführt", [code.name, targetName]), (p) => {
     result = ops.mergeCodes(p, id, target);
   });
   if (!result.ok) toast(result.reason, 'error');
@@ -287,11 +291,11 @@ export async function moveCodeInteractive(id: ID) {
 
 export function importOutline(nodes: OutlineNode[], parentId: ID | null) {
   let result = { created: 0, firstId: null as ID | null };
-  update('Codes aus Gliederung angelegt', (p) => {
+  update(t("Codes aus Gliederung angelegt"), (p) => {
     result = ops.importOutline(p, nodes, parentId);
   });
   if (parentId) toggleCollapsed(parentId, false);
-  toast(t("{0} Code{1} angelegt", [result.created, result.created === 1 ? '' : 's']), 'success', { undo: true });
+  toast(tn('{0} Code angelegt', '{0} Codes angelegt', result.created), 'success', { undo: true });
   return result;
 }
 
@@ -327,7 +331,7 @@ export function applyCode(codeId: ID, range?: { documentId: ID; start: number; e
   const [start, end] = trimRange(doc.text, sel.start, sel.end);
   if (end <= start) return null;
   let segId: ID | null = null;
-  update(`„${code.name}“ codiert`, (d) => {
+  update(t("„{0}“ codiert", [code.name]), (d) => {
     const me = ensureCoder(d, getCoderIdentity()).id;
     segId = addSegment(d.segments, doc.id, codeId, start, end, '', me);
   });
@@ -350,7 +354,7 @@ export function createCodeAndApply(name: string, parentId: ID | null): ID | null
   }
   const sel = state().pending;
   let id: ID | null = null;
-  update(`Code „${n}“ erstellt und codiert`, (p) => {
+  update(t("Code „{0}“ erstellt und codiert", [n]), (p) => {
     const c = ops.addCode(p, { name: n, parentId });
     p.codes[c.id].createdBy = ensureCoder(p, getCoderIdentity()).id;
     id = c.id;
@@ -383,7 +387,7 @@ export function removeSegment(id: ID) {
   const seg = project().segments[id];
   if (!seg) return;
   const code = project().codes[seg.codeId];
-  update(`Codierung „${code?.name ?? ''}“ entfernt`, (p) => {
+  update(t("Codierung „{0}“ entfernt", [code?.name ?? '']), (p) => {
     delete p.segments[id];
   });
   toast(t("Codierung entfernt"), 'info', { undo: true });
@@ -395,7 +399,7 @@ export async function changeSegmentCode(id: ID) {
   const target = await pickCode({ title: t("Code des Segments ändern"), excludeIds: [seg.codeId], confirmLabel: t("Ändern") });
   if (!target || target === ROOT_CHOICE) return;
   let newId: ID | null = null;
-  update('Segment umcodiert', (p) => {
+  update(t("Segment umcodiert"), (p) => {
     const s = p.segments[id];
     delete p.segments[id];
     newId = addSegment(p.segments, s.documentId, target, s.start, s.end, s.comment, s.coderId);
@@ -405,7 +409,7 @@ export async function changeSegmentCode(id: ID) {
 
 export function setSegmentComment(id: ID, comment: string) {
   update(
-    'Segment-Kommentar bearbeitet',
+    t("Segment-Kommentar bearbeitet"),
     (p) => {
       if (p.segments[id]) p.segments[id].comment = comment;
     },
@@ -416,7 +420,7 @@ export function setSegmentComment(id: ID, comment: string) {
 /** Gewicht 0–100 setzen; `undefined` entfernt die Gewichtung. */
 export function setSegmentWeight(id: ID, weight: number | undefined) {
   update(
-    weight === undefined ? 'Gewichtung entfernt' : `Gewicht ${weight} gesetzt`,
+    weight === undefined ? t("Gewichtung entfernt") : t("Gewicht {0} gesetzt", [weight]),
     (p) => {
       const seg = p.segments[id];
       if (!seg) return;
@@ -429,13 +433,13 @@ export function setSegmentWeight(id: ID, weight: number | undefined) {
 
 /** Fallzusammenfassung (Themenmatrix) bearbeiten; `codeId: null` = Fall insgesamt. */
 export function setCaseSummary(documentId: ID, codeId: ID | null, text: string) {
-  update('Fallzusammenfassung bearbeitet', (p) => setSummary(p, documentId, codeId, text), {
+  update(t("Fallzusammenfassung bearbeitet"), (p) => setSummary(p, documentId, codeId, text), {
     coalesceKey: `summary:${documentId}|${codeId ?? '*'}`,
   });
 }
 
 export function setSegmentRange(id: ID, start: number, end: number) {
-  update('Segmentgrenzen angepasst', (p) => {
+  update(t("Segmentgrenzen angepasst"), (p) => {
     const s = p.segments[id];
     if (!s) return;
     const doc = p.documents[s.documentId];
@@ -462,7 +466,7 @@ export function addAnchorExample(segmentId: ID) {
   if (!s) return;
   const doc = p.documents[s.documentId];
   const quote = `„${doc.text.slice(s.start, s.end).replace(/\s+/g, ' ').trim()}“ (${segmentReference(segmentId)})`;
-  update('Ankerbeispiel übernommen', (d) => {
+  update(t("Ankerbeispiel übernommen"), (d) => {
     const c = d.codes[s.codeId];
     c.anchorExamples = c.anchorExamples.trim() ? `${c.anchorExamples.trim()}\n\n${quote}` : quote;
     c.updatedAt = nowIso();
@@ -474,7 +478,7 @@ export function addAnchorExample(segmentId: ID) {
 export function applyCodeToRanges(codeId: ID, ranges: { documentId: ID; start: number; end: number }[]): number {
   let n = 0;
   const code = project().codes[codeId];
-  update(`${ranges.length} Stellen mit „${code?.name}“ codiert`, (p) => {
+  update(t("{0} Stellen mit „{1}“ codiert", [ranges.length, code?.name]), (p) => {
     for (const r of ranges) {
       const doc = p.documents[r.documentId];
       if (!doc) continue;
@@ -492,7 +496,7 @@ export function applyCodeToRanges(codeId: ID, ranges: { documentId: ID; start: n
 
 export function addDocuments(docs: { name: string; text: string }[], groupId: ID | null = null): ID[] {
   const ids: ID[] = [];
-  update(docs.length === 1 ? `Dokument „${docs[0].name}“ importiert` : `${docs.length} Dokumente importiert`, (p) => {
+  update(docs.length === 1 ? t("Dokument „{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), (p) => {
     for (const d of docs) ids.push(ops.addDocument(p, d.name, d.text, groupId).id);
   });
   return ids;
@@ -501,14 +505,14 @@ export function addDocuments(docs: { name: string; text: string }[], groupId: ID
 export function renameDocument(id: ID, name: string) {
   const n = name.trim();
   if (!n) return;
-  update('Dokument umbenannt', (p) => {
+  update(t("Dokument umbenannt"), (p) => {
     if (p.documents[id]) p.documents[id].name = n;
   });
 }
 
 export function setDocumentMemo(id: ID, memo: string) {
   update(
-    'Dokument-Memo bearbeitet',
+    t("Dokument-Memo bearbeitet"),
     (p) => {
       if (p.documents[id]) p.documents[id].memo = memo;
     },
@@ -518,7 +522,7 @@ export function setDocumentMemo(id: ID, memo: string) {
 
 export function setDocumentVariable(id: ID, name: string, value: string) {
   update(
-    'Variable gesetzt',
+    t("Variable gesetzt"),
     (p) => {
       const d = p.documents[id];
       if (!d) return;
@@ -531,13 +535,13 @@ export function setDocumentVariable(id: ID, name: string, value: string) {
 export function addVariable(name: string) {
   const n = name.trim();
   if (!n || project().variableNames.includes(n)) return;
-  update(`Variable „${n}“ angelegt`, (p) => {
+  update(t("Variable „{0}“ angelegt", [n]), (p) => {
     p.variableNames.push(n);
   });
 }
 
 export function removeVariable(name: string) {
-  update(`Variable „${name}“ entfernt`, (p) => {
+  update(t("Variable „{0}“ entfernt", [name]), (p) => {
     p.variableNames = p.variableNames.filter((v) => v !== name);
     for (const d of Object.values(p.documents)) {
       if (name in d.variables) {
@@ -554,7 +558,7 @@ export function setDocumentText(id: ID, text: string) {
   if (!doc) return;
   const clean = text.replace(/\r\n?/g, '\n');
   let removed = 0;
-  update('Dokumenttext bearbeitet', (p) => {
+  update(t("Dokumenttext bearbeitet"), (p) => {
     removed = adjustSegmentsForEdit(p.segments, id, doc.text, clean);
     p.documents[id].text = clean;
     p.documents[id].updatedAt = nowIso();
@@ -576,17 +580,17 @@ export async function deleteDocumentInteractive(id: ID) {
     danger: true,
   });
   if (!ok) return;
-  update(`Dokument „${doc.name}“ gelöscht`, (d) => ops.deleteDocument(d, id));
+  update(t("Dokument „{0}“ gelöscht", [doc.name]), (d) => ops.deleteDocument(d, id));
   toast(t("„{0}“ gelöscht", [doc.name]), 'info', { undo: true });
 }
 
 export function moveDocument(id: ID, groupId: ID | null, index?: number) {
-  update('Dokument verschoben', (p) => ops.moveDocument(p, id, groupId, index));
+  update(t("Dokument verschoben"), (p) => ops.moveDocument(p, id, groupId, index));
 }
 
 export function addGroup(name: string): ID | null {
   let id: ID | null = null;
-  update(`Dokumentgruppe „${name}“ angelegt`, (p) => {
+  update(t("Dokumentgruppe „{0}“ angelegt", [name]), (p) => {
     id = ops.addDocumentGroup(p, name).id;
   });
   return id;
@@ -595,7 +599,7 @@ export function addGroup(name: string): ID | null {
 export function renameGroup(id: ID, name: string) {
   const n = name.trim();
   if (!n) return;
-  update('Dokumentgruppe umbenannt', (p) => {
+  update(t("Dokumentgruppe umbenannt"), (p) => {
     if (p.documentGroups[id]) p.documentGroups[id].name = n;
   });
 }
@@ -614,7 +618,7 @@ export async function deleteGroupInteractive(id: ID) {
     if (!choice) return;
     withDocs = choice === 'all';
   }
-  update(`Dokumentgruppe „${g.name}“ gelöscht`, (d) => ops.deleteDocumentGroup(d, id, withDocs));
+  update(t("Dokumentgruppe „{0}“ gelöscht", [g.name]), (d) => ops.deleteDocumentGroup(d, id, withDocs));
   toast(t("Gruppe gelöscht"), 'info', { undo: true });
 }
 
@@ -625,14 +629,14 @@ export async function deleteGroupInteractive(id: ID) {
 export function renameProject(name: string) {
   const n = name.trim();
   if (!n) return;
-  update('Projekt umbenannt', (p) => {
+  update(t("Projekt umbenannt"), (p) => {
     p.name = n;
   });
 }
 
 export function setProjectMemo(memo: string) {
   update(
-    'Projektmemo bearbeitet',
+    t("Projektmemo bearbeitet"),
     (p) => {
       p.memo = memo;
     },
@@ -648,7 +652,7 @@ export function setProjectMemo(memo: string) {
 export function setMyName(name: string) {
   const me = setParticipantName(name);
   if (project()?.coders?.[me.id] && project().coders[me.id].name !== me.name)
-    update('Name geändert', (p) => {
+    update(t("Name geändert"), (p) => {
       ensureCoder(p, me);
     });
 }
@@ -657,7 +661,7 @@ export function setMyName(name: string) {
 export function reassignCodings(fromCoder: ID, toCoder: ID) {
   const target = toCoder === UNASSIGNED ? undefined : toCoder;
   let n = 0;
-  update('Codierungen neu zugeordnet', (p) => {
+  update(t("Codierungen neu zugeordnet"), (p) => {
     for (const s of Object.values(p.segments)) {
       if ((s.coderId ?? UNASSIGNED) !== fromCoder) continue;
       if (target) s.coderId = target;
@@ -677,7 +681,7 @@ export function copySegmentToCoder(segmentId: ID, coderId: ID) {
   const s = project().segments[segmentId];
   if (!s) return;
   const target = coderId === UNASSIGNED ? undefined : coderId;
-  update('Codierung für andere Person übernommen', (p) => {
+  update(t("Codierung für andere Person übernommen"), (p) => {
     for (const o of Object.values(p.segments)) {
       if (o.documentId === s.documentId && o.codeId === s.codeId && (o.coderId ?? '') === (target ?? '') && o.start < s.end && s.start < o.end)
         delete p.segments[o.id];
@@ -696,7 +700,7 @@ export function moveCodesTo(ids: ID[], parentId: ID | null, index?: number) {
   const list = tree.topLevelSelection(project().codes, ids);
   if (list.length === 1) return moveCodeTo(list[0], parentId, index);
   let ok = false;
-  update(`${list.length} Codes verschoben`, (p) => {
+  update(t("{0} Codes verschoben", [list.length]), (p) => {
     ok = tree.moveCodes(p.codes, list, parentId, index);
   });
   if (!ok) toast(t("Codes können nicht in einen der ausgewählten Codes verschoben werden."), 'error');
@@ -727,12 +731,14 @@ export async function deleteCodesInteractive(ids: ID[]) {
   const segs = Object.values(p.segments).filter((s) => all.has(s.codeId)).length;
   const ok = await confirmDialog({
     title: t("{0} Codes löschen?", [list.length]),
-    message: `Gelöscht werden ${all.size} Codes (inklusive Subcodes)${segs ? ` und ${segs} Codierung(en)` : ''}.`,
+    message: segs
+      ? t('Gelöscht werden {0} Codes (inklusive Subcodes) und {1} Codierung(en).', [all.size, segs])
+      : t('Gelöscht werden {0} Codes (inklusive Subcodes).', [all.size]),
     confirmLabel: t("Löschen"),
     danger: true,
   });
   if (!ok) return;
-  update(`${list.length} Codes gelöscht`, (d) => {
+  update(t("{0} Codes gelöscht", [list.length]), (d) => {
     for (const id of list) ops.deleteCode(d, id, false);
   });
   toast(t("{0} Codes gelöscht", [all.size]), 'info', { undo: true });
@@ -756,7 +762,7 @@ export async function mergeCodesInteractive(ids: ID[]) {
   // tiefere Codes zuerst, damit ausdrücklich gewählte Subcodes ebenfalls zusammengeführt werden
   const sources = chosen.filter((id) => id !== target).sort((a, b) => tree.getDepth(cur, b) - tree.getDepth(cur, a));
   let moved = 0;
-  update(`${sources.length} Codes in „${cur[target].name}“ zusammengeführt`, (p) => {
+  update(t("{0} Codes in „{1}“ zusammengeführt", [sources.length, cur[target].name]), (p) => {
     for (const id of sources) {
       const r = ops.mergeCodes(p, id, target);
       if (r.ok) moved += r.moved;
@@ -773,7 +779,7 @@ export function showCodesSegments(ids: ID[]) {
 
 export function setCodesColor(ids: ID[], color: string, includeDescendants = false) {
   update(
-    ids.length > 1 ? `Farbe von ${ids.length} Codes geändert` : 'Farbe geändert',
+    ids.length > 1 ? t("Farbe von {0} Codes geändert", [ids.length]) : t("Farbe geändert"),
     (p) => {
       for (const id of ids) if (p.codes[id]) ops.setCodeColor(p, id, color, includeDescendants);
     },
@@ -791,7 +797,7 @@ export function subtreesOutline(ids: ID[]): OutlineSource[] {
 
 export function setSegmentAnalysis(id: ID, field: AnalysisField, value: string) {
   update(
-    field === 'paraphrase' ? 'Paraphrase bearbeitet' : field === 'generalization' ? 'Generalisierung bearbeitet' : 'Reduktion bearbeitet',
+    field === 'paraphrase' ? t("Paraphrase bearbeitet") : field === 'generalization' ? t("Generalisierung bearbeitet") : t("Reduktion bearbeitet"),
     (p) => {
       const s = p.segments[id];
       if (!s) return;
@@ -804,7 +810,7 @@ export function setSegmentAnalysis(id: ID, field: AnalysisField, value: string) 
 
 export function setAbstractionLevel(text: string) {
   update(
-    'Abstraktionsniveau bearbeitet',
+    t("Abstraktionsniveau bearbeitet"),
     (p) => {
       if (text.trim()) p.abstractionLevel = text;
       else delete p.abstractionLevel;
@@ -824,7 +830,7 @@ export async function reductionToCodesInteractive(segmentIds: ID[]) {
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
   let res = { created: 0, coded: 0 };
-  update('Kategorien aus der Reduktion angelegt', (p) => {
+  update(t("Kategorien aus der Reduktion angelegt"), (p) => {
     res = reductionToCodes(p, segmentIds, parentId, ensureCoder(p, getCoderIdentity()).id);
   });
   if (parentId) toggleCollapsed(parentId, false);
@@ -838,7 +844,7 @@ export async function reductionToCodesInteractive(segmentIds: ID[]) {
 export function addLogEntry(category: LogCategory = 'Methode', text = ''): ID {
   const id = uid();
   const now = nowIso();
-  update('Logbuch-Eintrag angelegt', (p) => {
+  update(t("Logbuch-Eintrag angelegt"), (p) => {
     p.logbook ??= {};
     p.logbook[id] = { id, date: now.slice(0, 10), category, text, authorId: ensureCoder(p, getCoderIdentity()).id, createdAt: now, updatedAt: now };
   });
@@ -847,7 +853,7 @@ export function addLogEntry(category: LogCategory = 'Methode', text = ''): ID {
 
 export function updateLogEntry(id: ID, patch: Partial<Pick<LogEntry, 'date' | 'category' | 'text'>>) {
   update(
-    'Logbuch-Eintrag bearbeitet',
+    t("Logbuch-Eintrag bearbeitet"),
     (p) => {
       const e = p.logbook?.[id];
       if (!e) return;
@@ -859,7 +865,7 @@ export function updateLogEntry(id: ID, patch: Partial<Pick<LogEntry, 'date' | 'c
 }
 
 export function deleteLogEntry(id: ID) {
-  update('Logbuch-Eintrag gelöscht', (p) => {
+  update(t("Logbuch-Eintrag gelöscht"), (p) => {
     delete p.logbook?.[id];
   });
   toast(t("Eintrag gelöscht"), 'info', { undo: true });
@@ -912,7 +918,12 @@ export async function unlockCodebookInteractive() {
   }
   updateSetting((p) => {
     delete p.codebookLock;
-    logSetting(p, `Sperre des Kategoriensystems aufgehoben (${me.name || 'ohne Namen'}${lock.by !== me.id ? `, gesetzt von ${lock.byName}` : ''}).`);
+    logSetting(
+      p,
+      lock.by !== me.id
+        ? t('Sperre des Kategoriensystems aufgehoben ({0}, gesetzt von {1}).', [me.name || t('ohne Namen'), lock.byName])
+        : t('Sperre des Kategoriensystems aufgehoben ({0}).', [me.name || t('ohne Namen')]),
+    );
   });
   toast(t("Sperre aufgehoben"), 'info');
 }

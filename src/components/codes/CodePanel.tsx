@@ -652,7 +652,7 @@ export function CodePanel() {
         <div className="apply-banner">
           <Highlighter size={14} />
           <span>
-            {t("Code anklicken, um „")}{pendingText && pendingText.length > 40 ? `${pendingText.slice(0, 40)}…` : pendingText}{t("“ zu codieren")}
+            {t('Code anklicken, um „{0}“ zu codieren', [pendingText && pendingText.length > 40 ? `${pendingText.slice(0, 40)}…` : pendingText])}
           </span>
           <button
             className="icon-btn small"
@@ -669,7 +669,7 @@ export function CodePanel() {
       {(codeMulti.length > 1 || selectMode) && (
         <div className="multi-banner" role="status">
           <span>
-            {selectMode && 'Auswahlmodus: '}
+            {selectMode && t("Auswahlmodus: ")}
             <strong>{codeMulti.length}</strong> {codeMulti.length === 1 ? t("Code") : t("Codes")} {t("ausgewählt")}
           </span>
           <button
@@ -726,7 +726,7 @@ export function CodePanel() {
             </button>
           </div>
         ) : rows.length === 0 ? (
-          <div className="empty-hint muted">{t("Keine Codes passen zu „")}{filter}“.</div>
+          <div className="empty-hint muted">{t('Keine Codes passen zu „{0}“.', [filter])}</div>
         ) : (
           rows.map((row) => (
             <CodeRow

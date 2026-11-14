@@ -93,7 +93,7 @@ export async function importCodebookQdc() {
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
   let created = 0;
-  update(`Codebuch „${file.name}“ importiert`, (p) => {
+  update(t("Codebuch „{0}“ importiert", [file.name]), (p) => {
     const src = imported.project.codes;
     const walk = (srcParent: ID | null, dstParent: ID | null) => {
       for (const c of getChildren(src, srcParent)) {

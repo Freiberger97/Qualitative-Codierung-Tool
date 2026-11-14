@@ -129,8 +129,8 @@ export function AgreementView() {
   const exportCsv = () => {
     if (!result) return;
     const out: (string | number)[][] = [
-      [`Intercoder-Übereinstimmung: ${nameA} (A) und ${nameB} (B); Mindestüberlappung ${Math.round(minOverlap * 100)} %; ${result.documentIds.length} Dokumente`],
-      ['Nr', 'Kategorie', 'Segmente A übereinst.', 'Segmente A', 'Segmente B übereinst.', 'Segmente B', 'Segmente %', 'Absätze %', 'Absätze Kappa', 'Dokumente %', 'Dokumente Kappa'],
+      [tr('Intercoder-Übereinstimmung: {0} (A) und {1} (B); Mindestüberlappung {2} %; {3} Dokumente', [nameA, nameB, Math.round(minOverlap * 100), result.documentIds.length])],
+      ['Nr', 'Kategorie', 'Segmente A übereinst.', 'Segmente A', 'Segmente B übereinst.', 'Segmente B', 'Segmente %', 'Absätze %', 'Absätze Kappa', 'Dokumente %', 'Dokumente Kappa'].map((h) => tr(h)),
     ];
     const f = (v: number | null, digits = 3) => (v === null ? '' : v.toFixed(digits).replace('.', ','));
     for (const r of result.rows)
@@ -148,8 +148,8 @@ export function AgreementView() {
         f(r.documents.kappa),
       ]);
     const t = result.total;
-    out.push(['', 'Gesamt', t.segments.matchedA, t.segments.totalA, t.segments.matchedB, t.segments.totalB, f(t.segments.percent), f(t.paragraphs.percent), f(t.paragraphs.kappa), f(t.documents.percent), f(t.documents.kappa)]);
-    out.push(['', 'Kappa Segmente (Brennan & Prediger)', f(t.segments.kappa)]);
+    out.push(['', tr('Gesamt'), t.segments.matchedA, t.segments.totalA, t.segments.matchedB, t.segments.totalB, f(t.segments.percent), f(t.paragraphs.percent), f(t.paragraphs.kappa), f(t.documents.percent), f(t.documents.kappa)]);
+    out.push(['', tr('Kappa Segmente (Brennan & Prediger)'), f(t.segments.kappa)]);
     downloadText(toCsv(out), `Intercoder_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8');
   };
 
@@ -227,21 +227,27 @@ export function AgreementView() {
                 percent={result.total.segments.percent}
                 kappa={result.total.segments.kappa}
                 kappaName="κ (Brennan & Prediger)"
-                detail={`${result.total.segments.matchedA + result.total.segments.matchedB} von ${result.total.segments.totalA + result.total.segments.totalB} Segmenten mit Entsprechung (≥ ${Math.round(minOverlap * 100)} % Überlappung)`}
+                detail={tr('{0} von {1} Segmenten mit Entsprechung (≥ {2} % Überlappung)', [
+                  result.total.segments.matchedA + result.total.segments.matchedB,
+                  result.total.segments.totalA + result.total.segments.totalB,
+                  Math.round(minOverlap * 100),
+                ])}
               />
               <SummaryCard
                 title={tr("Absätze")}
                 percent={result.total.paragraphs.percent}
                 kappa={result.total.paragraphs.kappa}
                 kappaName="Cohens κ"
-                detail={`Kategorie im Absatz vergeben – ${result.total.paragraphs.both + result.total.paragraphs.onlyA + result.total.paragraphs.onlyB + result.total.paragraphs.neither} Absatz-Kategorie-Paare`}
+                detail={tr('Kategorie im Absatz vergeben – {0} Absatz-Kategorie-Paare', [
+                  result.total.paragraphs.both + result.total.paragraphs.onlyA + result.total.paragraphs.onlyB + result.total.paragraphs.neither,
+                ])}
               />
               <SummaryCard
                 title={tr("Dokumente")}
                 percent={result.total.documents.percent}
                 kappa={result.total.documents.kappa}
                 kappaName="Cohens κ"
-                detail="Kategorie im Dokument vorhanden"
+                detail={tr('Kategorie im Dokument vorhanden')}
               />
             </div>
             <details className="irr-help">
@@ -330,7 +336,7 @@ export function AgreementView() {
                 {tr("Abweichungen (")}{disagreements.length})
                 {focusRow && (
                   <button className="link small" onClick={() => setFocusRow(null)}>
-                    <X size={12} /> {tr("nur „")}{project.codes[focusRow]?.name}{tr("“ – Filter aufheben")}
+                    <X size={12} /> {tr('nur „{0}“ – Filter aufheben', [project.codes[focusRow]?.name ?? ''])}
                   </button>
                 )}
               </h3>
@@ -384,7 +390,7 @@ export function AgreementView() {
                           onClick={() => A.copySegmentToCoder(s.id, other)}
                           title={tr("Konsens: Diese Codierung für {0} übernehmen – überlappende Codierungen desselben Codes von {1} werden ersetzt", [nameOf(other), nameOf(other)])}
                         >
-                          <Copy size={13} /> {tr("Für")}{' '} {nameOf(other)} {tr("übernehmen")}
+                          <Copy size={13} /> {tr('Für {0} übernehmen', [nameOf(other)])}
                         </button>
                         <button className="small danger-outline" onClick={() => A.removeSegment(s.id)} title={tr("Konsens: Diese Codierung verwerfen")}>
                           <Trash2 size={13} /> {tr("Verwerfen")}

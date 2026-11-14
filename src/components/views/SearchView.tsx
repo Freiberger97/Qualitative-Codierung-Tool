@@ -136,7 +136,7 @@ export function SearchView() {
         <div className="view-toolbar sub">
           <span className="small">
             <strong>{hits.length}</strong> {tr("Treffer in")}{' '} {docCount} {tr("Dokument(en)")}
-            {hits.length > 0 && ` · ${selectedHits.length} ausgewählt`}
+            {hits.length > 0 && tr(" · {0} ausgewählt", [selectedHits.length])}
           </span>
           <div className="toolbar-group">
             <div className="segmented" title={tr("Darstellung der Treffer")}>
@@ -173,7 +173,7 @@ export function SearchView() {
           </div>
         ) : hits.length === 0 ? (
           <div className="view-empty">
-            <p className="muted">{tr("Keine Treffer für „")}{submitted}“.</p>
+            <p className="muted">{tr('Keine Treffer für „{0}“.', [submitted])}</p>
           </div>
         ) : (
           <div className="hit-list">

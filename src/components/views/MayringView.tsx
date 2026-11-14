@@ -55,7 +55,7 @@ export function MayringView() {
   };
   const cats = useMemo(() => reductionCategories(segments), [segments]);
   const done = segments.filter((s) => s.reduction?.trim()).length;
-  const title = prefs.codeId && project.codes[prefs.codeId] ? `Zusammenfassung: ${project.codes[prefs.codeId].name}` : 'Zusammenfassende Inhaltsanalyse';
+  const title = prefs.codeId && project.codes[prefs.codeId] ? t("Zusammenfassung: {0}", [project.codes[prefs.codeId].name]) : t("Zusammenfassende Inhaltsanalyse");
 
   const exportMenu = (el: HTMLElement) =>
     openMenuAt(

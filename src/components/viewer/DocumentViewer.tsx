@@ -588,7 +588,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
           <div>
             <h2 title={doc.name}>{doc.name}</h2>
             <span className="muted small">
-              {paras.length} {tr("Absätze ·")}{' '} {words.toLocaleString(locale())} {tr("Wörter ·")}{' '} {docSegs.length} {tr("Codierungen")}
+              {tr('{0} Absätze · {1} Wörter · {2} Codierungen', [paras.length, words.toLocaleString(locale()), docSegs.length])}
             </span>
           </div>
           <button

@@ -7,7 +7,7 @@ import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { CoderBadge } from '../collab/CoderMenu';
 import { downloadText, safeFilename } from '../../io/download';
-import { t, locale } from '../../i18n';
+import { t, locale, getLang } from '../../i18n';
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -29,10 +29,10 @@ function logHtml(project: Project, entries: LogEntry[]): string {
     .reverse()
     .map((e) => `<tr><td>${fmtDate(e.date)}</td><td>${esc(t(e.category))}</td><td>${esc(e.authorId ? coderName(project, e.authorId) : '')}</td><td>${esc(e.text)}</td></tr>`)
     .join('\n');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Projektlogbuch</title><style>
+  return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${t('Projektlogbuch')}</title><style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;margin:24px}table{border-collapse:collapse;width:100%}
 th,td{border:1px solid #c8ced6;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eef1f5}td:first-child{white-space:nowrap}</style>
-</head><body><h1>Projektlogbuch: ${esc(project.name)}</h1><table><thead><tr><th>Datum</th><th>Kategorie</th><th>Person</th><th>Eintrag</th></tr></thead><tbody>
+</head><body><h1>${t('Projektlogbuch: {0}', [esc(project.name)])}</h1><table><thead><tr><th>${t('Datum')}</th><th>${t('Kategorie')}</th><th>${t('Person')}</th><th>${t('Eintrag')}</th></tr></thead><tbody>
 ${rows}</tbody></table></body></html>`;
 }
 

@@ -307,7 +307,7 @@ function FolderBody({ close }: { close: () => void }) {
                   <>
                     <div className="drive-file">
                       <div>
-                        <strong>{tr("Ordner „")}{st.folderName}“</strong>
+                        <strong>{tr('Ordner „{0}“', [st.folderName])}</strong>
                         <span className="muted small">
                           {tr("Abgleich jede Minute · zuletzt")}{' '} {relativeTime(st.lastSyncAt)}
                           {me ? tr(" · Sie: {0}", [me.name]) : ''}

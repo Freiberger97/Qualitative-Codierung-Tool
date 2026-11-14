@@ -96,7 +96,7 @@ export function signOutGoogle() {
 /* ------------------------------------------------------------------ */
 
 function describeConflicts(c: MergeConflict[]): string {
-  return c.length === 1 ? `1 Konflikt: ${c[0].label} ${c[0].message}` : `${c.length} Konflikte – Details unter Google Drive`;
+  return c.length === 1 ? t("1 Konflikt: {0} {1}", [c[0].label, c[0].message]) : t("{0} Konflikte – Details unter Google Drive", [c.length]);
 }
 
 /**
@@ -141,8 +141,13 @@ export async function syncNow(interactive = false): Promise<void> {
           const next = current === project ? out.project : mergeProjects(project, current, out.project).merged;
           // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
           applyExternalProject(next, current === project ? project : undefined);
-          const who = out.link.lastModifiedBy ? ` von ${out.link.lastModifiedBy}` : '';
-          toast(t("Änderungen{0} aus Google Drive übernommen", [who]), 'info', { ms: 4000 });
+          toast(
+            out.link.lastModifiedBy
+              ? t('Änderungen von {0} aus Google Drive übernommen', [out.link.lastModifiedBy])
+              : t('Änderungen aus Google Drive übernommen'),
+            'info',
+            { ms: 4000 },
+          );
         }
       }
       useDrive.setState({
@@ -324,8 +329,8 @@ export async function shareProject(email: string, role: ShareRole, note: string)
   if (!link || !project || !(await ensureSignedIn())) return false;
   const message = [
     note.trim(),
-    `Projekt „${project.name}“ in QualiCode öffnen: ${projectShareLink(link.fileId)}`,
-    'Beim ersten Öffnen bitte mit Google anmelden und die Datei in der Google-Dateiauswahl bestätigen.',
+    t('Projekt „{0}“ in QualiCode öffnen: {1}', [project.name, projectShareLink(link.fileId)]),
+    t('Beim ersten Öffnen bitte mit Google anmelden und die Datei in der Google-Dateiauswahl bestätigen.'),
   ]
     .filter(Boolean)
     .join('\n\n');

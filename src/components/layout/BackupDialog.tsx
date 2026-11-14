@@ -37,24 +37,24 @@ function dayLabel(t: number) {
   const today = new Date();
   const y = new Date(today);
   y.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Heute';
-  if (d.toDateString() === y.toDateString()) return 'Gestern';
+  if (d.toDateString() === today.toDateString()) return tr("Heute");
+  if (d.toDateString() === y.toDateString()) return tr("Gestern");
   return d.toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function fmtBytes(n: number) {
-  if (n > 1e9) return `${(n / 1e9).toFixed(1)} GB`;
-  if (n > 1e6) return `${(n / 1e6).toFixed(1)} MB`;
-  return `${Math.round(n / 1e3)} kB`;
+  if (n > 1e9) return tr("{0} GB", [(n / 1e9).toFixed(1)]);
+  if (n > 1e6) return tr("{0} MB", [(n / 1e6).toFixed(1)]);
+  return tr("{0} kB", [Math.round(n / 1e3)]);
 }
 
 export function relativeTime(t: number | null): string {
-  if (!t) return 'noch nicht';
+  if (!t) return tr("noch nicht");
   const s = Math.round((Date.now() - t) / 1000);
-  if (s < 10) return 'gerade eben';
-  if (s < 60) return `vor ${s} s`;
+  if (s < 10) return tr("gerade eben");
+  if (s < 60) return tr("vor {0} s", [s]);
   const m = Math.round(s / 60);
-  if (m < 60) return `vor ${m} min`;
+  if (m < 60) return tr("vor {0} min", [m]);
   return fmtTime(t);
 }
 
@@ -68,7 +68,7 @@ function BackupBody({ close }: { close: () => void }) {
 
   useEffect(() => {
     void listBackups(project.id).then(setList);
-    void storageEstimate().then((e) => e && setUsage(`${fmtBytes(e.usage)} von ${fmtBytes(e.quota)} Browserspeicher belegt`));
+    void storageEstimate().then((e) => e && setUsage(tr("{0} von {1} Browserspeicher belegt", [fmtBytes(e.usage), fmtBytes(e.quota)])));
     void persistState().then(setPersist);
   }, [project.id, st.revision]);
   useEffect(() => {

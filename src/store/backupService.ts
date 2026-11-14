@@ -94,7 +94,7 @@ export async function runBackup(reason: BackupReason = 'auto', force = false): P
       } catch (e) {
         if (e instanceof LockedError) {
           // verschlüsseltes Projekt ohne Passwort auf diesem Gerät: nichts (unverschlüsselt) schreiben
-          useBackup.setState({ fileError: 'Projekt ist verschlüsselt – Passwort eingeben, damit die Sicherungsdatei geschrieben wird.' });
+          useBackup.setState({ fileError: t('Projekt ist verschlüsselt – Passwort eingeben, damit die Sicherungsdatei geschrieben wird.') });
         } else {
           const perm = await filePermission(linked.handle);
           useBackup.setState({
@@ -181,7 +181,7 @@ export async function restoreBackup(key: string) {
   // aktuellen Stand vorher sichern
   await runBackup('before-restore', true);
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
-  replaceProject(`Sicherung vom ${time} wiederhergestellt`, backup);
+  replaceProject(t("Sicherung vom {0} wiederhergestellt", [time]), backup);
   toast(t("Sicherung vom {0} wiederhergestellt", [time]), 'success', { undo: true });
 }
 

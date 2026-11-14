@@ -19,7 +19,7 @@ export async function importProjectInteractive(file?: File): Promise<boolean> {
   if (!f) return false;
   try {
     const isTaguette = /\.(sqlite3?|db)$/i.test(f.name);
-    const res = isTaguette ? await readTaguetteFile(f) : await withUnlock(() => readProjectFile(f), `„${f.name}“ ist verschlüsselt.`);
+    const res = isTaguette ? await readTaguetteFile(f) : await withUnlock(() => readProjectFile(f), t("„{0}“ ist verschlüsselt.", [f.name]));
     if (!res) return false;
     const { project, warnings } = res;
     const existing = (await listProjects()).find((m) => m.id === project.id);
