@@ -309,6 +309,12 @@ export function sanitizeProject(p: Project): Project {
     }
   }
   pruneSummaries(p);
+  if (p.speakerRoles !== undefined) {
+    const roles = p.speakerRoles && typeof p.speakerRoles === 'object' ? p.speakerRoles : {};
+    for (const [k, v] of Object.entries(roles)) if (v !== 'interviewer' && v !== 'respondent') delete roles[k];
+    if (Object.keys(roles).length) p.speakerRoles = roles;
+    else delete p.speakerRoles;
+  }
   const enc = p.encryption;
   if (
     enc !== undefined &&

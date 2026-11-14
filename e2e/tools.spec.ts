@@ -30,3 +30,31 @@ test('Anonymisieren: Ersetzungsliste anwenden, Codierungen bleiben an ihrer Stel
   await expect(page.locator('.para').first()).toContainText('Projektmanagerin');
   expect(errors).toEqual([]);
 });
+
+test('Sprecher: erkennen, Interviewer-Beiträge ausblenden und Beiträge autocodieren', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  // Textsuche ohne Interviewer-Beiträge
+  await page.locator('.view-tab', { hasText: 'Suche' }).click();
+  await page.locator('input[aria-label="Suchbegriff"]').fill('Sie');
+  await page.keyboard.press('Enter');
+  const count = async () => Number((await page.locator('.view-toolbar.sub strong').first().textContent()) ?? 0);
+  await expect.poll(count).toBeGreaterThan(0);
+  const all = await count();
+  await page.locator('label', { hasText: 'ohne Interviewer-Beiträge' }).locator('input').check();
+  await expect.poll(count).toBeLessThan(all);
+
+  await page.locator('.brand').click();
+  await page.locator('.menu-item', { hasText: 'Sprecher' }).click();
+  const rows = page.locator('.speaker-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'I:' }).locator('select')).toHaveValue('i');
+  await rows.filter({ hasText: 'B:' }).locator('button', { hasText: 'neuer Code' }).click();
+  await expect(page.locator('.toast').first()).toContainText('Beiträge von „B“ codiert');
+  await page.locator('label', { hasText: 'abblenden' }).locator('input').check();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.code-row', { hasText: 'Sprecher B' })).toBeVisible();
+  await page.locator('.view-tab', { hasText: 'Codieren' }).click();
+  await expect(page.locator('.viewer-content.dim-interviewer .para.interviewer').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

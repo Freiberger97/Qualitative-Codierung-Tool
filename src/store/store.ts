@@ -88,6 +88,8 @@ export interface AppState {
   editingCodeId: ID | null;
   recentCodeIds: ID[];
   showNumbers: boolean;
+  /** Beiträge der Interviewenden im Dokument abblenden */
+  dimInterviewer: boolean;
   highlightMode: HighlightMode;
   fontSize: number;
   hoverSegmentId: ID | null;
@@ -127,6 +129,7 @@ export const useStore = create<AppState>()(() => ({
   saveState: 'saved',
   ...initialUi,
   showNumbers: loadGlobal('showNumbers', true),
+  dimInterviewer: loadGlobal('dimInterviewer', false),
   highlightMode: loadGlobal<HighlightMode>('highlightMode', 'all'),
   fontSize: loadGlobal('fontSize', 15),
   inspectorOpen: loadGlobal('inspectorOpen', true),
@@ -137,7 +140,7 @@ function loadGlobal<T>(key: string, fallback: T): T {
   return loadUiPref('global', key, fallback);
 }
 
-export function setGlobalPref<K extends 'showNumbers' | 'highlightMode' | 'fontSize' | 'inspectorOpen'>(
+export function setGlobalPref<K extends 'showNumbers' | 'highlightMode' | 'fontSize' | 'inspectorOpen' | 'dimInterviewer'>(
   key: K,
   value: AppState[K],
 ) {

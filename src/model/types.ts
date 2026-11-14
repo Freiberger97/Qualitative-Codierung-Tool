@@ -103,6 +103,8 @@ export interface Project {
   summaries: Record<string, CaseSummary>;
   /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
   encryption?: ProjectEncryption;
+  /** Rolle von Sprecherkennungen (überschreibt die Erkennung, z. B. „I“ = Interviewer) */
+  speakerRoles?: Record<string, 'interviewer' | 'respondent'>;
 }
 
 /** Parameter der Schlüsselableitung aus dem Passwort */

@@ -242,6 +242,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       memo: '',
       // erster Kontakt: keine gemeinsame Einstellung → eine eingeschaltete Verschlüsselung bleibt erhalten
       encryption: undefined,
+      speakerRoles: undefined,
     } as Project);
 
   const codes = mergeCollection('code', b.codes, local.codes, remote.codes, (c) => `Code „${c.name}“`, conflicts);
@@ -265,6 +266,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     author: mergeScalar('Autor', b.author, local.author, remote.author, conflicts),
     variableNames: mergeList(b.variableNames, local.variableNames, remote.variableNames),
     encryption: mergeEncryption(b.encryption, local.encryption, remote.encryption, conflicts),
+    speakerRoles: mergeScalar('Sprecherrollen', b.speakerRoles, local.speakerRoles, remote.speakerRoles, conflicts),
     codes: { ...codes.items },
     documents: { ...docs.items },
     documentGroups: { ...groups.items },
@@ -374,6 +376,7 @@ export function sameContent(a: Project, b: Project): boolean {
     sa.memo === sb.memo &&
     sa.author === sb.author &&
     stableEqual(sa.variableNames, sb.variableNames) &&
-    stableEqual(sa.encryption ?? null, sb.encryption ?? null)
+    stableEqual(sa.encryption ?? null, sb.encryption ?? null) &&
+    stableEqual(sa.speakerRoles ?? null, sb.speakerRoles ?? null)
   );
 }

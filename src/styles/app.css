@@ -3363,3 +3363,36 @@ button.save-state:hover {
   min-width: 0;
   font-size: 12.5px;
 }
+
+/* ---------------- Sprecher ---------------- */
+.dim-interviewer .para.interviewer .ptext {
+  opacity: 0.5;
+}
+.dim-interviewer .para.interviewer:hover .ptext {
+  opacity: 0.85;
+}
+.speaker-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 8px 0 12px;
+}
+.speaker-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.speaker-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.speaker-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.speaker-table .label {
+  font-weight: 600;
+}

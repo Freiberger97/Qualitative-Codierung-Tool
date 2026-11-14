@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Search, Tags, FileText } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { searchDocuments, expandHit, contextOf, type HitScope, type SearchHit } from '../../model/search';
+import { interviewerTester } from '../../model/speakers';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { openDocument, setPending, toast } from '../../store/store';
@@ -21,12 +22,20 @@ export function SearchView() {
   const [regex, setRegex] = useState(false);
   const [scope, setScope] = useState<HitScope>('sentence');
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [skipInterviewer, setSkipInterviewer] = useState(false);
 
   const docs = useMemo(() => allDocumentsOrdered(project), [project]);
-  const hits = useMemo(
-    () => (submitted ? searchDocuments(docs, submitted, { caseSensitive, wholeWord, regex }) : []),
-    [docs, submitted, caseSensitive, wholeWord, regex],
-  );
+  const hits = useMemo(() => {
+    if (!submitted) return [];
+    const all = searchDocuments(docs, submitted, { caseSensitive, wholeWord, regex });
+    if (!skipInterviewer) return all;
+    const testers = new Map<ID, (pos: number) => boolean>();
+    return all.filter((h) => {
+      let t = testers.get(h.documentId);
+      if (!t) testers.set(h.documentId, (t = interviewerTester(project, project.documents[h.documentId])));
+      return !t(h.start);
+    });
+  }, [docs, submitted, caseSensitive, wholeWord, regex, skipInterviewer, project]);
   const paraCache = useMemo(() => new Map<ID, ReturnType<typeof splitParagraphs>>(), [project.documents]);
   const paras = (id: ID) => {
     let p = paraCache.get(id);
@@ -88,6 +97,10 @@ export function SearchView() {
           <label className="check small">
             <input type="checkbox" checked={regex} onChange={(e) => setRegex(e.target.checked)} />
             <span>Regulärer Ausdruck</span>
+          </label>
+          <label className="check small" title="Treffer in Beiträgen mit Interviewer-Kennung (I:, Interviewer:, …) auslassen – Rollen unter Projektmenü → Sprecher">
+            <input type="checkbox" checked={skipInterviewer} onChange={(e) => setSkipInterviewer(e.target.checked)} />
+            <span>ohne Interviewer-Beiträge</span>
           </label>
         </form>
       </div>

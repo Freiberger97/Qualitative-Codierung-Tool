@@ -38,11 +38,13 @@ import {
   Table2,
   Lock,
   UserX,
+  MessagesSquare,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
 import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
+import { showSpeakersDialog } from '../tools/SpeakersDialog';
 import { useDrive, syncNow } from '../../store/driveService';
 import { useFolder, syncFolderNow } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
@@ -331,6 +333,7 @@ export function TopBar() {
       { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
       { label: encrypted ? 'Verschlüsselung (eingeschaltet) …' : 'Verschlüsselung …', icon: <Lock size={15} />, onClick: showEncryptionDialog },
       { label: 'Anonymisieren …', icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
+      { label: 'Sprecher …', icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
       { label: 'Gemeinsamer Ordner (Nextcloud …) …', icon: <FolderSync size={15} />, onClick: showFolderDialog },
       { label: 'Google Drive: speichern, teilen, synchronisieren …', icon: <Cloud size={15} />, onClick: showDriveDialog },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },

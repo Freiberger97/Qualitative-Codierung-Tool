@@ -17,7 +17,7 @@ import {
   Trash2,
   MousePointerClick,
 } from 'lucide-react';
-import type { Code, Coder, ID, QDocument, Segment } from '../../model/types';
+import type { Code, Coder, ID, Project, QDocument, Segment } from '../../model/types';
 import { coderName, initials } from '../../model/coders';
 import { getCoderIdentity } from '../../io/participant';
 import { splitParagraphs, layoutStripes, type Paragraph } from '../../model/segments';
@@ -36,6 +36,7 @@ import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
 import { promptDialog } from '../common/modal';
 import { importDocumentsInteractive, newDocumentFromText, editDocumentText } from '../documents/DocumentPanel';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
+import { documentSpeakers, isInterviewer } from '../../model/speakers';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -53,9 +54,11 @@ interface ParagraphProps {
   mode: HighlightMode;
   pStart: number; // Markierung innerhalb des Absatzes oder -1
   pEnd: number;
+  /** Beitrag der Interviewenden (kann abgeblendet werden) */
+  interviewer?: boolean;
 }
 
-const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, visible, mode, pStart, pEnd }: ParagraphProps) {
+const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, visible, mode, pStart, pEnd, interviewer }: ParagraphProps) {
   const points = new Set<number>([para.start, para.end]);
   for (const s of segs) {
     if (s.start > para.start && s.start < para.end) points.add(s.start);
@@ -102,7 +105,7 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
       </span>,
     );
   return (
-    <div className="para" data-pstart={para.start} data-pend={para.end}>
+    <div className={interviewer ? 'para interviewer' : 'para'} data-pstart={para.start} data-pend={para.end}>
       <span className="pnum" data-pindex={para.index} title="Klicken: Absatz markieren · Umschalt+Klick: erweitern">
         {para.index + 1}
       </span>
@@ -257,6 +260,15 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const [layoutTick, setLayoutTick] = useState(0);
 
   const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
+  const dimInterviewer = useStore((s) => s.dimInterviewer);
+  const speakerRoles = project.speakerRoles;
+  const interviewerParas = useMemo(() => {
+    const set = new Set<number>();
+    if (!dimInterviewer) return set;
+    const roleProject = { speakerRoles } as Project;
+    for (const sp of documentSpeakers(doc)) if (sp.speaker && isInterviewer(roleProject, sp.speaker)) set.add(sp.paragraph.index);
+    return set;
+  }, [doc, dimInterviewer, speakerRoles]);
   const docSegs = segmentsOfDocuments(project.segments).get(doc.id) ?? EMPTY;
   const segsByPara = useMemo(() => {
     const m = new Map<number, Segment[]>();
@@ -621,7 +633,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
         </div>
       )}
       <div className="viewer-scroll" ref={scrollRef}>
-        <div className="viewer-content" ref={contentRef} style={{ fontSize }}>
+        <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''}`} ref={contentRef} style={{ fontSize }}>
           <style>{dynamicCss}</style>
           <div
             className="doc-text"
@@ -645,6 +657,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
                   mode={mode}
                   pStart={inPending ? Math.max(p.start, docPending.start) : -1}
                   pEnd={inPending ? Math.min(p.end, docPending.end) : -1}
+                  interviewer={interviewerParas.has(p.index)}
                 />
               );
             })}

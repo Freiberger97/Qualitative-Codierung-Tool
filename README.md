@@ -141,6 +141,11 @@ Weitere Funktionen:
 - Import von **DOCX, PDF, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML** oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen.
 - **PDF:** Der Text wird mit pdf.js ausgelesen (erst beim ersten PDF geladen, danach auch offline). Weil PDF keine Absätze kennt, setzt QualiCode sie aus dem Layout wieder zusammen: Zeilen werden verbunden, Silbentrennungen am Zeilenende aufgelöst (`Arbeits-` + `zeit` → `Arbeitszeit`, `Online-` + `Status` bleibt `Online-Status`). Seitenzahlen und Kopf- oder Fußzeilen, die sich auf vielen Seiten wiederholen, werden entfernt. Ein neuer Absatz beginnt bei größerem Zeilenabstand, bei einer kurzen Zeile am Satzende, bei Einzug, bei Sprecherkennungen (`I:`, `B:`, `Name:`) und nach f4-Zeitmarken (`#00:01:23-4#`). Gescannte PDFs ohne Textebene müssen vorher per Texterkennung (OCR) umgewandelt werden. Prüfen Sie importierte PDFs kurz; der Text lässt sich vor dem Codieren noch bearbeiten.
 - **Anonymisieren** (*Projektmenü → Anonymisieren …* oder *Pseudonym* im Schnellcodier-Fenster einer Markierung): Eine Ersetzungsliste tauscht Namen, Orte und Kontaktdaten in allen Dokumenten gegen Pseudonyme, z. B. `Müller` → `[Person A]`. Standardmäßig gelten nur ganze Wörter, wahlweise auch reguläre Ausdrücke. Die Trefferzahl erscheint schon vor dem Ersetzen. *Vorschläge suchen* findet typische Angaben: Namen nach Anrede (Frau, Herr, Dr. …), E-Mail-Adressen, Telefonnummern, Internetadressen, Straßen sowie Postleitzahl mit Ort. Namen ohne Anrede müssen Sie selbst eintragen. Codierungen bleiben an der richtigen Stelle und schließen das Pseudonym ein. Optional werden auch Dokumentnamen, Memos, Kommentare, Fallzusammenfassungen und Codedefinitionen ersetzt. Die Zuordnungsliste wird bewusst nicht im Projekt gespeichert: Laden Sie sie als CSV herunter, bewahren Sie sie getrennt auf und laden Sie sie für weitere Interviews wieder, damit die Pseudonyme einheitlich bleiben. Die Ersetzung lässt sich mit `Strg+Z` rückgängig machen. Die Sicherungspunkte im Browser enthalten weiterhin die Originaltexte; löschen Sie sie vor der Weitergabe.
+- **Sprecher** (*Projektmenü → Sprecher …*): Absätze, die mit einer Kennung wie `I:`, `B:`, `B2:`, `Interviewerin:` oder `Anna:` beginnen, auch nach einer f4-Zeitmarke, werden als Beiträge erkannt. Absätze ohne Kennung gehören zum vorherigen Beitrag. Ungewöhnliche Kennungen zählen erst ab zwei Vorkommen, damit z. B. `Fazit:` nicht als Sprecher gilt.
+  - Die Übersicht zeigt je Person Dokumente, Beiträge und Wörter.
+  - Die Rolle (Interviewer/in oder Befragte/r) ist voreingestellt (`I…` = Interviewer), lässt sich ändern und wird mit dem Projekt geteilt.
+  - *Beiträge codieren* codiert alle Beiträge einer Person auf einmal (ohne die Kennung).
+  - Die Textsuche kann Interviewer-Beiträge auslassen, und im Dokument lassen sie sich abblenden.
 - Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale).
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
@@ -260,6 +265,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Themenmatrix (Zusammenfassungen schreiben, Navigation, Export) und Gewichtung
 - Anonymisieren mit Erhalt der Codierungen
 - Kombinierte Abfragen (UND, NICHT, Fallauswahl)
+- Sprecher: Suche ohne Interviewer-Beiträge, Autocodieren, Abblenden
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
