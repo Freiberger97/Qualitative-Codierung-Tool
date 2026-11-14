@@ -82,7 +82,7 @@ test('Themenmatrix: Fallzusammenfassungen schreiben, navigieren und exportieren'
       await page.locator('.menu-item', { hasText: 'CSV' }).click();
     })(),
   ]);
-  const csv = await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'));
+  const csv = await (await download.createReadStream()).toArray().then((c: Buffer[]) => Buffer.concat(c).toString("utf8"));
   expect(csv).toContain('Fall gesamt');
   expect(csv).toContain('Bewegungsmangel durch langes Sitzen');
   expect(csv).toContain('Branche');

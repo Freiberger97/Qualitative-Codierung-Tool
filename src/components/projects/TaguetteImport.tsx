@@ -93,7 +93,7 @@ export async function exportTaguetteFile() {
   try {
     const [{ exportTaguette }, SQL] = await Promise.all([import('../../io/taguette'), getSql()]);
     const { bytes, lost } = exportTaguette(SQL, project);
-    downloadBlob(new Blob([bytes], { type: 'application/vnd.sqlite3' }), `${dateStamp()}_${safeFilename(project.name)}.sqlite3`);
+    downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/vnd.sqlite3' }), `${dateStamp()}_${safeFilename(project.name)}.sqlite3`);
     toast(
       lost.length
         ? `Taguette-Datei exportiert. Nicht übertragbar: ${lost.join(', ')}.`

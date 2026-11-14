@@ -24,7 +24,7 @@ const refi = () => import('../io/refi');
 
 export async function exportProjectQdpx() {
   const data = (await refi()).exportQdpx(project());
-  downloadBlob(new Blob([data], { type: 'application/zip' }), `${base()}.qdpx`);
+  downloadBlob(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${base()}.qdpx`);
   toast('REFI-QDA-Projekt (.qdpx) exportiert', 'success');
 }
 
