@@ -8,6 +8,7 @@ import * as ops from '../model/projectOps';
 import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
+import { reductionToCodes, type AnalysisField } from '../model/mayring';
 import { update, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
 import { choiceDialog, confirmDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
@@ -781,4 +782,50 @@ export function setCodesColor(ids: ID[], color: string, includeDescendants = fal
 
 export function subtreesOutline(ids: ID[]): OutlineSource[] {
   return tree.topLevelSelection(project().codes, ids).flatMap((id) => subtreeOutline(id));
+}
+
+/* ------------------------------------------------------------------ */
+/* Zusammenfassende Inhaltsanalyse (Mayring)                           */
+/* ------------------------------------------------------------------ */
+
+export function setSegmentAnalysis(id: ID, field: AnalysisField, value: string) {
+  update(
+    field === 'paraphrase' ? 'Paraphrase bearbeitet' : field === 'generalization' ? 'Generalisierung bearbeitet' : 'Reduktion bearbeitet',
+    (p) => {
+      const s = p.segments[id];
+      if (!s) return;
+      if (value.trim()) s[field] = value;
+      else delete s[field];
+    },
+    { coalesceKey: `seg:${id}:${field}` },
+  );
+}
+
+export function setAbstractionLevel(text: string) {
+  update(
+    'Abstraktionsniveau bearbeitet',
+    (p) => {
+      if (text.trim()) p.abstractionLevel = text;
+      else delete p.abstractionLevel;
+    },
+    { coalesceKey: 'abstractionLevel' },
+  );
+}
+
+export async function reductionToCodesInteractive(segmentIds: ID[]) {
+  const target = await pickCode({
+    title: 'Kategorien aus der Reduktion anlegen unter …',
+    hint: 'Je Reduktion entsteht ein Code (gleichnamige werden wiederverwendet); die zugehörigen Stellen werden damit codiert.',
+    allowRoot: true,
+    rootLabel: 'Oberste Ebene (Hauptkategorien)',
+    confirmLabel: 'Anlegen und codieren',
+  });
+  if (!target) return;
+  const parentId = target === ROOT_CHOICE ? null : target;
+  let res = { created: 0, coded: 0 };
+  update('Kategorien aus der Reduktion angelegt', (p) => {
+    res = reductionToCodes(p, segmentIds, parentId, ensureCoder(p, getCoderIdentity()).id);
+  });
+  if (parentId) toggleCollapsed(parentId, false);
+  toast(`${res.created} Kategorie(n) angelegt, ${res.coded} Stellen codiert`, 'success', { undo: true });
 }

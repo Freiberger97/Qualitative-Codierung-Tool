@@ -14,6 +14,7 @@ export type ViewKind =
   | 'retrieval'
   | 'matrix'
   | 'themes'
+  | 'mayring'
   | 'cooccurrence'
   | 'map'
   | 'search'

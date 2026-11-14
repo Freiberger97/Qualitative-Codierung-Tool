@@ -58,6 +58,10 @@ export interface Segment {
   coderId?: ID;
   /** Gewicht 0–100, z. B. Relevanz oder Typikalität der Stelle (fehlt = ungewichtet) */
   weight?: number;
+  /** Zusammenfassende Inhaltsanalyse (Mayring): Paraphrase → Generalisierung → Reduktion */
+  paraphrase?: string;
+  generalization?: string;
+  reduction?: string;
   createdAt: string;
 }
 
@@ -105,6 +109,8 @@ export interface Project {
   encryption?: ProjectEncryption;
   /** Rolle von Sprecherkennungen (überschreibt die Erkennung, z. B. „I“ = Interviewer) */
   speakerRoles?: Record<string, 'interviewer' | 'respondent'>;
+  /** Abstraktionsniveau der Generalisierung (zusammenfassende Inhaltsanalyse) */
+  abstractionLevel?: string;
 }
 
 /** Parameter der Schlüsselableitung aus dem Passwort */

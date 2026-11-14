@@ -142,3 +142,26 @@ test('Kombinierte Abfrage: UND im selben Absatz, NICHT und Fallauswahl', async (
   await expect(page.locator('.toolbar-title')).toContainText('ohne ambivalent');
   expect(errors).toEqual([]);
 });
+
+test('Zusammenfassende Inhaltsanalyse: Paraphrase, Generalisierung, Reduktion → Kategorien', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Zusammenfassen' }).click();
+  await page.locator('select[aria-label="Material (Code)"]').selectOption({ label: 'Belastungen' });
+  const rows = page.locator('.mayring-table tbody tr:not(.case-row)');
+  await expect(rows.first()).toBeVisible();
+  await page.locator('textarea[aria-label="Abstraktionsniveau"]').fill('Allgemeine Belastungen im Homeoffice');
+  await rows.nth(0).locator('textarea[aria-label="Paraphrase"]').fill('fühlt sich allein');
+  await rows.nth(0).locator('button', { hasText: 'Paraphrase übernehmen' }).click();
+  await expect(rows.nth(0).locator('textarea[aria-label="Generalisierung"]')).toHaveValue('fühlt sich allein');
+  await rows.nth(0).locator('input[aria-label="Reduktion"]').fill('Soziale Isolation');
+  await rows.nth(1).locator('input[aria-label="Reduktion"]').fill('Entgrenzung');
+  await rows.nth(2).locator('input[aria-label="Reduktion"]').fill('Soziale Isolation');
+  await expect(page.locator('.mayring-cats li')).toHaveCount(2);
+  await expect(page.locator('.mayring-cats li').first()).toContainText('Soziale Isolation');
+  await page.locator('button', { hasText: 'Kategorien anlegen' }).click();
+  await page.locator('.modal button.primary', { hasText: 'Anlegen und codieren' }).click();
+  await expect(page.locator('.code-row', { hasText: 'Soziale Isolation' })).toBeVisible();
+  await expect(page.locator('.code-row', { hasText: 'Entgrenzung' }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

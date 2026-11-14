@@ -17,6 +17,7 @@ const CodeMapView = lazy(() => import('../views/CodeMapView').then((m) => ({ def
 const SearchView = lazy(() => import('../views/SearchView').then((m) => ({ default: m.SearchView })));
 const MemosView = lazy(() => import('../views/MemosView').then((m) => ({ default: m.MemosView })));
 const ThemesView = lazy(() => import('../views/ThemesView').then((m) => ({ default: m.ThemesView })));
+const MayringView = lazy(() => import('../views/MayringView').then((m) => ({ default: m.MayringView })));
 const AgreementView = lazy(() => import('../views/AgreementView').then((m) => ({ default: m.AgreementView })));
 
 function MainView() {
@@ -48,6 +49,8 @@ function MainViewInner() {
       return <MemosView />;
     case 'themes':
       return <ThemesView />;
+    case 'mayring':
+      return <MayringView />;
     case 'agreement':
       return <AgreementView />;
   }

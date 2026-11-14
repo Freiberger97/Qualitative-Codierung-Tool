@@ -39,6 +39,7 @@ import {
   Lock,
   UserX,
   MessagesSquare,
+  Filter,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
@@ -73,6 +74,7 @@ const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[]
   { id: 'codebook', label: 'Codebuch', icon: <BookOpen size={15} />, title: 'Codierleitfaden: Definitionen, Ankerbeispiele, Kodierregeln' },
   { id: 'retrieval', label: 'Segmente', icon: <ListChecks size={15} />, title: 'Liste der codierten Segmente' },
   { id: 'matrix', label: 'Matrix', icon: <Grid3x3 size={15} />, title: 'Code-Matrix: Codes × Dokumente' },
+  { id: 'mayring', label: 'Zusammenfassen', icon: <Filter size={15} />, title: 'Zusammenfassende Inhaltsanalyse nach Mayring: Paraphrase → Generalisierung → Reduktion' },
   { id: 'themes', label: 'Themen', icon: <Table2 size={15} />, title: 'Themenmatrix: Fälle × Kategorien mit Fallzusammenfassungen (Kuckartz)' },
   { id: 'cooccurrence', label: 'Überschneidungen', icon: <GitMerge size={15} />, title: 'Code-Relationen / Überschneidungen' },
   { id: 'map', label: 'Landkarte', icon: <Network size={15} />, title: 'Grafische Darstellung des Codesystems' },

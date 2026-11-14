@@ -137,7 +137,10 @@ export function addSegment(
     e = Math.max(e, seg.end);
     weight = maxWeight(weight, seg.weight);
     if (seg.comment.trim()) comments.push(seg.comment.trim());
-    if (seg.id !== keep.id) delete segments[seg.id];
+    if (seg.id !== keep.id) {
+      joinAnalysis(segments[keep.id], seg);
+      delete segments[seg.id];
+    }
   }
   if (comment.trim()) comments.push(comment.trim());
   const k = segments[keep.id];
@@ -146,6 +149,17 @@ export function addSegment(
   k.comment = Array.from(new Set(comments)).join('\n\n');
   if (weight !== undefined) k.weight = weight;
   return keep.id;
+}
+
+const ANALYSIS_FIELDS = ['paraphrase', 'generalization', 'reduction'] as const;
+
+/** Mayring-Felder zweier vereinigter Segmente zusammenführen (unterschiedliche Angaben bleiben beide erhalten). */
+function joinAnalysis(target: Segment, other: Segment) {
+  for (const f of ANALYSIS_FIELDS) {
+    const a = target[f]?.trim();
+    const b = other[f]?.trim();
+    if (b && a !== b) target[f] = a ? `${a} / ${b}` : b;
+  }
 }
 
 /** Beim Vereinigen zweier Segmente bleibt das höhere Gewicht erhalten. */
@@ -174,6 +188,7 @@ export function normalizeSegments(segments: Record<ID, Segment>): void {
         cur.end = Math.max(cur.end, next.end);
         const w = maxWeight(cur.weight, next.weight);
         if (w !== undefined && w !== cur.weight) cur.weight = w;
+        joinAnalysis(cur, next);
         if (next.comment.trim() && next.comment !== cur.comment) {
           cur.comment = [cur.comment, next.comment].filter((x) => x.trim()).join('\n\n');
         }
