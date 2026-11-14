@@ -9,6 +9,17 @@ export function Toasts() {
         <div key={t.id} className={`toast ${t.kind}`}>
           {t.kind === 'success' ? <CheckCircle2 size={16} /> : t.kind === 'error' ? <AlertTriangle size={16} /> : <Info size={16} />}
           <span>{t.text}</span>
+          {t.action && (
+            <button
+              className="link"
+              onClick={() => {
+                dismissToast(t.id);
+                t.action!.run();
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
           {t.undo && (
             <button
               className="link"

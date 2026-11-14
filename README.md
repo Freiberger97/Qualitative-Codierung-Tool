@@ -23,6 +23,18 @@ npm run build      # statische Dateien in dist/
 
 Den Ordner `dist/` können Sie auf jedem statischen Webserver ablegen, etwa GitHub Pages, einem Uni-Webspace oder `npx serve dist`. Die Pfade sind relativ, ein Unterverzeichnis funktioniert also auch.
 
+### Als App installieren und offline arbeiten
+
+Die Produktionsversion ist eine installierbare Web-App (PWA). Beim ersten Besuch speichert der Browser alle Programmdateien, einschließlich der SQLite-Laufzeit für Taguette. Danach startet QualiCode auch ohne Internetverbindung. Ihre Projekte liegen ohnehin lokal im Browser.
+
+- **Installieren:** in Chrome oder Edge über „Als App installieren“ auf der Startseite bzw. im Projektmenü oder über das Symbol in der Adressleiste, in Safari über „Teilen → Zum Home-Bildschirm“ bzw. „Zum Dock hinzufügen“. QualiCode läuft dann in einem eigenen Fenster.
+- **Projektdateien per Doppelklick:** Die installierte App meldet sich in Chrome und Edge als Programm für `.qcproj`, `.qdpx` und `.sqlite3`. Ist sie als Standardprogramm gewählt, öffnet ein Doppelklick die Datei direkt.
+- **Updates:** Liegt eine neue Version auf dem Server, erscheint der Hinweis „Eine neue Version von QualiCode ist verfügbar“. „Jetzt aktualisieren“ speichert vorher alle Änderungen.
+
+Google Drive braucht natürlich eine Verbindung. Der gemeinsame Ordner funktioniert offline weiter, die Nextcloud-App gleicht nach, sobald das Netz wieder da ist.
+
+Der Service Worker ist nur in der gebauten Version aktiv (`npm run build` und `npm run preview`), nicht im Entwicklungsserver. Die App-Symbole erzeugt `node scripts/make-icons.cjs` aus `public/favicon.svg`.
+
 ## Funktionen
 
 ### Hierarchisches Codesystem
@@ -39,6 +51,7 @@ Das Codesystem bedienen Sie wie einen Outliner (Workflowy, Word-Gliederung):
 | `←` `→` `↑` `↓` | navigieren, ein-/ausklappen |
 | `Entf` | löschen (mit Wahl: Subcodes behalten oder mitlöschen) |
 | `Strg+D` / `Strg+M` | duplizieren / zusammenführen |
+| `Strg`/`⌘`+Klick, `Umschalt`+Klick | mehrere Codes auswählen (einzeln bzw. Bereich); `Umschalt+↑/↓` erweitert, `Strg+A` wählt alle sichtbaren, `Esc` hebt auf |
 
 So entsteht eine ganze Hierarchie, ohne dass Sie die Tastatur verlassen: Code tippen, `Enter`, nächster Code, `Tab` für eine Ebene tiefer, und `Enter` in einer leeren Zeile beendet die Eingabe.
 
@@ -46,6 +59,7 @@ Weitere Funktionen:
 
 - **Gliederung einfügen:** eine eingerückte Liste aus Word, einem Theoriekapitel oder einem bestehenden Kategoriensystem einfügen, mit Live-Vorschau. Erkannt werden Einrückungen, Aufzählungszeichen, Nummerierungen (`1.2.3`) und Markdown-Überschriften. Text nach `::` wird zur Definition. Gleichnamige Codes werden zusammengeführt statt doppelt angelegt.
 - **Drag & Drop:** Codes vor, hinter oder in andere Codes ziehen.
+- **Mehrfachauswahl:** Mehrere ausgewählte Codes lassen sich gemeinsam ziehen, verschieben, in einen Zielcode zusammenführen (der Zielcode darf einer der ausgewählten sein), einfärben, löschen, als Gliederung kopieren oder in der Segmentliste anzeigen. Der Detailbereich zeigt dann eine Übersicht der Auswahl mit Anzahl der Codierungen.
 - **Kontextmenü:** Subcode anlegen, Farbe (optional für den ganzen Teilbaum), verschieben nach …, zusammenführen mit …, duplizieren, Subcodes alphabetisch sortieren, Teilbaum auf- oder zuklappen, als Gliederung kopieren.
 - **Übersicht:** hierarchische Nummerierung (1, 1.1, 1.1.2), Hilfslinien für die Einrückung, Filter mit Anzeige der Vorfahren, Ansicht „Nur Hauptkategorien“ oder „bis Ebene n“.
 - **Häufigkeiten:** Anzahl der Segmente je Code. Bei eingeklappten Codes erscheint die Summe inklusive aller Subcodes (Σ), wie in MAXQDA.
@@ -180,7 +194,7 @@ QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird
 
 ```bash
 npm test           # Unit-Tests (Vitest)
-npm run e2e        # Browser-Tests (Playwright; startet den Entwicklungsserver bei Bedarf)
+npm run e2e        # Browser-Tests (Playwright; startet Entwicklungsserver und – nach einem Build – die Vorschau)
 npm run typecheck  # TypeScript prüfen
 npm run build      # Typprüfung + Produktions-Build
 npm run test:all   # alles zusammen
@@ -188,16 +202,17 @@ npm run test:all   # alles zusammen
 
 Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 
-- Codesystem per Tastatur anlegen, Drag & Drop, Zusammenführen, Gliederung einfügen
+- Codesystem per Tastatur anlegen, Drag & Drop, Zusammenführen, Gliederung einfügen, Mehrfachauswahl mit Sammelaktionen
 - Codieren, alle Ansichten, Suche und Autocodierung
 - Import und Export: DOCX, RTF, Taguette, REFI-QDA
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
+- Produktionsversion: Manifest, Symbole, Service Worker und Start ohne Netz
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
-Technik: React 18, TypeScript, Vite, Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
+Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
 
 Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
 
@@ -229,7 +244,8 @@ src/
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
                 Zusammenführung, Synchronisation (simuliertes Drive und
                 simulierter gemeinsamer Ordner)
-scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette
+scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole
+e2e/            Browser-Tests (Playwright)
 ```
 
 ### Datenmodell

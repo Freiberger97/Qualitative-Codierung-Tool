@@ -34,8 +34,10 @@ import {
   FolderSync,
   Users,
   Scale,
+  Download,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
+import { canInstall, installApp } from '../../pwa';
 import { useDrive } from '../../store/driveService';
 import { useFolder } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
@@ -298,6 +300,7 @@ export function TopBar() {
       { label: 'Drucken …', icon: <Printer size={15} />, onClick: printCodebook },
       { label: 'REFI-QDA-Codebuch importieren …', icon: <FileUp size={15} />, onClick: importCodebookQdc },
       { divider: true },
+      ...(canInstall() ? [{ label: 'Als App installieren …', icon: <Download size={15} />, onClick: () => void installApp() }] : []),
       { label: 'Tastenkürzel', icon: <Keyboard size={15} />, onClick: showShortcuts },
       { label: 'Projekt schließen', icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
     ];

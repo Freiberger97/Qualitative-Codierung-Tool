@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree } from 'lucide-react';
+import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download } from 'lucide-react';
+import { installApp, useCanInstall } from '../../pwa';
 import type { ProjectMeta } from '../../model/types';
 import { deleteProject, listProjects, loadProject, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
@@ -64,6 +65,8 @@ export function ProjectStart() {
     void refresh();
   };
 
+  const canInstall = useCanInstall();
+
   return (
     <div className="start">
       <div className="start-inner">
@@ -73,6 +76,11 @@ export function ProjectStart() {
             <h1>QualiCode</h1>
             <p>Qualitative Inhaltsanalyse mit übersichtlichen, hierarchischen Codesystemen</p>
           </div>
+          {canInstall && (
+            <button className="install-btn" onClick={() => void installApp()} title="QualiCode als eigenes Programm installieren – startet dann auch ohne Internet">
+              <Download size={15} /> Als App installieren
+            </button>
+          )}
         </header>
 
         <div className="start-actions">
@@ -161,7 +169,7 @@ export function ProjectStart() {
             <ShieldCheck size={18} />
             <div>
               <strong>Daten bleiben lokal</strong>
-              <span>Alles wird nur in Ihrem Browser gespeichert – kein Server, keine Cloud.</span>
+              <span>Alles wird nur in Ihrem Browser gespeichert – kein Server, keine Cloud. Läuft nach dem ersten Besuch auch offline.</span>
             </div>
           </div>
           <div>

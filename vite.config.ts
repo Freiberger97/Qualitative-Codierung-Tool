@@ -1,8 +1,55 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Installierbar und offline nutzbar: alle Programmdateien (inkl. sql.js-WASM) werden vorab zwischengespeichert.
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        id: './',
+        name: 'QualiCode – Qualitative Inhaltsanalyse',
+        short_name: 'QualiCode',
+        description: 'Texte mit hierarchischen Codesystemen qualitativ codieren – lokal im Browser, auch offline.',
+        lang: 'de',
+        dir: 'ltr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#f6f7f9',
+        theme_color: '#3d5a80',
+        categories: ['education', 'productivity'],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+        ],
+        // Doppelklick auf Projektdateien öffnet die installierte App (Chrome/Edge)
+        file_handlers: [
+          {
+            action: './',
+            accept: {
+              'application/x-qualicode-project': ['.qcproj'],
+              'application/x-refi-qda-project': ['.qdpx'],
+              'application/x-taguette-project': ['.sqlite3'],
+            },
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,wasm,woff2,webmanifest}'],
+        // sql.js-WASM und das Hauptbündel sind größer als die Voreinstellung (2 MB)
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   base: './',
   // sql.js wird erst bei Bedarf geladen; vorab bündeln vermeidet Neuladen im Dev-Server
   optimizeDeps: { include: ['sql.js'] },

@@ -45,6 +45,8 @@ export interface Toast {
   text: string;
   kind: 'info' | 'success' | 'error';
   undo?: boolean;
+  /** zusätzliche Schaltfläche, z. B. „Jetzt aktualisieren“ */
+  action?: { label: string; run: () => void };
 }
 
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
@@ -420,10 +422,16 @@ export function setRetrieval(patch: Partial<RetrievalFilter>) {
   setState({ retrieval: { ...get().retrieval, ...patch } });
 }
 
-export function toast(text: string, kind: Toast['kind'] = 'info', opts: { undo?: boolean; ms?: number } = {}) {
-  const t: Toast = { id: uid(), text, kind, undo: opts.undo };
+/** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. */
+export function toast(
+  text: string,
+  kind: Toast['kind'] = 'info',
+  opts: { undo?: boolean; ms?: number; action?: Toast['action'] } = {},
+) {
+  const t: Toast = { id: uid(), text, kind, undo: opts.undo, action: opts.action };
   setState({ toasts: [...get().toasts.slice(-1), t] });
-  setTimeout(() => dismissToast(t.id), opts.ms ?? (opts.undo ? 5000 : 2500));
+  const ms = opts.ms ?? (opts.undo ? 5000 : opts.action ? 10000 : 2500);
+  if (ms > 0) setTimeout(() => dismissToast(t.id), ms);
 }
 
 export function dismissToast(id: string) {

@@ -334,6 +334,10 @@ label.check {
   gap: 16px;
   margin-bottom: 32px;
 }
+.start-header .install-btn {
+  margin-left: auto;
+  align-self: center;
+}
 .start-header h1 {
   font-size: 30px;
   letter-spacing: -0.02em;

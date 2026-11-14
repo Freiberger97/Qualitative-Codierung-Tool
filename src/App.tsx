@@ -9,6 +9,8 @@ import { startBackupService } from './store/backupService';
 import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
+import { handleLaunchedFiles, startServiceWorker } from './pwa';
+import { importProjectInteractive } from './components/projects/importProject';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
 function useAutosave() {
@@ -80,8 +82,11 @@ export function App() {
   useEffect(() => startBackupService(), []);
   useEffect(() => startDriveService(), []);
   useEffect(() => startFolderService(), []);
+  useEffect(() => startServiceWorker(), []);
   useEffect(() => {
-    if (!booting) void handleDriveDeepLink();
+    if (booting) return;
+    void handleDriveDeepLink();
+    handleLaunchedFiles((f) => importProjectInteractive(f));
   }, [booting]);
 
   useEffect(() => {
