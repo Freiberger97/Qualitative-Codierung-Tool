@@ -111,6 +111,11 @@ Weitere Funktionen:
 ### Auswertung
 
 - **Segmente** (Retrieval): alle codierten Textstellen nach Codes, Dokumenten, Dokumentvariablen und Gewicht filtern, nach Code, Dokument oder Gewicht ordnen, als CSV oder HTML exportieren.
+- **Kombinierte Abfragen** (in der Segmentliste unter *Verknüpfung der Codes*):
+  - **UND:** nur Stellen, an denen alle gewählten Codes zusammentreffen. Wählbar ist, ob sie sich überschneiden, im selben Absatz oder im selben Dokument liegen müssen.
+  - **NICHT:** *Code ausschließen* blendet Stellen aus, die mit einem bestimmten Code zusammenfallen.
+  - **Fälle nach Variablen:** beliebig viele Bedingungen wie `Branche = IT` und `Alter > 40` (Vergleiche `=`, `≠`, `enthält`, `<`, `>`).
+  - Der Titel nennt die Abfrage, z. B. „Arbeitszeit UND Familie“; der Export übernimmt das Ergebnis.
 - **Themenmatrix** (Ansicht *Themen*): Fälle × Kategorien nach Kuckartz. Zu jeder Zelle schreiben Sie eine **thematische Fallzusammenfassung**; die codierten Stellen stehen beim Schreiben daneben. Die Spalte *Fall gesamt* nimmt die fallbezogene Gesamtzusammenfassung auf und zeigt dabei die übrigen Zusammenfassungen des Falls. Spalten wählen Sie über *Kategorien …* (Hauptkategorien, Ebene 2 oder einzeln), die Fälle optional nach Dokumentgruppe. Mit den Pfeiltasten wechseln Sie zwischen den Zellen, *Fundstellen anhängen* ergänzt die Absatzangaben. Export als CSV/Excel (mit Dokumentvariablen) oder als Word-Tabelle im Querformat, etwa für fallübergreifende Vergleiche und Typenbildung.
 - **Code-Matrix:** Häufigkeiten je Code und Dokument, Dokumentgruppe oder Variablenausprägung (z. B. Alter, Branche). Anzeige als Anzahl, Zeilen- oder Spaltenprozent oder ja/nein. Ein Klick auf eine Zelle zeigt die Segmente.
 - **Überschneidungen:** Code-Relationen (überlappende Segmente oder gleicher Absatz) als Heatmap. Ein Klick auf eine Zelle zeigt die betreffenden Stellen.
@@ -254,6 +259,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Import und Export: DOCX, RTF, PDF, Taguette, REFI-QDA
 - Themenmatrix (Zusammenfassungen schreiben, Navigation, Export) und Gewichtung
 - Anonymisieren mit Erhalt der Codierungen
+- Kombinierte Abfragen (UND, NICHT, Fallauswahl)
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung

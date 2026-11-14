@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ListChecks, Download, Search, Crosshair, Trash2, FileText, Copy, MessageSquareText, X } from 'lucide-react';
+import { ListChecks, Download, Search, Crosshair, Trash2, FileText, Copy, MessageSquareText, X, Plus } from 'lucide-react';
+import { runCodeQuery, MODE_LABELS, type QueryMode, type VarCondition, type VarOp } from '../../model/query';
+import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
 import type { ID, Segment } from '../../model/types';
 import { getDescendantIds, getPath } from '../../model/codeTree';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
@@ -22,7 +24,6 @@ export function RetrievalView() {
   const filter = useStore((s) => s.retrieval);
   const selection = useStore((s) => s.selection);
   const [groupBy, setGroupBy] = useState<GroupBy>('code');
-  const [varFilter, setVarFilter] = useState<{ name: string; value: string } | null>(null);
   const [codeQuery, setCodeQuery] = useState('');
 
   const docsOrdered = useMemo(() => allDocumentsOrdered(project), [project]);
@@ -41,17 +42,16 @@ export function RetrievalView() {
     return set;
   }, [filter.codeIds, filter.includeSubcodes, project.codes]);
 
-  const docAllowed = (id: ID) => {
-    if (filter.documentIds && !filter.documentIds.includes(id)) return false;
-    if (varFilter && varFilter.value !== '') return (project.documents[id]?.variables[varFilter.name] ?? '') === varFilter.value;
-    return true;
-  };
-
   const results = useMemo(() => {
     const q = filter.text.trim().toLowerCase();
-    const list = Object.values(project.segments).filter((s) => {
-      if (!activeCodes.has(s.codeId)) return false;
-      if (!docAllowed(s.documentId)) return false;
+    const list = runCodeQuery(project, {
+      codeIds: filter.codeIds,
+      includeSubcodes: filter.includeSubcodes,
+      mode: filter.mode,
+      excludeCodeIds: filter.excludeCodeIds,
+      documentIds: filter.documentIds,
+      variables: filter.variables,
+    }).filter((s) => {
       if (filter.minWeight > 0 && (s.weight ?? -1) < filter.minWeight) return false;
       if (q) {
         const t = project.documents[s.documentId]?.text.slice(s.start, s.end).toLowerCase() ?? '';
@@ -63,8 +63,7 @@ export function RetrievalView() {
     const byCode = (a: Segment, b: Segment) => (codeOrder.get(a.codeId) ?? 0) - (codeOrder.get(b.codeId) ?? 0) || byDoc(a, b);
     const byWeight = (a: Segment, b: Segment) => (b.weight ?? -1) - (a.weight ?? -1) || byCode(a, b);
     return list.sort(groupBy === 'code' ? byCode : groupBy === 'weight' ? byWeight : byDoc);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.segments, project.documents, activeCodes, filter, varFilter, groupBy, docOrder, codeOrder]);
+  }, [project, filter, groupBy, docOrder, codeOrder]);
 
   const paraCache = useMemo(() => new Map<ID, ReturnType<typeof splitParagraphs>>(), [project.documents]);
   const parasOf = (docId: ID) => {
@@ -88,7 +87,20 @@ export function RetrievalView() {
     setRetrieval({ documentIds: set.size === docsOrdered.length ? null : Array.from(set) });
   };
 
-  const title = filter.codeIds.length === 1 ? `Segmente: ${project.codes[filter.codeIds[0]]?.name}` : 'Codierte Segmente';
+  const chosenNames = filter.codeIds.map((id) => project.codes[id]?.name).filter(Boolean);
+  const title =
+    filter.mode !== 'any' && chosenNames.length > 1
+      ? chosenNames.join(' UND ')
+      : filter.codeIds.length === 1
+        ? `Segmente: ${chosenNames[0]}`
+        : 'Codierte Segmente';
+  const subtitleExtra = [
+    filter.mode !== 'any' && chosenNames.length > 1 ? MODE_LABELS[filter.mode].replace(/ \(UND\)$/, '') : '',
+    filter.excludeCodeIds.length ? `ohne ${filter.excludeCodeIds.map((id) => project.codes[id]?.name).join(', ')}` : '',
+    filter.variables.filter((v) => v.name).length ? filter.variables.filter((v) => v.name).map((v) => `${v.name} ${v.op} ${v.value}`).join(' und ') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const exportMenu = (el: HTMLElement) =>
     openMenuAt(
@@ -228,33 +240,94 @@ export function RetrievalView() {
             <option value={100}>Gewicht = 100</option>
           </select>
         </div>
+        <div className="filter-section">
+          <h3>Verknüpfung der Codes</h3>
+          <select value={filter.mode} onChange={(e) => setRetrieval({ mode: e.target.value as QueryMode })} aria-label="Verknüpfung">
+            {(Object.keys(MODE_LABELS) as QueryMode[]).map((m) => (
+              <option key={m} value={m}>
+                {MODE_LABELS[m]}
+              </option>
+            ))}
+          </select>
+          {filter.mode !== 'any' && filter.codeIds.length < 2 && <p className="muted small">Wählen Sie mindestens zwei Codes.</p>}
+          <h3 className="sub">Ausschließen (NICHT)</h3>
+          <div className="chip-list">
+            {filter.excludeCodeIds.map((id) => (
+              <span key={id} className="chip">
+                <span className="swatch" style={{ background: project.codes[id]?.color }} />
+                {project.codes[id]?.name}
+                <button
+                  className="icon-btn small"
+                  aria-label={`${project.codes[id]?.name} nicht mehr ausschließen`}
+                  onClick={() => setRetrieval({ excludeCodeIds: filter.excludeCodeIds.filter((x) => x !== id) })}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+            <button
+              className="link small"
+              onClick={async () => {
+                const id = await pickCode({
+                  title: 'Code ausschließen',
+                  hint: 'Segmente, die mit diesem Code (inkl. Subcodes, falls gewählt) zusammenfallen, werden ausgeblendet.',
+                  excludeIds: filter.excludeCodeIds,
+                  confirmLabel: 'Ausschließen',
+                });
+                if (id && id !== ROOT_CHOICE) setRetrieval({ excludeCodeIds: [...filter.excludeCodeIds, id] });
+              }}
+            >
+              <Plus size={12} /> Code ausschließen
+            </button>
+          </div>
+        </div>
         {project.variableNames.length > 0 && (
           <div className="filter-section">
-            <h3>Nach Variable filtern</h3>
-            <select
-              value={varFilter?.name ?? ''}
-              onChange={(e) => setVarFilter(e.target.value ? { name: e.target.value, value: '' } : null)}
+            <h3>Fälle nach Variablen</h3>
+            {filter.variables.map((v, i) => {
+              const setVar = (patch: Partial<VarCondition>) =>
+                setRetrieval({ variables: filter.variables.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+              const values = Array.from(new Set(Object.values(project.documents).map((d) => d.variables[v.name] ?? '')))
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+              return (
+                <div key={i} className="var-cond">
+                  <select value={v.name} onChange={(e) => setVar({ name: e.target.value })} aria-label="Variable">
+                    {project.variableNames.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  <select value={v.op} onChange={(e) => setVar({ op: e.target.value as VarOp })} aria-label="Vergleich">
+                    {(['=', '≠', 'enthält', '<', '>'] as VarOp[]).map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                  <input list={`var-values-${i}`} value={v.value} onChange={(e) => setVar({ value: e.target.value })} aria-label="Wert" placeholder="Wert" />
+                  <datalist id={`var-values-${i}`}>
+                    {values.map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                  <button
+                    className="icon-btn small"
+                    aria-label="Bedingung entfernen"
+                    onClick={() => setRetrieval({ variables: filter.variables.filter((_, j) => j !== i) })}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              className="link small"
+              onClick={() => setRetrieval({ variables: [...filter.variables, { name: project.variableNames[0], op: '=', value: '' }] })}
             >
-              <option value="">— keine —</option>
-              {project.variableNames.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            {varFilter && (
-              <select value={varFilter.value} onChange={(e) => setVarFilter({ ...varFilter, value: e.target.value })}>
-                <option value="">alle Werte</option>
-                {Array.from(new Set(Object.values(project.documents).map((d) => d.variables[varFilter.name] ?? '')))
-                  .filter(Boolean)
-                  .sort()
-                  .map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-              </select>
-            )}
+              <Plus size={12} /> Bedingung
+            </button>
           </div>
         )}
       </aside>
@@ -266,6 +339,7 @@ export function RetrievalView() {
               <h2>{title}</h2>
               <span className="muted small">
                 {results.length} Segmente in {new Set(results.map((s) => s.documentId)).size} Dokumenten
+                {subtitleExtra && ` · ${subtitleExtra}`}
               </span>
             </div>
           </div>

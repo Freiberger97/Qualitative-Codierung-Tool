@@ -1,3 +1,4 @@
+import type { QueryMode, VarCondition } from '../model/query';
 import { create } from 'zustand';
 import { produce, setAutoFreeze } from 'immer';
 import type { ID, Project } from '../model/types';
@@ -41,6 +42,12 @@ export interface RetrievalFilter {
   text: string;
   /** nur Segmente mit mindestens diesem Gewicht (0 = alle, auch ungewichtete) */
   minWeight: number;
+  /** Verknüpfung der gewählten Codes (ODER / UND …) */
+  mode: QueryMode;
+  /** Codes, deren Segmente ausgeschlossen werden (NICHT) */
+  excludeCodeIds: ID[];
+  /** Fallauswahl über Dokumentvariablen (alle Bedingungen müssen gelten) */
+  variables: VarCondition[];
 }
 
 export type HighlightMode = 'all' | 'selected' | 'none';
@@ -108,7 +115,7 @@ const initialUi = {
   editingCodeId: null,
   recentCodeIds: [],
   hoverSegmentId: null,
-  retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '', minWeight: 0 },
+  retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '', minWeight: 0, mode: 'any' as QueryMode, excludeCodeIds: [], variables: [] },
   coderFilter: null as ID[] | null,
   codeMulti: [] as ID[],
 };
@@ -355,7 +362,9 @@ function sanitizeUi() {
   const multi = s.codeMulti.filter((id) => p.codes[id]);
   if (multi.length !== s.codeMulti.length) patch.codeMulti = multi.length > 1 ? multi : [];
   const rc = s.retrieval.codeIds.filter((id) => p.codes[id]);
-  if (rc.length !== s.retrieval.codeIds.length) patch.retrieval = { ...s.retrieval, codeIds: rc };
+  const rx = s.retrieval.excludeCodeIds.filter((id) => p.codes[id]);
+  if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length)
+    patch.retrieval = { ...s.retrieval, codeIds: rc, excludeCodeIds: rx };
   if (Object.keys(patch).length) setState(patch);
 }
 

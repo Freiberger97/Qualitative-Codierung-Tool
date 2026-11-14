@@ -112,3 +112,33 @@ test('Gewichtung: Segmente gewichten und nach Gewicht filtern', async ({ page })
   await expect(page.locator('.seg-card')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test('Kombinierte Abfrage: UND im selben Absatz, NICHT und Fallauswahl', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Segmente' }).click();
+  const check = (name: string) => page.locator('.check-row', { has: page.locator('.check-label', { hasText: new RegExp(`^${name}$`) }) }).locator('input');
+  await check('Familie & Haushalt').check();
+  await check('Flexible Zeiteinteilung').check();
+  const count = () => page.locator('.seg-card').count();
+  await expect.poll(count).toBeGreaterThan(4);
+  const any = await count();
+  await page.locator('select[aria-label="Verknüpfung"]').selectOption('paragraph');
+  await expect(page.locator('.toolbar-title h2')).toHaveText('Familie & Haushalt UND Flexible Zeiteinteilung');
+  await expect.poll(count).toBeLessThan(any);
+  const and = await count();
+  expect(and).toBeGreaterThan(0);
+  // Fallauswahl: nur Branche = IT (Interview A)
+  await page.locator('.filter-section button', { hasText: 'Bedingung' }).click();
+  await page.locator('select[aria-label="Variable"]').selectOption('Branche');
+  await page.locator('input[aria-label="Wert"]').fill('IT');
+  await expect(page.locator('.seg-card .seg-meta').first()).toContainText('Interview A');
+  await expect(page.locator('.toolbar-title')).toContainText('Branche = IT');
+  // NICHT: alles mit „ambivalent“ ausschließen
+  await page.locator('.filter-section button', { hasText: 'Code ausschließen' }).click();
+  await page.keyboard.type('ambivalent');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.chip', { hasText: 'ambivalent' })).toBeVisible();
+  await expect(page.locator('.toolbar-title')).toContainText('ohne ambivalent');
+  expect(errors).toEqual([]);
+});
