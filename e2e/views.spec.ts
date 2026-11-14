@@ -7,6 +7,7 @@ test('alle Ansichten laden ohne Fehler', async ({ page }) => {
   for (const [tab, check] of [
     ['Codebuch', '.codebook-table'],
     ['Matrix', 'table.matrix'],
+    ['Themen', 'table.theme-grid'],
     ['Überschneidungen', 'table.matrix'],
     ['Landkarte', 'svg.code-map'],
     ['Memos', '.memo-list'],
@@ -43,4 +44,71 @@ test('Codierleitfaden: Definition bearbeiten erscheint im Detailbereich', async 
   await cell.blur();
   await page.locator('.cb-row', { hasText: 'Isolation' }).locator('.cb-name').click();
   await expect(page.locator('.inspector .field textarea').first()).toHaveValue('Neue Definition für Isolation');
+});
+
+test('Themenmatrix: Fallzusammenfassungen schreiben, navigieren und exportieren', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Themen' }).click();
+  await expect(page.locator('.themes-view .toolbar-title')).toContainText('3 Fälle × 5 Kategorien · 3 Zusammenfassungen');
+  const cell = (row: number, col: number) => page.locator('.theme-grid tbody tr').nth(row).locator('td').nth(col);
+  await expect(cell(0, 2)).toContainText('Starke Entgrenzung');
+
+  // Interview B × Belastungen: Fundstellen und Schreibfeld
+  await cell(1, 2).click();
+  await expect(page.locator('.theme-detail-head')).toContainText('Interview B');
+  await expect(page.locator('.theme-detail-head')).toContainText('Belastungen');
+  await expect(page.locator('.theme-sources .seg-card')).toHaveCount(1);
+  await page.locator('.theme-summary textarea').fill('Bewegungsmangel durch langes Sitzen');
+  await page.locator('.theme-summary .link', { hasText: 'Fundstellen anhängen' }).click();
+  await expect(cell(1, 2)).toContainText(/Bewegungsmangel durch langes Sitzen \(Abs\. \d+\)/);
+  await expect(page.locator('.themes-view .toolbar-title')).toContainText('4 Zusammenfassungen');
+
+  // Mit den Pfeiltasten zum nächsten Fall
+  await page.locator('.theme-grid-wrap').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.theme-detail-head')).toContainText('Interview C');
+  await expect(page.locator('.theme-summary textarea')).toHaveValue(/Ausgeprägte Isolation/);
+
+  // Spalte „Fall gesamt“ zeigt die Zusammenfassungen des Falls im Überblick
+  await cell(0, 5).click();
+  await expect(page.locator('.case-overview')).toContainText('Starke Entgrenzung');
+
+  // Export als Tabelle
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    (async () => {
+      await page.locator('.themes-view button', { hasText: 'Export' }).click();
+      await page.locator('.menu-item', { hasText: 'CSV' }).click();
+    })(),
+  ]);
+  const csv = await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8'));
+  expect(csv).toContain('Fall gesamt');
+  expect(csv).toContain('Bewegungsmangel durch langes Sitzen');
+  expect(csv).toContain('Branche');
+  expect(errors).toEqual([]);
+});
+
+test('Gewichtung: Segmente gewichten und nach Gewicht filtern', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Segmente' }).click();
+  await page.locator('.filter-pane .link', { hasText: 'alle' }).first().click();
+  await page.locator('select[aria-label="Mindestgewicht"]').selectOption('75');
+  await expect(page.locator('.seg-card')).toHaveCount(3);
+  await page.locator('.segmented button', { hasText: 'nach Gewicht' }).click();
+  await expect(page.locator('.seg-group').first()).toHaveText('Gewicht 100');
+
+  // weiteres Segment gewichten
+  await page.locator('select[aria-label="Mindestgewicht"]').selectOption('0');
+  await page.locator('.seg-card', { hasText: 'Puh, ehrlich gesagt anstrengend' }).click();
+  await page.locator('.inspector input[aria-label="Gewicht (Zahl)"]').fill('75');
+  await page.locator('select[aria-label="Mindestgewicht"]').selectOption('75');
+  await expect(page.locator('.seg-card')).toHaveCount(4);
+  await expect(page.locator('.seg-card', { hasText: 'Puh' }).locator('.weight-badge')).toHaveCount(0); // in der Gewichtsansicht als Gruppe
+  await expect(page.locator('.seg-group', { hasText: 'Gewicht 75' })).toBeVisible();
+  // Gewichtung entfernen → fällt aus dem Filter
+  await page.locator('.inspector button[aria-label="Gewichtung entfernen"]').click();
+  await expect(page.locator('.seg-card')).toHaveCount(3);
+  expect(errors).toEqual([]);
 });

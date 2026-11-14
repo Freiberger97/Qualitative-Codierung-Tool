@@ -7,7 +7,17 @@ import { mergeProjects } from '../model/merge';
 
 setAutoFreeze(true);
 
-export type ViewKind = 'document' | 'codebook' | 'retrieval' | 'matrix' | 'cooccurrence' | 'map' | 'search' | 'memos' | 'agreement';
+export type ViewKind =
+  | 'document'
+  | 'codebook'
+  | 'retrieval'
+  | 'matrix'
+  | 'themes'
+  | 'cooccurrence'
+  | 'map'
+  | 'search'
+  | 'memos'
+  | 'agreement';
 
 export type Selection =
   | { kind: 'code'; id: ID }
@@ -29,6 +39,8 @@ export interface RetrievalFilter {
   documentIds: ID[] | null; // null = alle
   includeSubcodes: boolean;
   text: string;
+  /** nur Segmente mit mindestens diesem Gewicht (0 = alle, auch ungewichtete) */
+  minWeight: number;
 }
 
 export type HighlightMode = 'all' | 'selected' | 'none';
@@ -96,7 +108,7 @@ const initialUi = {
   editingCodeId: null,
   recentCodeIds: [],
   hoverSegmentId: null,
-  retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '' },
+  retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '', minWeight: 0 },
   coderFilter: null as ID[] | null,
   codeMulti: [] as ID[],
 };

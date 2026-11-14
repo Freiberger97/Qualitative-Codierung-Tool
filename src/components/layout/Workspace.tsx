@@ -16,6 +16,7 @@ const CooccurrenceView = lazy(() => import('../views/CooccurrenceView').then((m)
 const CodeMapView = lazy(() => import('../views/CodeMapView').then((m) => ({ default: m.CodeMapView })));
 const SearchView = lazy(() => import('../views/SearchView').then((m) => ({ default: m.SearchView })));
 const MemosView = lazy(() => import('../views/MemosView').then((m) => ({ default: m.MemosView })));
+const ThemesView = lazy(() => import('../views/ThemesView').then((m) => ({ default: m.ThemesView })));
 const AgreementView = lazy(() => import('../views/AgreementView').then((m) => ({ default: m.AgreementView })));
 
 function MainView() {
@@ -45,6 +46,8 @@ function MainViewInner() {
       return <SearchView />;
     case 'memos':
       return <MemosView />;
+    case 'themes':
+      return <ThemesView />;
     case 'agreement':
       return <AgreementView />;
   }

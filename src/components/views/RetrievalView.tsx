@@ -11,8 +11,9 @@ import { segmentsCsv, segmentsHtml } from '../../io/exportCodebook';
 import { downloadText, safeFilename, copyToClipboard } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { CoderBadge } from '../collab/CoderMenu';
+import { WeightBadge } from '../common/WeightInput';
 
-type GroupBy = 'code' | 'document';
+type GroupBy = 'code' | 'document' | 'weight';
 
 /** Liste der codierten Segmente (Retrieval) mit Filtern nach Codes, Dokumenten und Variablen. */
 export function RetrievalView() {
@@ -51,6 +52,7 @@ export function RetrievalView() {
     const list = Object.values(project.segments).filter((s) => {
       if (!activeCodes.has(s.codeId)) return false;
       if (!docAllowed(s.documentId)) return false;
+      if (filter.minWeight > 0 && (s.weight ?? -1) < filter.minWeight) return false;
       if (q) {
         const t = project.documents[s.documentId]?.text.slice(s.start, s.end).toLowerCase() ?? '';
         if (!t.includes(q) && !s.comment.toLowerCase().includes(q)) return false;
@@ -59,7 +61,8 @@ export function RetrievalView() {
     });
     const byDoc = (a: Segment, b: Segment) => (docOrder.get(a.documentId) ?? 0) - (docOrder.get(b.documentId) ?? 0) || a.start - b.start;
     const byCode = (a: Segment, b: Segment) => (codeOrder.get(a.codeId) ?? 0) - (codeOrder.get(b.codeId) ?? 0) || byDoc(a, b);
-    return list.sort(groupBy === 'code' ? byCode : byDoc);
+    const byWeight = (a: Segment, b: Segment) => (b.weight ?? -1) - (a.weight ?? -1) || byCode(a, b);
+    return list.sort(groupBy === 'code' ? byCode : groupBy === 'weight' ? byWeight : byDoc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.segments, project.documents, activeCodes, filter, varFilter, groupBy, docOrder, codeOrder]);
 
@@ -214,6 +217,17 @@ export function RetrievalView() {
             })}
           </div>
         </div>
+        <div className="filter-section">
+          <h3>Gewicht</h3>
+          <select value={filter.minWeight} onChange={(e) => setRetrieval({ minWeight: Number(e.target.value) })} aria-label="Mindestgewicht">
+            <option value={0}>alle Segmente</option>
+            <option value={1}>nur gewichtete (≥ 1)</option>
+            <option value={25}>Gewicht ≥ 25</option>
+            <option value={50}>Gewicht ≥ 50</option>
+            <option value={75}>Gewicht ≥ 75</option>
+            <option value={100}>Gewicht = 100</option>
+          </select>
+        </div>
         {project.variableNames.length > 0 && (
           <div className="filter-section">
             <h3>Nach Variable filtern</h3>
@@ -272,6 +286,9 @@ export function RetrievalView() {
               <button className={groupBy === 'document' ? 'active' : ''} onClick={() => setGroupBy('document')}>
                 nach Dokument
               </button>
+              <button className={groupBy === 'weight' ? 'active' : ''} onClick={() => setGroupBy('weight')} title="Höchstes Gewicht zuerst">
+                nach Gewicht
+              </button>
             </div>
             <button className="small primary" disabled={!results.length} onClick={(e) => exportMenu(e.currentTarget)}>
               <Download size={14} /> Export
@@ -297,7 +314,7 @@ export function RetrievalView() {
               {results.map((s) => {
                 const d = project.documents[s.documentId];
                 const c = project.codes[s.codeId];
-                const groupKey = groupBy === 'code' ? s.codeId : s.documentId;
+                const groupKey = groupBy === 'code' ? s.codeId : groupBy === 'document' ? s.documentId : `w${s.weight ?? '-'}`;
                 const header =
                   groupKey !== lastGroup ? (
                     <h3 className="seg-group" key={`h-${groupKey}`}>
@@ -305,6 +322,8 @@ export function RetrievalView() {
                         <>
                           <span className="swatch" style={{ background: c.color }} /> {getPath(project.codes, c.id)}
                         </>
+                      ) : groupBy === 'weight' ? (
+                        <>{s.weight === undefined ? 'Ohne Gewicht' : `Gewicht ${s.weight}`}</>
                       ) : (
                         <>
                           <FileText size={14} /> {d.name}
@@ -323,7 +342,7 @@ export function RetrievalView() {
                       onClick={() => select({ kind: 'segment', id: s.id })}
                     >
                       <div className="seg-meta">
-                        {groupBy === 'document' && (
+                        {groupBy !== 'code' && (
                           <span className="seg-code">
                             <span className="swatch" style={{ background: c.color }} /> {c.name}
                           </span>
@@ -332,6 +351,7 @@ export function RetrievalView() {
                           {d.name}, {paragraphLabel(parasOf(d.id), s.start, s.end)}
                         </span>
                         {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}
+                        {groupBy !== 'weight' && <WeightBadge weight={s.weight} />}
                         <span className="seg-actions">
                           <button
                             className="icon-btn small"

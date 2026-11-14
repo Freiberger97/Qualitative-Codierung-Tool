@@ -130,10 +130,12 @@ export function addSegment(
   const keep = same.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
   let s = start;
   let e = end;
+  let weight: number | undefined;
   const comments: string[] = [];
   for (const seg of same) {
     s = Math.min(s, seg.start);
     e = Math.max(e, seg.end);
+    weight = maxWeight(weight, seg.weight);
     if (seg.comment.trim()) comments.push(seg.comment.trim());
     if (seg.id !== keep.id) delete segments[seg.id];
   }
@@ -142,7 +144,15 @@ export function addSegment(
   k.start = s;
   k.end = e;
   k.comment = Array.from(new Set(comments)).join('\n\n');
+  if (weight !== undefined) k.weight = weight;
   return keep.id;
+}
+
+/** Beim Vereinigen zweier Segmente bleibt das höhere Gewicht erhalten. */
+function maxWeight(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return Math.max(a, b);
 }
 
 /** Vereinigt überlappende Segmente desselben Codes und derselben Person (z. B. nach dem Zusammenführen von Codes). */
@@ -162,6 +172,8 @@ export function normalizeSegments(segments: Record<ID, Segment>): void {
       const next = arr[i];
       if (next.start <= cur.end) {
         cur.end = Math.max(cur.end, next.end);
+        const w = maxWeight(cur.weight, next.weight);
+        if (w !== undefined && w !== cur.weight) cur.weight = w;
         if (next.comment.trim() && next.comment !== cur.comment) {
           cur.comment = [cur.comment, next.comment].filter((x) => x.trim()).join('\n\n');
         }

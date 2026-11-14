@@ -56,7 +56,23 @@ export interface Segment {
   comment: string;
   /** Codierende Person (fehlt bei älteren bzw. importierten Codierungen) */
   coderId?: ID;
+  /** Gewicht 0–100, z. B. Relevanz oder Typikalität der Stelle (fehlt = ungewichtet) */
+  weight?: number;
   createdAt: string;
+}
+
+/**
+ * Thematische Zusammenfassung eines Falls (Dokuments) zu einer Kategorie –
+ * die Zellen der Themenmatrix nach Kuckartz. `codeId: null` steht für die
+ * fallbezogene Gesamtzusammenfassung.
+ */
+export interface CaseSummary {
+  /** `${documentId}|${codeId ?? '*'}` */
+  id: string;
+  documentId: ID;
+  codeId: ID | null;
+  text: string;
+  updatedAt: string;
 }
 
 /** Person, die codiert (für Zuordnung und Intercoder-Übereinstimmung). */
@@ -83,6 +99,8 @@ export interface Project {
   variableNames: string[];
   /** Codierende Personen */
   coders: Record<ID, Coder>;
+  /** Fallzusammenfassungen (Themenmatrix) */
+  summaries: Record<string, CaseSummary>;
 }
 
 export const SCHEMA_VERSION = 2;

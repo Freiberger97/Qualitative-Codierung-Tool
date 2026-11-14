@@ -37,6 +37,7 @@ import { editDocumentText } from '../documents/DocumentPanel';
 import { promptDialog } from '../common/modal';
 import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
+import { WeightInput } from '../common/WeightInput';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -379,6 +380,13 @@ function SegmentInspector({ id }: { id: ID }) {
 
       <Field label="Kommentar" hint="Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).">
         <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder="Kommentar zum Segment …" minRows={3} />
+      </Field>
+
+      <Field
+        label="Gewicht"
+        hint="Wie typisch, relevant oder ausgeprägt ist diese Stelle (0–100)? In der Segmentliste lässt sich nach Gewicht filtern und sortieren."
+      >
+        <WeightInput value={seg.weight} onChange={(w) => A.setSegmentWeight(id, w)} />
       </Field>
 
       {others.length > 0 && (

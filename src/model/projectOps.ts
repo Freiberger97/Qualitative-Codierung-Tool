@@ -13,6 +13,7 @@ import {
 import { nextRootColor } from './colors';
 import { nextCoderColor } from './coders';
 import { normalizeSegments } from './segments';
+import { moveSummaries, pruneSummaries } from './summaries';
 import type { OutlineNode } from './outline';
 
 /**
@@ -36,6 +37,7 @@ export function createEmptyProject(name: string, author = ''): Project {
     segments: {},
     variableNames: [],
     coders: {},
+    summaries: {},
   };
 }
 
@@ -84,6 +86,7 @@ export function deleteCode(project: Project, id: ID, liftChildren = false): ID[]
   const removed = removeCode(project.codes, id, liftChildren);
   const set = new Set(removed);
   for (const s of Object.values(project.segments)) if (set.has(s.codeId)) delete project.segments[s.id];
+  pruneSummaries(project);
   return removed;
 }
 
@@ -121,6 +124,7 @@ export function mergeCodes(project: Project, sourceId: ID, targetId: ID): MergeR
   target.codingRules = appendText(target.codingRules, source.codingRules, label);
   target.memo = appendText(target.memo, source.memo, label);
   target.updatedAt = nowIso();
+  moveSummaries(project, sourceId, targetId, label);
 
   const parent = source.parentId ?? null;
   delete project.codes[sourceId];
@@ -196,6 +200,7 @@ export function addDocument(project: Project, name: string, text: string, groupI
 export function deleteDocument(project: Project, id: ID): void {
   delete project.documents[id];
   for (const s of Object.values(project.segments)) if (s.documentId === id) delete project.segments[s.id];
+  pruneSummaries(project);
 }
 
 export function addDocumentGroup(project: Project, name: string): DocumentGroup {
@@ -249,6 +254,7 @@ export function sanitizeProject(p: Project): Project {
   p.segments ??= {};
   p.variableNames ??= [];
   p.coders ??= {};
+  p.summaries ??= {};
   p.memo ??= '';
   p.author ??= '';
   for (const c of Object.values(p.codes)) {
@@ -284,6 +290,10 @@ export function sanitizeProject(p: Project): Project {
       continue;
     }
     s.comment ??= '';
+    if (s.weight !== undefined) {
+      if (typeof s.weight !== 'number' || !Number.isFinite(s.weight)) delete s.weight;
+      else s.weight = Math.max(0, Math.min(100, Math.round(s.weight)));
+    }
     // Codierung einer nicht (mehr) eingetragenen Person → Platzhalter anlegen
     if (s.coderId && !p.coders[s.coderId])
       p.coders[s.coderId] = { id: s.coderId, name: `Person ${s.coderId.slice(0, 4)}`, color: nextCoderColor(p) };
@@ -291,6 +301,14 @@ export function sanitizeProject(p: Project): Project {
     s.end = Math.max(s.start, Math.min(s.end, doc.text.length));
     if (s.end <= s.start) delete p.segments[s.id];
   }
+  for (const [k, sum] of Object.entries(p.summaries)) {
+    if (!sum || typeof sum.text !== 'string') delete p.summaries[k];
+    else {
+      sum.codeId ??= null;
+      sum.id = k;
+    }
+  }
+  pruneSummaries(p);
   p.schemaVersion = SCHEMA_VERSION;
   return p;
 }

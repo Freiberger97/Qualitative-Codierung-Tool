@@ -7,6 +7,7 @@ import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
 import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
+import { setSummary } from '../model/summaries';
 import { update, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
 import { choiceDialog, confirmDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
@@ -408,6 +409,27 @@ export function setSegmentComment(id: ID, comment: string) {
     },
     { coalesceKey: `seg:${id}:comment` },
   );
+}
+
+/** Gewicht 0–100 setzen; `undefined` entfernt die Gewichtung. */
+export function setSegmentWeight(id: ID, weight: number | undefined) {
+  update(
+    weight === undefined ? 'Gewichtung entfernt' : `Gewicht ${weight} gesetzt`,
+    (p) => {
+      const seg = p.segments[id];
+      if (!seg) return;
+      if (weight === undefined) delete seg.weight;
+      else seg.weight = Math.max(0, Math.min(100, Math.round(weight)));
+    },
+    { coalesceKey: `seg:${id}:weight` },
+  );
+}
+
+/** Fallzusammenfassung (Themenmatrix) bearbeiten; `codeId: null` = Fall insgesamt. */
+export function setCaseSummary(documentId: ID, codeId: ID | null, text: string) {
+  update('Fallzusammenfassung bearbeitet', (p) => setSummary(p, documentId, codeId, text), {
+    coalesceKey: `summary:${documentId}|${codeId ?? '*'}`,
+  });
 }
 
 export function setSegmentRange(id: ID, start: number, end: number) {

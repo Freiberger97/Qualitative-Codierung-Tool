@@ -19,7 +19,7 @@ import { sanitizeProject } from './projectOps';
  */
 
 export interface MergeConflict {
-  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder';
+  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder' | 'summary';
   id?: ID;
   label: string;
   message: string;
@@ -183,6 +183,7 @@ const FIELD_LABELS: Record<string, string> = {
   codeId: 'Code',
   groupId: 'Gruppe',
   variables: 'Variablen',
+  weight: 'Gewicht',
 };
 
 function fieldLabel(f: string): string {
@@ -217,6 +218,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       documentGroups: {},
       segments: {},
       coders: {},
+      summaries: {},
       variableNames: [],
       name: local.name,
       memo: '',
@@ -227,6 +229,14 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => `Gruppe „${g.name}“`, conflicts);
   const segs = mergeCollection('segment', b.segments, local.segments, remote.segments, () => 'Codierung', conflicts);
   const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => `Person „${c.name}“`, conflicts);
+  const summaries = mergeCollection(
+    'summary',
+    b.summaries ?? {},
+    local.summaries ?? {},
+    remote.summaries ?? {},
+    (s) => `Zusammenfassung „${local.documents[s.documentId]?.name ?? remote.documents[s.documentId]?.name ?? 'Dokument'}“`,
+    conflicts,
+  );
 
   const merged: Project = {
     ...local,
@@ -238,6 +248,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     documents: { ...docs.items },
     documentGroups: { ...groups.items },
     coders: { ...coders.items },
+    summaries: { ...summaries.items },
     segments: {},
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };
@@ -279,6 +290,12 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     }
     if (!merged.documents[s.documentId]) droppedForDocs++;
   }
+  // ebenso für Fallzusammenfassungen, die auf einer Seite zu einem dort gelöschten Code geschrieben wurden
+  for (const [id, s] of Object.entries(summaries.items)) {
+    if (s.codeId && !merged.codes[s.codeId] && merged.documents[s.documentId]) {
+      restoreCode(s.codeId, summaries.origin.get(id) === 'remote' ? remote : local);
+    }
+  }
   if (resurrected)
     conflicts.push({
       kind: 'code',
@@ -312,8 +329,8 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   return {
     merged: result,
     conflicts,
-    remoteChanges: codes.remoteChanges + docs.remoteChanges + groups.remoteChanges + segs.remoteChanges,
-    localChanges: codes.localChanges + docs.localChanges + groups.localChanges + segs.localChanges,
+    remoteChanges: codes.remoteChanges + docs.remoteChanges + groups.remoteChanges + segs.remoteChanges + summaries.remoteChanges,
+    localChanges: codes.localChanges + docs.localChanges + groups.localChanges + segs.localChanges + summaries.localChanges,
   };
 }
 
@@ -323,7 +340,7 @@ export function sameContent(a: Project, b: Project): boolean {
   const strip = (p: Project) => ({ ...p, updatedAt: '' });
   const sa = strip(a);
   const sb = strip(b);
-  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders'] as const) {
+  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries'] as const) {
     const ia = (sa[k] ?? {}) as Record<ID, Entity>;
     const ib = (sb[k] ?? {}) as Record<ID, Entity>;
     if (ia === ib) continue;

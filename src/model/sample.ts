@@ -1,6 +1,7 @@
 import type { ID, Project } from './types';
 import { createEmptyProject, addCode, addDocument, addDocumentGroup } from './projectOps';
 import { addSegment } from './segments';
+import { setSummary } from './summaries';
 import { ensureCoder } from './coders';
 
 /** Fiktive Beispieldaten zum Ausprobieren. */
@@ -288,5 +289,38 @@ export function createSampleProject(opts: { secondCoder?: boolean } = {}): Proje
   }
   const seg = Object.values(p.segments).find((s) => s.codeId === byName.get('Kontrolle / Misstrauen'));
   if (seg) seg.comment = 'Kontrastfall zu Interview A – Führungsstil als zentrale Ressource?';
+
+  // Gewichtung: besonders prägnante Stellen
+  const weigh = (key: string, phraseStart: string, weight: number) => {
+    const doc = p.documents[docs[key]];
+    const at = doc.text.indexOf(phraseStart);
+    for (const sg of Object.values(p.segments)) if (sg.documentId === doc.id && sg.start === at) sg.weight = weight;
+  };
+  weigh('A', 'Abends sehe ich dann das Postfach', 90);
+  weigh('A', 'Selbst im Urlaub', 60);
+  weigh('C', 'Ich fühle mich oft isoliert', 100);
+  weigh('B', 'Der ruft dann schon mal an', 80);
+
+  // Themenmatrix: erste Fallzusammenfassungen
+  if (!opts.secondCoder) {
+    setSummary(
+      p,
+      docs.A,
+      byName.get('Belastungen')!,
+      'Starke Entgrenzung: beantwortet abends Mails, anfangs täglich 2–3 Std. Mehrarbeit, schaut selbst im Urlaub rein; fühlt sich teils allein mit den Aufgaben.',
+    );
+    setSummary(
+      p,
+      docs.C,
+      byName.get('Belastungen')!,
+      'Ausgeprägte Isolation als Berufseinsteigerin (kennt Kolleg:innen nur aus Videocalls); fehlende räumliche Trennung in der WG verstärkt das Gefühl, „nicht mehr rauszukommen“.',
+    );
+    setSummary(
+      p,
+      docs.A,
+      null,
+      'Vereinbarkeit mit der Familie als Leitmotiv; Homeoffice ermöglicht Flexibilität, kostet aber Abgrenzung. Bewältigt durch feste Rituale (Spaziergang, Laptop in den Schrank). Gesamturteil ambivalent.',
+    );
+  }
   return p;
 }

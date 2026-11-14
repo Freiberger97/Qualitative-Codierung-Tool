@@ -4,6 +4,7 @@ import { codeFrequencies } from '../model/stats';
 import { paragraphLabel, splitParagraphs } from '../model/segments';
 import { toOutlineText, type OutlineSource } from '../model/outline';
 import { coderName } from '../model/coders';
+import { getSummary } from '../model/summaries';
 
 /** Export des Kategoriensystems / Codierleitfadens in verschiedenen Formaten. */
 
@@ -145,7 +146,7 @@ export function codebookOutline(project: Project, withDescription = false): stri
 
 export function segmentsCsv(project: Project, segments: Segment[]): string {
   const paraCache = new Map<ID, ReturnType<typeof splitParagraphs>>();
-  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Codiert von', 'Anfang', 'Ende']];
+  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Gewicht', 'Codiert von', 'Anfang', 'Ende']];
   for (const s of segments) {
     const d = project.documents[s.documentId];
     const c = project.codes[s.codeId];
@@ -159,6 +160,7 @@ export function segmentsCsv(project: Project, segments: Segment[]): string {
       getPath(project.codes, c.id, ' > '),
       d.text.slice(s.start, s.end),
       s.comment,
+      s.weight ?? '',
       coderName(project, s.coderId),
       s.start,
       s.end,
@@ -177,7 +179,7 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
       let paras = paraCache.get(d.id);
       if (!paras) paraCache.set(d.id, (paras = splitParagraphs(d.text)));
       return `<div class="seg" style="border-left-color:${c.color}">
-  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}</div>
+  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${s.weight !== undefined ? ` · Gewicht ${s.weight}` : ''}</div>
   <div class="txt">${para(d.text.slice(s.start, s.end))}</div>
   ${s.comment.trim() ? `<div class="cmt">Kommentar: ${para(s.comment)}</div>` : ''}
 </div>`;
@@ -191,4 +193,70 @@ h1{font-size:16pt} .seg{border-left:4px solid #999;padding:6px 10px;margin:0 0 1
 </style></head><body><h1>${escHtml(title)}</h1><p>${segments.length} Segmente · ${escHtml(project.name)} · ${new Date().toLocaleDateString('de-DE')}</p>
 ${items}
 </body></html>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Themenmatrix (Fallzusammenfassungen)                                */
+/* ------------------------------------------------------------------ */
+
+export interface SummaryTableOptions {
+  documentIds: ID[];
+  codeIds: ID[];
+  /** Spalte „Fall gesamt“ */
+  withCase: boolean;
+  /** Dokumentvariablen als zusätzliche Spalten */
+  withVariables: boolean;
+}
+
+function summaryHeader(project: Project, o: SummaryTableOptions): string[] {
+  return [
+    'Fall',
+    ...(o.withVariables ? project.variableNames : []),
+    ...o.codeIds.map((id) => getPath(project.codes, id, ' > ')),
+    ...(o.withCase ? ['Fall gesamt'] : []),
+  ];
+}
+
+/** Themenmatrix als Tabelle: Zeilen = Fälle, Spalten = Kategorien, Zellen = Zusammenfassungen. */
+export function summaryTableCsv(project: Project, o: SummaryTableOptions): string {
+  const rows: string[][] = [summaryHeader(project, o)];
+  for (const d of o.documentIds.map((id) => project.documents[id]).filter(Boolean)) {
+    rows.push([
+      d.name,
+      ...(o.withVariables ? project.variableNames.map((v) => d.variables[v] ?? '') : []),
+      ...o.codeIds.map((c) => getSummary(project, d.id, c)),
+      ...(o.withCase ? [getSummary(project, d.id, null)] : []),
+    ]);
+  }
+  return toCsv(rows);
+}
+
+export function summaryTableHtml(project: Project, o: SummaryTableOptions): string {
+  const head = summaryHeader(project, o)
+    .map((h) => `<th>${escHtml(h)}</th>`)
+    .join('');
+  const body = o.documentIds
+    .map((id) => project.documents[id])
+    .filter(Boolean)
+    .map((d) => {
+      const cells = [
+        `<th>${escHtml(d.name)}</th>`,
+        ...(o.withVariables ? project.variableNames.map((v) => `<td>${escHtml(d.variables[v] ?? '')}</td>`) : []),
+        ...o.codeIds.map((c) => `<td>${para(getSummary(project, d.id, c))}</td>`),
+        ...(o.withCase ? [`<td>${para(getSummary(project, d.id, null))}</td>`] : []),
+      ];
+      return `<tr>${cells.join('')}</tr>`;
+    })
+    .join('\n');
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Themenmatrix – ${escHtml(project.name)}</title>
+<style>
+body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;margin:24px;color:#1b1f24}
+h1{font-size:16pt} table{border-collapse:collapse;width:100%} th,td{border:1px solid #c8ced6;padding:6px 8px;vertical-align:top;text-align:left}
+thead th{background:#eef1f5} tbody th{background:#f7f8fa;white-space:nowrap} p{margin:0 0 4px}
+@page{size:landscape}
+</style></head><body><h1>Themenmatrix: ${escHtml(project.name)}</h1>
+<p>Fallbezogene thematische Zusammenfassungen · ${new Date().toLocaleDateString('de-DE')}</p>
+<table><thead><tr>${head}</tr></thead><tbody>
+${body}
+</tbody></table></body></html>`;
 }
