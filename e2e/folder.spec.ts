@@ -32,7 +32,9 @@ test('zwei Rechner arbeiten über einen gemeinsamen Ordner zusammen', async ({ b
   await a.locator('.folder-name input').fill('Anna Müller');
   await a.locator('.folder-name button', { hasText: 'Speichern' }).click();
   await a.locator('.modal button', { hasText: 'Ordner wählen und verbinden' }).click();
-  await expect.poll(() => [...folder.files.keys()]).toEqual([expect.stringMatching(/\.anna-muller-\w{4}\.qcproj$/)]);
+  await expect.poll(() => folder.topLevel()).toEqual([expect.stringMatching(/\.anna-muller-\w{4}\.qcproj$/)]);
+  // Interviewtexte liegen einmalig im Unterordner, nicht in der Personendatei
+  expect([...folder.files.keys()].filter((k) => k.startsWith('qualicode-texte/'))).toHaveLength(3);
   await a.keyboard.press('Escape');
 
   // Ben öffnet das Projekt aus dem Ordner
@@ -41,7 +43,8 @@ test('zwei Rechner arbeiten über einen gemeinsamen Ordner zusammen', async ({ b
   await b.locator('.modal .folder-name input').fill('Ben Becker');
   await b.locator('.modal .folder-name button', { hasText: 'Speichern' }).click();
   await expect(b.locator('.project-name')).toHaveText(/Homeoffice/);
-  await expect.poll(() => folder.files.size).toBe(2);
+  await expect.poll(() => folder.topLevel().length).toBe(2);
+  expect([...folder.files.keys()].filter((k) => k.startsWith('qualicode-texte/'))).toHaveLength(3); // keine Duplikate
 
   // parallel: beide legen einen Code an und codieren denselben Absatz
   await addCode(a, 'Von Anna');

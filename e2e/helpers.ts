@@ -56,52 +56,81 @@ export async function codeParagraph(page: Page, index: number, code: string) {
  * Ordner), der von mehreren Browser-Kontexten („Rechnern“) gemeinsam genutzt wird.
  */
 export class SharedFolder {
+  /** Pfad (z. B. „qualicode-texte/abc.txt“) → Inhalt */
   files = new Map<string, { content: string; lastModified: number }>();
   private clock = Date.now();
+  /** Dateien direkt im Ordner (ohne Unterordner) */
+  topLevel() {
+    return [...this.files.keys()].filter((k) => !k.includes('/'));
+  }
   async attach(ctx: BrowserContext) {
-    await ctx.exposeBinding('__fs', async (_src, op: string, name: string, content: string) => {
-      if (op === 'list') return [...this.files.keys()];
-      if (op === 'read') return this.files.get(name) ?? null;
-      if (op === 'write') this.files.set(name, { content, lastModified: ++this.clock });
-      if (op === 'remove') this.files.delete(name);
+    await ctx.exposeBinding('__fs', async (_src, op: string, path: string, content: string) => {
+      if (op === 'list') {
+        const prefix = path ? `${path}/` : '';
+        const out = new Map<string, string>();
+        for (const k of this.files.keys()) {
+          if (!k.startsWith(prefix)) continue;
+          const rest = k.slice(prefix.length);
+          const [first, ...more] = rest.split('/');
+          out.set(first, more.length ? 'directory' : 'file');
+        }
+        return [...out.entries()];
+      }
+      if (op === 'read') return this.files.get(path) ?? null;
+      if (op === 'write') this.files.set(path, { content, lastModified: ++this.clock });
+      if (op === 'remove') this.files.delete(path);
       return true;
     });
     await ctx.addInitScript(() => {
-      type Fs = (op: string, name?: string, content?: string) => Promise<unknown>;
+      type Fs = (op: string, path?: string, content?: string) => Promise<unknown>;
       const fs = (window as unknown as { __fs: Fs }).__fs;
+      const join = (prefix: string, name: string) => (prefix ? `${prefix}/${name}` : name);
       class FakeFile {
         kind = 'file';
-        constructor(public name: string) {}
+        constructor(
+          public name: string,
+          private path: string,
+        ) {}
         async getFile() {
-          const f = (await fs('read', this.name)) as { content: string; lastModified: number } | null;
+          const f = (await fs('read', this.path)) as { content: string; lastModified: number } | null;
           if (!f) throw new DOMException('fehlt', 'NotFoundError');
           return { text: async () => f.content, lastModified: f.lastModified, size: f.content.length };
         }
         async createWritable() {
           let buf = '';
-          const name = this.name;
+          const path = this.path;
           return {
             async write(d: string | Blob) {
               buf += typeof d === 'string' ? d : await d.text();
             },
             async close() {
-              await fs('write', name, buf);
+              await fs('write', path, buf);
             },
           };
         }
       }
       class FakeDir {
         kind = 'directory';
-        name = 'Projekt (Nextcloud)';
+        constructor(
+          public name = 'Projekt (Nextcloud)',
+          private prefix = '',
+        ) {}
         async *entries() {
-          for (const n of (await fs('list')) as string[]) yield [n, { kind: 'file' }];
+          for (const [n, kind] of (await fs('list', this.prefix)) as [string, string][]) yield [n, { kind }];
         }
         async getFileHandle(name: string, opts?: { create?: boolean }) {
-          if (!(await fs('read', name)) && !opts?.create) throw new DOMException('fehlt', 'NotFoundError');
-          return new FakeFile(name);
+          const path = join(this.prefix, name);
+          if (!(await fs('read', path)) && !opts?.create) throw new DOMException('fehlt', 'NotFoundError');
+          return new FakeFile(name, path);
+        }
+        async getDirectoryHandle(name: string, opts?: { create?: boolean }) {
+          const path = join(this.prefix, name);
+          const exists = ((await fs('list', this.prefix)) as [string, string][]).some(([n, k]) => n === name && k === 'directory');
+          if (!exists && !opts?.create) throw new DOMException('fehlt', 'NotFoundError');
+          return new FakeDir(name, path);
         }
         async removeEntry(name: string) {
-          await fs('remove', name);
+          await fs('remove', join(this.prefix, name));
         }
         async queryPermission() {
           return 'granted';

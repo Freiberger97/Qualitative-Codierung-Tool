@@ -129,6 +129,7 @@ Für Teams mit eigener Cloud, etwa der Nextcloud von ScaDS.AI, ist das der empfo
 So funktioniert es:
 
 - Jede Person schreibt jede Minute nur **ihre eigene Datei** in den Ordner, z. B. `homeoffice-studie.anna-muller-3f2a.qcproj`. Weil nie zwei Personen dieselbe Datei schreiben, entstehen keine Nextcloud-Konfliktkopien.
+- Die **Interviewtexte** liegen nur einmal im Unterordner `qualicode-texte/`, benannt nach ihrem Inhalt (SHA-256). Die Personendateien enthalten nur Codes, Codierungen und Memos und bleiben daher auch bei vielen langen Interviews klein; minütlich wird nur noch diese kleine Datei übertragen. Ist ein neuer Text noch nicht vollständig angekommen, wartet QualiCode bis zum nächsten Abgleich. Ältere Personendateien mit eingebetteten Texten werden weiterhin gelesen.
 - QualiCode liest die Dateien der anderen und führt ihre Änderungen per **Drei-Wege-Abgleich** ein. Es ist dieselbe Zusammenführung wie bei Google Drive: keine verlorenen Codierungen, Konflikte werden angezeigt, und vor jeder Übernahme entsteht ein Sicherungspunkt.
 - Abgeglichen wird jede Minute, beim Verlassen der Seite und auf Knopfdruck. Wie schnell Änderungen ankommen, hängt zusätzlich vom Sync-Client ab. Typisch sind ein bis zwei Minuten.
 - Halb übertragene Dateien werden übersprungen und beim nächsten Durchlauf übernommen. Dateien anderer Projekte im selben Ordner werden ignoriert.

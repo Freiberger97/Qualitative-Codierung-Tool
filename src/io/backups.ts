@@ -1,6 +1,7 @@
 import { createStore, get, set, del, getMany, setMany, delMany, keys, type UseStore } from 'idb-keyval';
 import type { ID, Project } from '../model/types';
 import { sanitizeProject } from '../model/projectOps';
+import { sha256 } from './hash';
 
 /**
  * Automatische Sicherungspunkte im Browser (IndexedDB).
@@ -44,12 +45,6 @@ function db() {
 
 const indexKey = (projectId: ID) => `index:${projectId}`;
 const PROJECTS_KEY = 'projects';
-
-async function sha256(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 export async function listBackups(projectId: ID): Promise<BackupInfo[]> {
   const list = (await get<BackupInfo[]>(indexKey(projectId), db().meta)) ?? [];

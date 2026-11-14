@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { useStore } from '../../store/store';
 import { TopBar } from './TopBar';
@@ -5,17 +6,27 @@ import { DocumentPanel } from '../documents/DocumentPanel';
 import { CodePanel } from '../codes/CodePanel';
 import { Inspector } from '../inspector/Inspector';
 import { DocumentViewer } from '../viewer/DocumentViewer';
-import { CodebookView } from '../views/CodebookView';
-import { RetrievalView } from '../views/RetrievalView';
-import { MatrixView } from '../views/MatrixView';
-import { CooccurrenceView } from '../views/CooccurrenceView';
-import { CodeMapView } from '../views/CodeMapView';
-import { SearchView } from '../views/SearchView';
-import { MemosView } from '../views/MemosView';
-import { AgreementView } from '../views/AgreementView';
 import { MenuHost } from '../common/Menu';
 
+// Auswertungsansichten werden erst beim ersten Öffnen geladen (schnellerer Programmstart)
+const CodebookView = lazy(() => import('../views/CodebookView').then((m) => ({ default: m.CodebookView })));
+const RetrievalView = lazy(() => import('../views/RetrievalView').then((m) => ({ default: m.RetrievalView })));
+const MatrixView = lazy(() => import('../views/MatrixView').then((m) => ({ default: m.MatrixView })));
+const CooccurrenceView = lazy(() => import('../views/CooccurrenceView').then((m) => ({ default: m.CooccurrenceView })));
+const CodeMapView = lazy(() => import('../views/CodeMapView').then((m) => ({ default: m.CodeMapView })));
+const SearchView = lazy(() => import('../views/SearchView').then((m) => ({ default: m.SearchView })));
+const MemosView = lazy(() => import('../views/MemosView').then((m) => ({ default: m.MemosView })));
+const AgreementView = lazy(() => import('../views/AgreementView').then((m) => ({ default: m.AgreementView })));
+
 function MainView() {
+  return (
+    <Suspense fallback={<div className="view-empty muted">Lade Ansicht …</div>}>
+      <MainViewInner />
+    </Suspense>
+  );
+}
+
+function MainViewInner() {
   const view = useStore((s) => s.view);
   switch (view) {
     case 'document':

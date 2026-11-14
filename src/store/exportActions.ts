@@ -1,7 +1,6 @@
 import { useStore, toast, closeProject } from './store';
 import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles } from '../io/download';
 import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
-import { exportQdc, exportQdpx, importQdc } from '../io/refi';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
 import { saveProject } from '../io/persistence';
 import { update } from './store';
@@ -20,15 +19,18 @@ export function exportProjectFile() {
   toast('Projektdatei gespeichert', 'success');
 }
 
-export function exportProjectQdpx() {
-  const data = exportQdpx(project());
+/** REFI-QDA-Modul (inkl. ZIP) erst bei Bedarf laden */
+const refi = () => import('../io/refi');
+
+export async function exportProjectQdpx() {
+  const data = (await refi()).exportQdpx(project());
   downloadBlob(new Blob([data], { type: 'application/zip' }), `${base()}.qdpx`);
   toast('REFI-QDA-Projekt (.qdpx) exportiert', 'success');
 }
 
 export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
 
-export function exportCodebook(format: CodebookFormat) {
+export async function exportCodebook(format: CodebookFormat) {
   const p = project();
   const name = `Codierleitfaden_${base()}`;
   switch (format) {
@@ -45,7 +47,7 @@ export function exportCodebook(format: CodebookFormat) {
       downloadText(codebookCsv(p), `${name}.csv`, 'text/csv;charset=utf-8');
       break;
     case 'qdc':
-      downloadText(exportQdc(p), `${name}.qdc`, 'application/xml');
+      downloadText((await refi()).exportQdc(p), `${name}.qdc`, 'application/xml');
       break;
     case 'txt':
       downloadText(codebookOutline(p, true), `${name}.txt`);
@@ -70,7 +72,7 @@ export async function importCodebookQdc() {
   if (!file) return;
   let imported;
   try {
-    imported = importQdc(await file.text());
+    imported = (await refi()).importQdc(await file.text());
   } catch (e) {
     toast((e as Error).message, 'error');
     return;
