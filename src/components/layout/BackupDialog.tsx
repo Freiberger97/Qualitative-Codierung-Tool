@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { HardDrive, History, RotateCcw, Copy, FileDown, Link2, Unlink, Play, Save, Trash2 } from 'lucide-react';
+import { HardDrive, History, RotateCcw, Copy, FileDown, Link2, Unlink, Play, Save, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { useStore } from '../../store/store';
 import {
@@ -13,6 +13,7 @@ import {
   setBackupInterval,
 } from '../../store/backupService';
 import { listBackups, loadBackup, deleteBackup, storageEstimate, type BackupInfo } from '../../io/backups';
+import { persistState, requestPersistentStorage, type PersistState } from '../../io/storagePersist';
 import { serializeProject } from '../../io/projectFile';
 import { downloadText, safeFilename } from '../../io/download';
 
@@ -59,11 +60,13 @@ function BackupBody({ close }: { close: () => void }) {
   const st = useBackup();
   const [list, setList] = useState<BackupInfo[] | null>(null);
   const [usage, setUsage] = useState<string>('');
+  const [persist, setPersist] = useState<PersistState | null>(null);
   const [, tick] = useState(0);
 
   useEffect(() => {
     void listBackups(project.id).then(setList);
     void storageEstimate().then((e) => e && setUsage(`${fmtBytes(e.usage)} von ${fmtBytes(e.quota)} Browserspeicher belegt`));
+    void persistState().then(setPersist);
   }, [project.id, st.revision]);
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 10_000);
@@ -209,6 +212,26 @@ function BackupBody({ close }: { close: () => void }) {
                 </div>
               );
             })}
+          </div>
+        )}
+        {persist === 'persisted' && (
+          <p className="persist-state ok small">
+            <ShieldCheck size={14} /> Browserspeicher ist dauerhaft geschützt – der Browser löscht diese Daten nicht von sich aus.
+          </p>
+        )}
+        {persist === 'not-persisted' && (
+          <div className="persist-state warn small">
+            <ShieldAlert size={15} />
+            <div>
+              <strong>Speicher nicht dauerhaft geschützt.</strong> Bei Platzmangel darf der Browser Projekte und Sicherungen löschen. In Chrome und
+              Edge hilft es, QualiCode als App zu installieren; Firefox fragt nach. Sichern Sie zusätzlich eine Projektdatei oder nutzen Sie die
+              Sicherungsdatei auf dem Gerät.
+              <div>
+                <button className="small" onClick={() => void requestPersistentStorage().then(setPersist)}>
+                  Dauerhaften Speicher anfordern
+                </button>
+              </div>
+            </div>
           </div>
         )}
         {usage && <p className="muted small">{usage}</p>}

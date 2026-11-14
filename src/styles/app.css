@@ -3180,3 +3180,31 @@ button.save-state:hover {
     border-bottom: 1px solid var(--border);
   }
 }
+
+/* ---------------- Dauerhafter Speicher ---------------- */
+.persist-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 4px;
+  line-height: 1.45;
+}
+.persist-state svg {
+  flex: none;
+  margin-top: 2px;
+}
+.persist-state.ok {
+  color: var(--success);
+}
+.persist-state.warn {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #e9a23b 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, #e9a23b 45%, var(--border));
+}
+.persist-state.warn svg {
+  color: #b36b00;
+}
+.persist-state.warn button {
+  margin-top: 6px;
+}

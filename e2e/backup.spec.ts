@@ -27,3 +27,18 @@ test('automatische Sicherung nach einer Minute und Wiederherstellen', async ({ p
   await expect(page.locator('.code-row', { hasText: 'Code vor der Sicherung' })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('Sicherungsdialog zeigt, ob der Browserspeicher dauerhaft geschützt ist', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('button.save-state').click();
+  const state = page.locator('.modal .persist-state');
+  await expect(state).toBeVisible();
+  if (await state.evaluate((el) => el.classList.contains('warn'))) {
+    await state.locator('button', { hasText: 'Dauerhaften Speicher anfordern' }).click();
+    await expect(page.locator('.modal .persist-state')).toBeVisible();
+  } else {
+    await expect(state).toContainText('dauerhaft geschützt');
+  }
+  expect(errors).toEqual([]);
+});

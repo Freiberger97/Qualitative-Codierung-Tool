@@ -10,6 +10,7 @@ import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
+import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
@@ -83,6 +84,10 @@ export function App() {
   useEffect(() => startDriveService(), []);
   useEffect(() => startFolderService(), []);
   useEffect(() => startServiceWorker(), []);
+  // Sobald ein Projekt offen ist: dauerhaften Speicher anfordern (Schutz vor automatischem Löschen)
+  useEffect(() => {
+    if (hasProject) requestPersistenceOnce();
+  }, [hasProject]);
   useEffect(() => {
     if (booting) return;
     void handleDriveDeepLink();
