@@ -22,6 +22,8 @@ export interface Code {
   memo: string;
   /** Kürzel für schnelles Codieren per Tastatur (1-9) */
   shortcut?: string;
+  /** Codierende Person, die den Code angelegt hat */
+  createdBy?: ID;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,7 +54,16 @@ export interface Segment {
   start: number;
   end: number;
   comment: string;
+  /** Codierende Person (fehlt bei älteren bzw. importierten Codierungen) */
+  coderId?: ID;
   createdAt: string;
+}
+
+/** Person, die codiert (für Zuordnung und Intercoder-Übereinstimmung). */
+export interface Coder {
+  id: ID;
+  name: string;
+  color: string;
 }
 
 export interface Project {
@@ -70,9 +81,11 @@ export interface Project {
   segments: Record<ID, Segment>;
   /** Namen der Dokumentvariablen in Reihenfolge */
   variableNames: string[];
+  /** Codierende Personen */
+  coders: Record<ID, Coder>;
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface ProjectMeta {
   id: ID;

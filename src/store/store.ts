@@ -6,7 +6,7 @@ import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 
 setAutoFreeze(true);
 
-export type ViewKind = 'document' | 'codebook' | 'retrieval' | 'matrix' | 'cooccurrence' | 'map' | 'search' | 'memos';
+export type ViewKind = 'document' | 'codebook' | 'retrieval' | 'matrix' | 'cooccurrence' | 'map' | 'search' | 'memos' | 'agreement';
 
 export type Selection =
   | { kind: 'code'; id: ID }
@@ -70,6 +70,8 @@ export interface AppState {
   fontSize: number;
   hoverSegmentId: ID | null;
   retrieval: RetrievalFilter;
+  /** Sichtbare Codierungen: null = alle, sonst nur die dieser Personen (unabhängiges Codieren) */
+  coderFilter: ID[] | null;
   inspectorOpen: boolean;
   toasts: Toast[];
 }
@@ -90,6 +92,7 @@ const initialUi = {
   recentCodeIds: [],
   hoverSegmentId: null,
   retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '' },
+  coderFilter: null as ID[] | null,
 };
 
 export const useStore = create<AppState>()(() => ({
@@ -135,6 +138,7 @@ export function openProject(project: Project) {
     ...initialUi,
     collapsed: loadUiPref(project.id, 'collapsed', {}),
     collapsedGroups: loadUiPref(project.id, 'collapsedGroups', {}),
+    coderFilter: loadUiPref<ID[] | null>(project.id, 'coderFilter', null),
     recentCodeIds: loadUiPref<ID[]>(project.id, 'recent', []).filter((id) => project.codes[id]),
     activeDocumentId: lastDoc && project.documents[lastDoc] ? lastDoc : docs[0]?.id ?? null,
     selection: { kind: 'project' },
@@ -370,6 +374,12 @@ export function pushRecentCode(id: ID) {
   const next = [id, ...recentCodeIds.filter((x) => x !== id)].slice(0, 8);
   setState({ recentCodeIds: next });
   if (project) saveUiPref(project.id, 'recent', next);
+}
+
+export function setCoderFilter(filter: ID[] | null) {
+  setState({ coderFilter: filter && filter.length ? filter : null });
+  const p = get().project;
+  if (p) saveUiPref(p.id, 'coderFilter', filter && filter.length ? filter : null);
 }
 
 export function setRetrieval(patch: Partial<RetrievalFilter>) {

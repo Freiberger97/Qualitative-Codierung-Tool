@@ -59,7 +59,14 @@ const handleKey = (projectId: ID) => `dir:${projectId}`;
 const SYNC_INTERVAL = 60_000;
 
 let dir: DirLike | null = null;
+/** Projekt, zu dem `dir` gehört */
+let dirProject: ID | null = null;
 let lastWritten: Project | null = null;
+
+function setDir(handle: DirLike | null, projectId: ID | null) {
+  dir = handle;
+  dirProject = handle ? projectId : null;
+}
 let running: Promise<void> | null = null;
 
 export function isFolderLinked(): boolean {
@@ -67,7 +74,7 @@ export function isFolderLinked(): boolean {
 }
 
 async function attach(projectId: ID) {
-  dir = null;
+  if (dirProject !== projectId) setDir(null, null);
   lastWritten = null;
   useFolder.setState({ linked: false, folderName: null, status: 'off', error: null, peers: [], conflicts: [], notes: [], lastSyncAt: null });
   if (!folderAccessSupported()) return;
@@ -78,8 +85,11 @@ async function attach(projectId: ID) {
     toast((e as Error).message, 'error', { ms: 8000 });
     return;
   }
-  if (!handle || useStore.getState().project?.id !== projectId) return;
-  dir = handle;
+  if (useStore.getState().project?.id !== projectId) return;
+  // Wurde der Ordner in dieser Sitzung gerade erst gewählt, ist dieser Zugriff aktueller als der gespeicherte
+  if (dir && dirProject === projectId) handle = dir;
+  if (!handle) return;
+  setDir(handle, projectId);
   const state = await loadFolderState(projectId);
   const perm = await handlePermission(handle);
   useFolder.setState({
@@ -160,7 +170,7 @@ export function startFolderService(): () => void {
     projectId = id;
     if (p) void attach(p.id);
     else {
-      dir = null;
+      setDir(null, null);
       useFolder.setState({ linked: false, status: 'off', folderName: null, peers: [] });
     }
   };
@@ -196,7 +206,7 @@ export async function linkFolder(): Promise<boolean> {
     const handle = await pickDirectory<DirLike>();
     if (!handle) return false;
     await storeHandle(handleKey(project.id), handle);
-    dir = handle;
+    setDir(handle, project.id);
     lastWritten = null;
     useFolder.setState({ linked: true, folderName: handle.name, status: 'idle', error: null });
     await syncFolderNow(true);
@@ -213,7 +223,7 @@ export async function unlinkFolder() {
   if (!project) return;
   await removeStoredHandle(handleKey(project.id));
   await clearFolderData(project.id);
-  dir = null;
+  setDir(null, null);
   lastWritten = null;
   useFolder.setState({ linked: false, folderName: null, status: 'off', peers: [], conflicts: [], notes: [], error: null });
   toast('Verbindung zum Ordner getrennt (Ihre Datei im Ordner bleibt erhalten)');
@@ -243,9 +253,9 @@ export async function openFolderProject(handle: DirLike, fp: FolderProject): Pro
     for (const f of fp.files) await bases.save(f.file, f.project);
   }
   await storeHandle(handleKey(project.id), handle);
+  // vor dem Öffnen setzen, damit attach() diesen (frischen) Zugriff verwendet
+  setDir(handle, project.id);
   openProject(project);
-  // attach() läuft über das Projekt-Abo; zusätzlich direkt verbinden, damit kein Klick verloren geht
-  dir = handle;
   useFolder.setState({ linked: true, folderName: handle.name, status: getParticipant() ? 'idle' : 'needs-name' });
   await syncFolderNow(true);
   toast(`„${project.name}“ aus dem Ordner „${handle.name}“ geöffnet`, 'success');

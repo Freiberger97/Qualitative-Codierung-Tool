@@ -11,7 +11,8 @@ import {
   openFolderProject,
 } from '../../store/folderService';
 import { useDrive, unlinkDrive } from '../../store/driveService';
-import { getParticipant, setParticipantName } from '../../io/participant';
+import { getParticipant } from '../../io/participant';
+import { setMyName } from '../../store/actions';
 import type { DirLike, FolderProject } from '../../io/folderSync';
 import { relativeTime } from '../layout/BackupDialog';
 
@@ -29,7 +30,7 @@ function NameField({ onSaved }: { onSaved?: () => void }) {
           className="small"
           disabled={!name.trim() || name.trim() === saved}
           onClick={() => {
-            setParticipantName(name);
+            setMyName(name);
             toast('Name gespeichert', 'success');
             if (useFolder.getState().status === 'needs-name') void syncFolderNow(true);
             onSaved?.();

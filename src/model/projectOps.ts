@@ -11,6 +11,7 @@ import {
   renumber,
 } from './codeTree';
 import { nextRootColor } from './colors';
+import { nextCoderColor } from './coders';
 import { normalizeSegments } from './segments';
 import type { OutlineNode } from './outline';
 
@@ -34,6 +35,7 @@ export function createEmptyProject(name: string, author = ''): Project {
     documentGroups: {},
     segments: {},
     variableNames: [],
+    coders: {},
   };
 }
 
@@ -246,6 +248,7 @@ export function sanitizeProject(p: Project): Project {
   p.documentGroups ??= {};
   p.segments ??= {};
   p.variableNames ??= [];
+  p.coders ??= {};
   p.memo ??= '';
   p.author ??= '';
   for (const c of Object.values(p.codes)) {
@@ -281,6 +284,9 @@ export function sanitizeProject(p: Project): Project {
       continue;
     }
     s.comment ??= '';
+    // Codierung einer nicht (mehr) eingetragenen Person → Platzhalter anlegen
+    if (s.coderId && !p.coders[s.coderId])
+      p.coders[s.coderId] = { id: s.coderId, name: `Person ${s.coderId.slice(0, 4)}`, color: nextCoderColor(p) };
     s.start = Math.max(0, Math.min(s.start, doc.text.length));
     s.end = Math.max(s.start, Math.min(s.end, doc.text.length));
     if (s.end <= s.start) delete p.segments[s.id];

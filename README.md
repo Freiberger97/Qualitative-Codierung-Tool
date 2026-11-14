@@ -77,6 +77,19 @@ Weitere Funktionen:
 - **Textsuche:** über alle Dokumente, mit Platzhalter `*`, `OR`, „ganzes Wort“ und regulären Ausdrücken. Treffer lassen sich als Wort, Satz oder Absatz **autocodieren**.
 - **Memos:** Übersicht über alle Projekt-, Code- und Dokumentmemos sowie Segmentkommentare, exportierbar als Markdown.
 
+### Mehrere Codierende und Intercoder-Übereinstimmung
+
+- **Zuordnung:** Jede Codierung und jeder neu angelegte Code wird der Person zugeordnet, die ihn angelegt hat. Den eigenen Namen tragen Sie über das Kürzel oben rechts ein. Der Detailbereich, die Segmentliste und der CSV-Export zeigen „codiert von …“. Sobald mehrere Personen sichtbar sind, tragen die Codierstreifen Kürzel.
+- **Unabhängig codieren:** Oben rechts *Nur meine* wählen. Dann blenden Dokument, Codebaum-Häufigkeiten, Segmentliste, Matrix und Überschneidungen die Codierungen der anderen aus; eine Leiste im Dokument weist darauf hin. Codierungen verschiedener Personen bleiben getrennt, auch wenn sie sich überlappen.
+- **Ansicht „Intercoder“:** Vergleicht zwei Personen auf drei Ebenen:
+  - **Segmente:** Hat die andere Person dieselbe Kategorie mit mindestens X % Überlappung (Schnittmenge ÷ Vereinigung, Standard 80 %) vergeben? Ausgewiesen werden Prozent und κ nach Brennan & Prediger.
+  - **Absätze:** Kategorie im Absatz vergeben ja/nein, mit Cohens κ.
+  - **Dokumente:** Kategorie im Dokument vorhanden, mit Cohens κ.
+- **Auswertungsebene:** Hauptkategorien inklusive Subcodes, Ebene 2 oder 3, oder jeder Code einzeln. Standardmäßig zählen nur Dokumente, die beide bearbeitet haben. Die Einordnung folgt Landis & Koch; die Ergebnisse lassen sich als CSV exportieren.
+- **Konsensbildung:** Die Abweichungsliste zeigt jede Stelle ohne Entsprechung mit der größten Überlappung. Eine Codierung lässt sich für die andere Person übernehmen (deren abweichende Grenzen werden ersetzt) oder verwerfen; mit „Im Text zeigen“ springt man zur Stelle.
+- **Zum Ausprobieren:** In der Ansicht „Intercoder“ öffnet *Beispiel mit zwei Codierenden öffnen* eine Übung, in der zwei Personen zwei Interviews unabhängig codiert haben.
+- Die Zuordnung wird bei Google Drive und beim gemeinsamen Ordner mit synchronisiert und beim REFI-QDA-Austausch als Benutzer (`creatingUser`) übertragen. Ältere oder importierte Codierungen ohne Zuordnung lassen sich über das Kürzelmenü sich selbst zuweisen.
+
 ### Dokumente und Daten
 
 - Import von **DOCX, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML** oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen.
@@ -183,6 +196,7 @@ src/
   model/        Reine Logik ohne UI: Datentypen, Codebaum-Operationen, Segmente,
                 Statistik, Gliederungs-Parser, Textsuche, Beispielprojekt
   model/merge.ts  Drei-Wege-Zusammenführung für die Synchronisation
+  model/agreement.ts  Intercoder-Übereinstimmung (Segmente, Absätze, Dokumente; Kappa)
   io/           Speicherung (IndexedDB), Sicherungspunkte, Sicherungsdatei, Projektdatei,
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
@@ -195,7 +209,7 @@ src/
     inspector/  Detailbereich für Code, Segment, Dokument und Projekt
     views/      Codebuch, Segmente, Matrix, Überschneidungen, Landkarte, Suche, Memos
     drive/      Google-Drive-Dialog (Einrichtung, Teilen, Öffnen)
-    collab/     Dialog „Gemeinsamer Ordner“
+    collab/     Dialog „Gemeinsamer Ordner“, Kürzel/Personenmenü
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
                 Zusammenführung, Synchronisation (simuliertes Drive und
                 simulierter gemeinsamer Ordner)
@@ -205,7 +219,7 @@ scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette
 ### Datenmodell
 
 - `Code`: `parentId` und `order` bilden den Baum. Dazu kommen Farbe, Definition, Ankerbeispiele, Kodierregeln und Memo.
-- `Segment`: eine Codierung (Dokument, Code, Start, Ende, Kommentar). Die Positionen sind Zeichenindizes im Klartext, ein Absatz entspricht einer Zeile.
+- `Segment`: eine Codierung (Dokument, Code, Start, Ende, Kommentar, codierende Person). Die Positionen sind Zeichenindizes im Klartext, ein Absatz entspricht einer Zeile.
 - `QDocument`: Klartext, Gruppe, Memo und Variablen.
 
 Alle Änderungen laufen über `update(label, recipe)` im Store. Daraus entsteht ein Undo-Schritt, und das Projekt wird verzögert automatisch gespeichert.

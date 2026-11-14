@@ -4,7 +4,7 @@ import type { ID } from '../../model/types';
 import { codeDocumentMatrix } from '../../model/stats';
 import { allDocumentsOrdered, sortedGroups, sortedDocuments } from '../../model/projectOps';
 import { useStore, setRetrieval, setView, select } from '../../store/store';
-import { useProject, codePreorder } from '../../store/derived';
+import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, safeFilename } from '../../io/download';
 import { withAlpha } from '../../model/colors';
@@ -34,7 +34,7 @@ export function LevelSelect({ value, onChange }: { value: number; onChange: (v: 
 
 /** Code-Matrix: Häufigkeiten je Code und Dokument / Gruppe / Variablenausprägung. */
 export function MatrixView() {
-  const project = useProject();
+  const project = useViewProject();
   const showNumbers = useStore((s) => s.showNumbers);
   const [level, setLevel] = useState(2);
   const [includeSub, setIncludeSub] = useState(true);

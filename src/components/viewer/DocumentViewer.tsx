@@ -17,14 +17,16 @@ import {
   Trash2,
   MousePointerClick,
 } from 'lucide-react';
-import type { Code, ID, QDocument, Segment } from '../../model/types';
+import type { Code, Coder, ID, QDocument, Segment } from '../../model/types';
+import { coderName, initials } from '../../model/coders';
+import { getCoderIdentity } from '../../io/participant';
 import { splitParagraphs, layoutStripes, type Paragraph } from '../../model/segments';
 import { withAlpha } from '../../model/colors';
 import { getDescendantIds } from '../../model/codeTree';
 import { wordCount } from '../../model/stats';
 import { allDocumentsOrdered } from '../../model/projectOps';
-import { useStore, setPending, select, openDocument, setGlobalPref, type HighlightMode } from '../../store/store';
-import { useProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
+import { useStore, setPending, select, openDocument, setGlobalPref, setCoderFilter, type HighlightMode } from '../../store/store';
+import { useProject, useViewProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
 import { selectionToRange, selectRange, locateOffset } from './selection';
 import { QuickCode } from './QuickCode';
@@ -127,12 +129,15 @@ function Stripes({
   codes,
   showLabels,
   selectedSegmentId,
+  coders,
 }: {
   positions: StripePos[];
   columns: number;
   codes: Record<ID, Code>;
   showLabels: boolean;
   selectedSegmentId: ID | null;
+  /** nur gesetzt, wenn mehrere Personen sichtbar sind → Kürzel an den Beschriftungen */
+  coders: Record<ID, Coder> | null;
 }) {
   const width = columns * STRIPE_COL;
   return (
@@ -165,6 +170,11 @@ function Stripes({
                 title={`${c.name}${p.seg.comment ? `\n💬 ${p.seg.comment}` : ''}`}
                 {...handlers}
               >
+                {coders && (
+                  <i className="stripe-coder" style={{ background: (p.seg.coderId && coders[p.seg.coderId]?.color) || '#9aa1ab' }}>
+                    {p.seg.coderId && coders[p.seg.coderId] ? initials(coders[p.seg.coderId].name) : '–'}
+                  </i>
+                )}
                 {p.seg.comment && <MessageSquareText size={11} />}
                 <span>{c.name}</span>
               </div>
@@ -230,7 +240,7 @@ function NoDocument() {
 }
 
 function DocumentView({ doc }: { doc: QDocument }) {
-  const project = useProject();
+  const project = useViewProject();
   const pending = useStore((s) => s.pending);
   const selection = useStore((s) => s.selection);
   const mode = useStore((s) => s.highlightMode);
@@ -505,6 +515,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const idx = docs.findIndex((d) => d.id === doc.id);
   const stripeCols = useMemo(() => layoutStripes(docSegs).columns, [docSegs]);
   const words = useMemo(() => wordCount(doc.text), [doc.text]);
+  const multipleCoders = useMemo(() => new Set(docSegs.map((x) => x.coderId ?? '')).size > 1, [docSegs]);
+  const coderFilter = useStore((s) => s.coderFilter);
 
   // Schnellcodier-Fenster positionieren
   let qcTop = 0;
@@ -595,6 +607,19 @@ function DocumentView({ doc }: { doc: QDocument }) {
           </button>
         </div>
       </div>
+      {coderFilter && (
+        <div className="filter-banner">
+          <EyeOff size={14} />
+          <span>
+            Sichtbar sind nur Codierungen von{' '}
+            <strong>{coderFilter.map((id) => coderName(project, id, getCoderIdentity())).join(', ')}</strong>
+            {coderFilter.length === 1 && coderFilter[0] === getCoderIdentity().id ? ' – unabhängiges Codieren' : ''}
+          </span>
+          <button className="link small" onClick={() => setCoderFilter(null)}>
+            Alle anzeigen
+          </button>
+        </div>
+      )}
       <div className="viewer-scroll" ref={scrollRef}>
         <div className="viewer-content" ref={contentRef} style={{ fontSize }}>
           <style>{dynamicCss}</style>
@@ -630,6 +655,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
             codes={project.codes}
             showLabels={showLabels}
             selectedSegmentId={selectedSegmentId}
+            coders={multipleCoders ? project.coders : null}
           />
           {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} onExpand={setRange} />}
         </div>

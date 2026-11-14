@@ -3,6 +3,7 @@ import type { ID, Project, Segment } from '../model/types';
 import { buildIndex, numberMap, type TreeIndex, preorder, type FlatCode } from '../model/codeTree';
 import { codeFrequencies, segmentsByDocument, type CodeFrequency } from '../model/stats';
 import { useStore } from './store';
+import { segmentCoderKey } from '../model/coders';
 
 /**
  * Abgeleitete Daten werden über die Objektidentität gecacht. Dank Immer
@@ -53,7 +54,39 @@ export function useProject(): Project {
   return p;
 }
 
-export function useFrequencies(): Map<ID, CodeFrequency> {
+/* ------------------------------------------------------------------ */
+/* Sichtbare Codierungen (Filter nach codierender Person)              */
+/* ------------------------------------------------------------------ */
+
+const filterCache = new WeakMap<object, Map<string, Project['segments']>>();
+
+/** Segmente der angegebenen Personen (gecacht, damit abgeleitete Daten stabil bleiben). */
+export function filterSegments(segments: Project['segments'], filter: ID[] | null): Project['segments'] {
+  if (!filter) return segments;
+  const key = filter.slice().sort().join('|');
+  let inner = filterCache.get(segments);
+  if (!inner) filterCache.set(segments, (inner = new Map()));
+  let out = inner.get(key);
+  if (!out) {
+    const allowed = new Set(filter);
+    out = {};
+    for (const [id, s] of Object.entries(segments)) if (allowed.has(segmentCoderKey(s))) out[id] = s;
+    inner.set(key, out);
+  }
+  return out;
+}
+
+/**
+ * Projekt für die Anzeige: Segmente ggf. auf die gewählten Personen
+ * eingeschränkt. Änderungen laufen weiterhin über das vollständige Projekt.
+ */
+export function useViewProject(): Project {
   const project = useProject();
+  const filter = useStore((s) => s.coderFilter);
+  return useMemo(() => (filter ? { ...project, segments: filterSegments(project.segments, filter) } : project), [project, filter]);
+}
+
+export function useFrequencies(): Map<ID, CodeFrequency> {
+  const project = useViewProject();
   return useMemo(() => frequencies(project), [project.codes, project.segments]); // eslint-disable-line react-hooks/exhaustive-deps
 }

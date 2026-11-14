@@ -5,14 +5,14 @@ import { codeScopes, cooccurrenceMatrix, segmentsByDocument, type CooccurrenceMo
 import { overlaps, paragraphAt, paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { useStore, showSegment, select } from '../../store/store';
-import { useProject, codePreorder } from '../../store/derived';
+import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, safeFilename } from '../../io/download';
 import { LevelSelect } from './MatrixView';
 
 /** Code-Relationen: Wie oft treten zwei Codes an derselben Stelle auf? */
 export function CooccurrenceView() {
-  const project = useProject();
+  const project = useViewProject();
   const showNumbers = useStore((s) => s.showNumbers);
   const [level, setLevel] = useState(1);
   const [includeSub, setIncludeSub] = useState(true);

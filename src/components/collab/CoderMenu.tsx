@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { EyeOff, Eye, UserRound, UserCheck, Scale, ArrowRightLeft } from 'lucide-react';
+import type { ID, Project } from '../../model/types';
+import { initials, coderName, UNASSIGNED } from '../../model/coders';
+import { codersWithCounts } from '../../model/agreement';
+import { useStore, setCoderFilter, setView } from '../../store/store';
+import * as A from '../../store/actions';
+import { getCoderIdentity } from '../../io/participant';
+import { openMenuAt, type MenuItem } from '../common/Menu';
+import { promptDialog } from '../common/modal';
+
+/** Farbiges Kürzel einer Person. */
+export function CoderBadge({ project, id, withName = false }: { project: Project; id: ID | undefined; withName?: boolean }) {
+  const c = id ? project.coders?.[id] : undefined;
+  const name = coderName(project, id);
+  return (
+    <span className="coder-badge" title={`Codiert von ${name}`}>
+      <span className="coder-initials" style={{ background: c?.color ?? '#9aa1ab' }}>
+        {c ? initials(c.name) : '–'}
+      </span>
+      {withName && <span className="coder-name">{name}</span>}
+    </span>
+  );
+}
+
+export async function askMyName(): Promise<boolean> {
+  const me = getCoderIdentity();
+  const name = await promptDialog({
+    title: 'Ihr Name',
+    label: 'Unter diesem Namen werden Ihre Codierungen gespeichert und anderen angezeigt (auch für gemeinsame Ordner).',
+    initial: me.name,
+    placeholder: 'z. B. Anna Müller',
+  });
+  if (!name?.trim()) return false;
+  A.setMyName(name);
+  return true;
+}
+
+/** Chip in der Kopfzeile: eigene Identität und Sichtbarkeit der Codierungen. */
+export function CoderChip() {
+  const project = useStore((s) => s.project)!;
+  const filter = useStore((s) => s.coderFilter);
+  const [, force] = useState(0);
+  const me = getCoderIdentity();
+  const myCoder = project.coders?.[me.id];
+  const coders = codersWithCounts(project);
+  const others = coders.filter((c) => c.id !== me.id);
+  const onlyMine = !!filter && filter.length === 1 && filter[0] === me.id;
+
+  const open = (el: HTMLElement) => {
+    const items: MenuItem[] = [
+      { header: 'Sie codieren als' },
+      {
+        label: me.name ? `${me.name} – Namen ändern …` : 'Namen eintragen …',
+        icon: <UserRound size={15} />,
+        onClick: async () => {
+          await askMyName();
+          force((x) => x + 1);
+        },
+      },
+      { divider: true },
+      { header: 'Sichtbare Codierungen' },
+      {
+        label: `${!filter ? '✓ ' : ''}Alle Personen`,
+        icon: <Eye size={15} />,
+        onClick: () => setCoderFilter(null),
+      },
+      {
+        label: `${onlyMine ? '✓ ' : ''}Nur meine (unabhängig codieren)`,
+        icon: <EyeOff size={15} />,
+        onClick: () => setCoderFilter([me.id]),
+      },
+      ...others.map(
+        (c) =>
+          ({
+            label: `${filter?.length === 1 && filter[0] === c.id ? '✓ ' : ''}Nur ${coderName(project, c.id === UNASSIGNED ? undefined : c.id)} (${c.count})`,
+            icon: <UserCheck size={15} />,
+            onClick: () => setCoderFilter([c.id]),
+          }) as MenuItem,
+      ),
+      { divider: true },
+      { label: 'Intercoder-Übereinstimmung …', icon: <Scale size={15} />, onClick: () => setView('agreement') },
+    ];
+    const unassigned = coders.find((c) => c.id === UNASSIGNED);
+    if (unassigned)
+      items.push({
+        label: `${unassigned.count} Codierung(en) ohne Zuordnung mir zuweisen`,
+        icon: <ArrowRightLeft size={15} />,
+        onClick: async () => {
+          if (!me.name && !(await askMyName())) return;
+          A.reassignCodings(UNASSIGNED, getCoderIdentity().id);
+          // eigenen Eintrag sicherstellen
+          A.setMyName(getCoderIdentity().name);
+        },
+      });
+    openMenuAt(el, items, 'right');
+  };
+
+  return (
+    <button
+      className={`coder-chip ${filter ? 'filtered' : ''}`}
+      onClick={(e) => open(e.currentTarget)}
+      title={
+        (me.name ? `Sie codieren als ${me.name}` : 'Noch kein Name eingetragen') +
+        (filter ? `\nSichtbar: nur ${filter.map((f) => coderName(project, f, me)).join(', ')}` : '\nSichtbar: Codierungen aller Personen')
+      }
+      aria-label="Codierende Person und Sichtbarkeit"
+    >
+      <span className="coder-initials" style={{ background: myCoder?.color ?? '#9aa1ab' }}>
+        {me.name ? initials(me.name) : '?'}
+      </span>
+      {filter && (
+        <span className="coder-filter-label">
+          <EyeOff size={12} /> {onlyMine ? 'nur meine' : 'gefiltert'}
+        </span>
+      )}
+    </button>
+  );
+}

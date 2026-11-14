@@ -6,6 +6,7 @@ import { normalizeHex, nextRootColor } from '../model/colors';
 import { nowIso, uid } from '../model/ids';
 import { addSegment } from '../model/segments';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
+import { ensureCoder } from '../model/coders';
 
 /**
  * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
@@ -94,6 +95,9 @@ export function exportQdc(project: Project): string {
 export function exportQdpx(project: Project): Uint8Array {
   const guid = guidMapper();
   const userGuid = guid(`user:${project.author || 'default'}`);
+  // Codierende Personen als REFI-Benutzer (MAXQDA/ATLAS.ti werten creatingUser aus)
+  const coderList = Object.values(project.coders ?? {});
+  const userOf = (coderId?: string) => (coderId && project.coders?.[coderId] ? guid(`coder:${coderId}`) : userGuid);
   const files: Record<string, Uint8Array> = {};
   const sources: string[] = [];
   const notes: string[] = [];
@@ -113,9 +117,9 @@ export function exportQdpx(project: Project): Uint8Array {
         const name = esc(d.text.slice(s.start, Math.min(s.end, s.start + 60)).replace(/\s+/g, ' '));
         const desc = s.comment.trim() ? `        <Description>${esc(s.comment.trim())}</Description>\n` : '';
         return (
-          `      <PlainTextSelection guid="${guid(s.id)}" name="${name}" startPosition="${start}" endPosition="${end}" creatingUser="${userGuid}" creationDateTime="${s.createdAt || now}">\n` +
+          `      <PlainTextSelection guid="${guid(s.id)}" name="${name}" startPosition="${start}" endPosition="${end}" creatingUser="${userOf(s.coderId)}" creationDateTime="${s.createdAt || now}">\n` +
           desc +
-          `        <Coding guid="${uid()}" creatingUser="${userGuid}" creationDateTime="${s.createdAt || now}">\n` +
+          `        <Coding guid="${uid()}" creatingUser="${userOf(s.coderId)}" creationDateTime="${s.createdAt || now}">\n` +
           `          <CodeRef targetGUID="${guid(s.codeId)}"/>\n` +
           `        </Coding>\n` +
           `      </PlainTextSelection>\n`
@@ -151,7 +155,9 @@ export function exportQdpx(project: Project): Uint8Array {
   const xml =
     `<?xml version="1.0" encoding="utf-8"?>\n` +
     `<Project xmlns="${NS_PROJECT}" name="${esc(project.name)}" origin="${ORIGIN}" creatingUserGUID="${userGuid}" creationDateTime="${project.createdAt}" modifiedDateTime="${project.updatedAt}">\n` +
-    `  <Users>\n    <User guid="${userGuid}" name="${esc(project.author || 'QualiCode')}"/>\n  </Users>\n` +
+    `  <Users>\n    <User guid="${userGuid}" name="${esc(project.author || 'QualiCode')}"/>\n` +
+    coderList.map((c) => `    <User guid="${guid(`coder:${c.id}`)}" name="${esc(c.name)}"/>\n`).join('') +
+    `  </Users>\n` +
     `  <CodeBook>\n    <Codes>\n${codesXml(project, guid, '      ', true)}    </Codes>\n  </CodeBook>\n` +
     variables +
     (sources.length ? `  <Sources>\n${sources.join('')}  </Sources>\n` : '') +
@@ -257,6 +263,17 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
 
   const codeMap = readCodes(project, child(child(root, 'CodeBook') ?? root, 'Codes'), notes);
 
+  // Benutzer → codierende Personen (nur wenn mehr als eine Person codiert hat oder Namen bekannt sind)
+  const users = new Map<string, string>();
+  const usersEl = child(root, 'Users');
+  if (usersEl) for (const u of children(usersEl, 'User')) users.set(u.getAttribute('guid') ?? '', u.getAttribute('name') ?? '');
+  const coderFor = (userGuid: string | null): string | undefined => {
+    if (!userGuid) return undefined;
+    const id = GUID_RE.test(userGuid) ? userGuid : uid();
+    if (!project.coders[id]) ensureCoder(project, { id, name: users.get(userGuid) || `Person ${userGuid.slice(0, 4)}` });
+    return id;
+  };
+
   const varNames = new Map<string, string>();
   const varsEl = child(root, 'Variables');
   if (varsEl)
@@ -320,7 +337,8 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
         for (const coding of children(sel, 'Coding')) {
           const ref = child(coding, 'CodeRef')?.getAttribute('targetGUID') ?? '';
           const codeId = codeMap.get(ref);
-          if (codeId && end > start) addSegment(project.segments, d.id, codeId, start, end, comment);
+          const coderId = coderFor(coding.getAttribute('creatingUser') ?? sel.getAttribute('creatingUser'));
+          if (codeId && end > start) addSegment(project.segments, d.id, codeId, start, end, comment, coderId);
         }
       }
     }

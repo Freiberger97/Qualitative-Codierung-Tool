@@ -33,7 +33,9 @@ import {
   Eye,
   FolderSync,
   Users,
+  Scale,
 } from 'lucide-react';
+import { CoderChip } from '../collab/CoderMenu';
 import { useDrive } from '../../store/driveService';
 import { useFolder } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
@@ -66,6 +68,7 @@ const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[]
   { id: 'map', label: 'Landkarte', icon: <Network size={15} />, title: 'Grafische Darstellung des Codesystems' },
   { id: 'search', label: 'Suche', icon: <Search size={15} />, title: 'Textsuche und Autocodierung' },
   { id: 'memos', label: 'Memos', icon: <StickyNote size={15} />, title: 'Alle Memos und Kommentare' },
+  { id: 'agreement', label: 'Intercoder', icon: <Scale size={15} />, title: 'Intercoder-Übereinstimmung zweier codierender Personen' },
 ];
 
 function DriveIndicator() {
@@ -286,6 +289,7 @@ export function TopBar() {
         ))}
       </nav>
       <div className="topbar-right">
+        <CoderChip />
         <button
           className="icon-btn"
           onClick={undo}

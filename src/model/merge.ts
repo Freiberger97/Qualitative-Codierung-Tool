@@ -19,7 +19,7 @@ import { sanitizeProject } from './projectOps';
  */
 
 export interface MergeConflict {
-  kind: 'code' | 'document' | 'group' | 'segment' | 'project';
+  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder';
   id?: ID;
   label: string;
   message: string;
@@ -216,6 +216,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       documents: {},
       documentGroups: {},
       segments: {},
+      coders: {},
       variableNames: [],
       name: local.name,
       memo: '',
@@ -225,6 +226,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const docs = mergeCollection('document', b.documents, local.documents, remote.documents, (d) => `Dokument „${d.name}“`, conflicts);
   const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => `Gruppe „${g.name}“`, conflicts);
   const segs = mergeCollection('segment', b.segments, local.segments, remote.segments, () => 'Codierung', conflicts);
+  const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => `Person „${c.name}“`, conflicts);
 
   const merged: Project = {
     ...local,
@@ -235,6 +237,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     codes: { ...codes.items },
     documents: { ...docs.items },
     documentGroups: { ...groups.items },
+    coders: { ...coders.items },
     segments: {},
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };
@@ -320,9 +323,9 @@ export function sameContent(a: Project, b: Project): boolean {
   const strip = (p: Project) => ({ ...p, updatedAt: '' });
   const sa = strip(a);
   const sb = strip(b);
-  for (const k of ['codes', 'documents', 'documentGroups', 'segments'] as const) {
-    const ia = sa[k] as Record<ID, Entity>;
-    const ib = sb[k] as Record<ID, Entity>;
+  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders'] as const) {
+    const ia = (sa[k] ?? {}) as Record<ID, Entity>;
+    const ib = (sb[k] ?? {}) as Record<ID, Entity>;
     if (ia === ib) continue;
     const ka = Object.keys(ia);
     if (ka.length !== Object.keys(ib).length) return false;

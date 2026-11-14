@@ -47,42 +47,62 @@ export interface LinkedFile {
  * beobachtet), bleibt die Markierung stehen und das Handle wird beim nächsten
  * Start nicht erneut gelesen.
  */
-const GUARD_KEY = 'qualicode:fileHandleRead';
+const GUARD_PREFIX = 'qualicode:handleRead:';
+/** Kennung dieses Seitenaufrufs – eigene, gerade laufende Lesevorgänge sind kein Absturz. */
+const PAGE_SESSION = Math.random().toString(36).slice(2);
+/** Markierungen fremder Seitenaufrufe gelten erst nach dieser Zeit als Absturz (andere Tabs lesen evtl. gleichzeitig). */
+const CRASH_AFTER_MS = 10_000;
 
-export function fileHandleReadBlocked(): boolean {
+interface GuardMark {
+  session: string;
+  t: number;
+}
+
+/** True, wenn ein früherer Seitenaufruf beim Lesen dieses Eintrags abgestürzt ist. */
+export function handleReadBlocked(key: string): boolean {
   try {
-    return localStorage.getItem(GUARD_KEY) === 'pending';
+    const raw = localStorage.getItem(GUARD_PREFIX + key);
+    if (!raw) return false;
+    const mark = JSON.parse(raw) as GuardMark;
+    return mark.session !== PAGE_SESSION && Date.now() - mark.t > CRASH_AFTER_MS;
   } catch {
     return false;
   }
 }
 
-function setGuard(on: boolean) {
+function setGuard(key: string, on: boolean) {
   try {
-    if (on) localStorage.setItem(GUARD_KEY, 'pending');
-    else localStorage.removeItem(GUARD_KEY);
+    if (on) localStorage.setItem(GUARD_PREFIX + key, JSON.stringify({ session: PAGE_SESSION, t: Date.now() } satisfies GuardMark));
+    else localStorage.removeItem(GUARD_PREFIX + key);
   } catch {
     /* ignorieren */
   }
 }
 
-export async function getLinkedFile(projectId: ID): Promise<LinkedFile | null> {
-  if (!fileBackupSupported()) return null;
-  if (fileHandleReadBlocked()) {
-    // vorheriger Leseversuch ist abgestürzt → Verknüpfung verwerfen
-    await del(projectId, handles()).catch(() => undefined);
-    setGuard(false);
-    throw new Error('Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen.');
+/** Liest ein Handle mit Schutz vor Absturzschleifen. */
+async function guardedGet<T>(key: string, message: string): Promise<T | null> {
+  if (handleReadBlocked(key)) {
+    await del(key, handles()).catch(() => undefined);
+    setGuard(key, false);
+    throw new Error(message);
   }
-  setGuard(true);
+  setGuard(key, true);
   try {
-    const handle = await get<FileHandle>(projectId, handles());
-    return handle ? { handle, name: handle.name } : null;
+    return ((await get<T>(key, handles())) as T | undefined) ?? null;
   } catch {
     return null;
   } finally {
-    setGuard(false);
+    setGuard(key, false);
   }
+}
+
+export async function getLinkedFile(projectId: ID): Promise<LinkedFile | null> {
+  if (!fileBackupSupported()) return null;
+  const handle = await guardedGet<FileHandle>(
+    projectId,
+    'Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen.',
+  );
+  return handle ? { handle, name: handle.name } : null;
 }
 
 /** Fragt nach einem Speicherort und verknüpft ihn mit dem Projekt. Muss aus einem Klick heraus aufgerufen werden. */
@@ -132,21 +152,9 @@ export function folderAccessSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 }
 
-/** Liest ein gespeichertes Handle – mit demselben Schutz vor Absturzschleifen wie oben. */
+/** Liest ein gespeichertes Handle – mit Schutz vor Absturzschleifen. */
 export async function getStoredHandle<T>(key: string): Promise<T | null> {
-  if (fileHandleReadBlocked()) {
-    await del(key, handles()).catch(() => undefined);
-    setGuard(false);
-    throw new Error('Die Verknüpfung konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen.');
-  }
-  setGuard(true);
-  try {
-    return ((await get<T>(key, handles())) as T | undefined) ?? null;
-  } catch {
-    return null;
-  } finally {
-    setGuard(false);
-  }
+  return guardedGet<T>(key, 'Die Verknüpfung zum gemeinsamen Ordner konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen.');
 }
 
 export async function storeHandle(key: string, handle: unknown): Promise<void> {

@@ -12,6 +12,7 @@ import { CooccurrenceView } from '../views/CooccurrenceView';
 import { CodeMapView } from '../views/CodeMapView';
 import { SearchView } from '../views/SearchView';
 import { MemosView } from '../views/MemosView';
+import { AgreementView } from '../views/AgreementView';
 import { MenuHost } from '../common/Menu';
 
 function MainView() {
@@ -33,6 +34,8 @@ function MainView() {
       return <SearchView />;
     case 'memos':
       return <MemosView />;
+    case 'agreement':
+      return <AgreementView />;
   }
 }
 

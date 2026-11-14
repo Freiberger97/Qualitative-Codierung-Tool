@@ -1,6 +1,7 @@
 import type { ID, Project } from './types';
 import { createEmptyProject, addCode, addDocument, addDocumentGroup } from './projectOps';
 import { addSegment } from './segments';
+import { ensureCoder } from './coders';
 
 /** Fiktive Beispieldaten zum Ausprobieren. */
 
@@ -193,8 +194,48 @@ const CODINGS: Record<string, [string, string][]> = {
   ],
 };
 
-export function createSampleProject(): Project {
-  const p = createEmptyProject('Beispiel: Erleben von Homeoffice');
+/**
+ * Unabhängige Zweitcodierung von Interview A und B durch eine zweite Person –
+ * mit typischen Abweichungen (andere Segmentgrenzen, andere Subcodes,
+ * ausgelassene und zusätzliche Stellen).
+ */
+const SECOND_CODINGS: Record<string, [string, string][]> = {
+  A: [
+    ['Flexible Zeiteinteilung', 'Ich kann mir den Tag so einteilen, wie es für die Familie passt.'],
+    ['Familie & Haushalt', 'Wenn ich nachmittags zwei Stunden für die Kinder brauche, arbeite ich das abends nach.'],
+    ['Räumliche Trennung', 'Der Laptop steht im Wohnzimmer, weil wir kein Arbeitszimmer haben.'],
+    [
+      'Entgrenzung / Mehrarbeit',
+      'Abends sehe ich dann das Postfach und denke, ich beantworte nur noch schnell zwei Mails – und plötzlich ist es elf Uhr. Am Anfang habe ich fast jeden Tag zwei, drei Stunden mehr gearbeitet, ohne es zu merken.',
+    ],
+    ['Routinen & Rituale', 'Morgens gehe ich einmal um den Block, so als würde ich ins Büro fahren, und um 18 Uhr klappe ich den Laptop zu und stelle ihn in den Schrank.'],
+    ['Kontakt zum Team', 'Früher hat man in der Kaffeeküche mitbekommen, was los ist. Jetzt ist jede Kommunikation geplant, man hat Termine, Videocalls, aber dieser informelle Austausch ist weg.'],
+    ['Isolation', 'Manchmal fühle ich mich schon ziemlich allein mit meinen Aufgaben.'],
+    ['Vertrauensbasierte Führung', 'Sie vertraut uns, es gibt keine Kontrolle über Online-Status oder so. Wir haben einmal pro Woche ein kurzes Gespräch, und ansonsten zählt das Ergebnis.'],
+    ['Ständige Erreichbarkeit', 'Teams ist immer offen, das Handy auch, und wenn eine Nachricht kommt, erwartet man irgendwie eine schnelle Antwort.'],
+    ['Ständige Erreichbarkeit', 'Selbst im Urlaub habe ich ab und zu reingeschaut.'],
+    ['ambivalent', 'Gemischt. Ich möchte die Flexibilität nicht mehr missen, aber ich würde mir wünschen, zwei Tage pro Woche wieder im Büro zu sein'],
+    ['Isolation', 'dieser informelle Austausch ist weg'],
+  ],
+  B: [
+    ['Technische Ausstattung', 'Wir hatten anfangs nicht einmal Laptops für alle, ich habe die ersten Wochen mit meinem privaten Rechner gearbeitet.'],
+    ['Technische Ausstattung', 'ich habe einen zweiten Bildschirm und einen ordentlichen Stuhl bekommen.'],
+    ['Räumliche Trennung', 'Ich habe das Glück, dass das Zimmer meines Sohnes frei geworden ist. Das ist jetzt mein Büro. Wenn ich die Tür zumache, ist Feierabend.'],
+    ['Selbstorganisation', 'Ich mache mir jeden Morgen eine Liste und hake ab, das gibt mir Struktur.'],
+    ['Selbstorganisation', 'Ich arbeite konzentrierter.'],
+    ['Bewegungsmangel', 'Die Bewegung. Früher bin ich mit dem Fahrrad zur Arbeit gefahren, jetzt sitze ich manchmal acht Stunden am Stück.'],
+    ['Pausen & Bewegung', 'mittags eine halbe Stunde spazieren zu gehen, das ist meine feste Pause.'],
+    ['Kontrolle / Misstrauen', 'Der ruft dann schon mal an und fragt, woran man gerade sitzt. Das fühlt sich an wie Misstrauen.'],
+    ['Kontakt zum Team', 'Mit zwei Kollegen telefoniere ich fast täglich, das ist eher besser geworden als vorher, weil wir uns bewusst austauschen.'],
+    ['positiv', 'Ich möchte auf jeden Fall im Homeoffice bleiben, das ist für mich ein großer Gewinn an Lebensqualität.'],
+  ],
+};
+
+export const SAMPLE_CODER_A = { id: 'beispiel-lena', name: 'Lena (Erstcodierung)' };
+export const SAMPLE_CODER_B = { id: 'beispiel-jonas', name: 'Jonas (Zweitcodierung)' };
+
+export function createSampleProject(opts: { secondCoder?: boolean } = {}): Project {
+  const p = createEmptyProject(opts.secondCoder ? 'Beispiel: Intercoder-Übung Homeoffice' : 'Beispiel: Erleben von Homeoffice');
   p.memo =
     'Forschungsfrage: Wie erleben Beschäftigte die Arbeit im Homeoffice, und welche Strategien entwickeln sie im Umgang mit Belastungen?\n\nMethode: inhaltlich strukturierende qualitative Inhaltsanalyse (deduktiv-induktive Kategorienbildung).';
   const byName = new Map<string, ID>();
@@ -227,14 +268,23 @@ export function createSampleProject(): Project {
   p.documents[docs.C].variables = { Alter: '24', Branche: 'Marketing' };
   p.documents[docs.A].memo = 'Sehr reflektierte Interviewpartnerin, betont mehrfach die Vereinbarkeit mit der Familie.';
 
-  for (const [key, list] of Object.entries(CODINGS)) {
-    const doc = p.documents[docs[key]];
-    for (const [codeName, phrase] of list) {
-      const start = doc.text.indexOf(phrase);
-      const codeId = byName.get(codeName);
-      if (start < 0 || !codeId) continue;
-      addSegment(p.segments, doc.id, codeId, start, start + phrase.length);
+  const coderA = opts.secondCoder ? ensureCoder(p, SAMPLE_CODER_A).id : undefined;
+  const apply = (codings: Record<string, [string, string][]>, coderId?: string) => {
+    for (const [key, list] of Object.entries(codings)) {
+      const doc = p.documents[docs[key]];
+      for (const [codeName, phrase] of list) {
+        const start = doc.text.indexOf(phrase);
+        const codeId = byName.get(codeName);
+        if (start < 0 || !codeId) continue;
+        addSegment(p.segments, doc.id, codeId, start, start + phrase.length, '', coderId);
+      }
     }
+  };
+  apply(CODINGS, coderA);
+  if (opts.secondCoder) {
+    apply(SECOND_CODINGS, ensureCoder(p, SAMPLE_CODER_B).id);
+    p.memo +=
+      '\n\nIntercoder-Übung: Interview A und B wurden von Lena und Jonas unabhängig codiert. Ansicht „Intercoder“ öffnen, um die Übereinstimmung zu prüfen und Abweichungen zu besprechen.';
   }
   const seg = Object.values(p.segments).find((s) => s.codeId === byName.get('Kontrolle / Misstrauen'));
   if (seg) seg.comment = 'Kontrastfall zu Interview A – Führungsstil als zentrale Ressource?';

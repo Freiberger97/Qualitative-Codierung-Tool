@@ -5,17 +5,18 @@ import { getDescendantIds, getPath } from '../../model/codeTree';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered, sortedGroups, sortedDocuments } from '../../model/projectOps';
 import { useStore, setRetrieval, select, showSegment, toast } from '../../store/store';
-import { useProject, codePreorder, treeIndex, useFrequencies } from '../../store/derived';
+import { useViewProject, codePreorder, treeIndex, useFrequencies } from '../../store/derived';
 import * as A from '../../store/actions';
 import { segmentsCsv, segmentsHtml } from '../../io/exportCodebook';
 import { downloadText, safeFilename, copyToClipboard } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
+import { CoderBadge } from '../collab/CoderMenu';
 
 type GroupBy = 'code' | 'document';
 
 /** Liste der codierten Segmente (Retrieval) mit Filtern nach Codes, Dokumenten und Variablen. */
 export function RetrievalView() {
-  const project = useProject();
+  const project = useViewProject();
   const freqs = useFrequencies();
   const filter = useStore((s) => s.retrieval);
   const selection = useStore((s) => s.selection);
@@ -120,6 +121,7 @@ export function RetrievalView() {
     ? codeRows.filter((r) => r.code.name.toLowerCase().includes(codeQuery.trim().toLowerCase()))
     : codeRows;
 
+  const multiCoder = new Set(results.map((s) => s.coderId ?? '')).size > 1;
   let lastGroup: string | null = null;
 
   return (
@@ -329,6 +331,7 @@ export function RetrievalView() {
                         <span className="muted">
                           {d.name}, {paragraphLabel(parasOf(d.id), s.start, s.end)}
                         </span>
+                        {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}
                         <span className="seg-actions">
                           <button
                             className="icon-btn small"

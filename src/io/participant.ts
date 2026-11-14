@@ -28,3 +28,23 @@ export function setParticipantName(name: string): Participant {
   }
   return p;
 }
+
+/**
+ * Identität für die Zuordnung von Codierungen. Existiert auch ohne Namen
+ * (dann wird später „Ohne Namen“ angezeigt, bis ein Name eingetragen ist).
+ */
+export function getCoderIdentity(): Participant {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Participant | null;
+    if (p?.id) return { id: p.id, name: p.name ?? '' };
+  } catch {
+    /* ignorieren */
+  }
+  const fresh: Participant = { id: uid().replace(/-/g, '').slice(0, 12), name: '' };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(fresh));
+  } catch {
+    /* ignorieren */
+  }
+  return fresh;
+}

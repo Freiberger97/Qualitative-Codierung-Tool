@@ -25,13 +25,14 @@ import { getAncestors, getChildren } from '../../model/codeTree';
 import { clipText, overlaps, paragraphLabel, splitParagraphs } from '../../model/segments';
 import { wordCount } from '../../model/stats';
 import { useStore, select, showSegment, openDocument, setView } from '../../store/store';
-import { useProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
+import { useProject, useViewProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
 import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { openColorMenu } from '../codes/ColorMenu';
 import { editDocumentText } from '../documents/DocumentPanel';
 import { promptDialog } from '../common/modal';
 import { showShortcuts } from '../layout/Shortcuts';
+import { CoderBadge } from '../collab/CoderMenu';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -93,7 +94,7 @@ function NameInput({ value, onCommit, className }: { value: string; onCommit: (v
 /* ------------------------------------------------------------------ */
 
 function CodeInspector({ id }: { id: ID }) {
-  const project = useProject();
+  const project = useViewProject();
   const freqs = useFrequencies();
   const code = project.codes[id];
   const f = freqs.get(id);
@@ -135,6 +136,12 @@ function CodeInspector({ id }: { id: ID }) {
         />
         <NameInput value={code.name} onCommit={(v) => A.renameCode(id, v)} />
       </div>
+      {code.createdBy && project.coders?.[code.createdBy] && (
+        <div className="seg-coder-line">
+          <span className="muted small">angelegt von</span>
+          <CoderBadge project={project} id={code.createdBy} withName />
+        </div>
+      )}
       <div className="stats-row">
         <div>
           <strong>{f?.own ?? 0}</strong>
@@ -281,6 +288,12 @@ function SegmentInspector({ id }: { id: ID }) {
       <blockquote className="seg-quote" style={{ borderLeftColor: code.color }}>
         {doc.text.slice(seg.start, seg.end)}
       </blockquote>
+      <div className="seg-coder-line">
+        <CoderBadge project={project} id={seg.coderId} withName />
+        <span className="muted small">
+          {seg.createdAt ? new Date(seg.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+        </span>
+      </div>
       <button className="link small" onClick={() => showSegment(id)}>
         <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} Wörter
       </button>
@@ -334,7 +347,7 @@ function SegmentInspector({ id }: { id: ID }) {
 /* ------------------------------------------------------------------ */
 
 function DocumentInspector({ id }: { id: ID }) {
-  const project = useProject();
+  const project = useViewProject();
   const doc = project.documents[id];
   const segs = segmentsOfDocuments(project.segments).get(id) ?? [];
   const counts = new Map<ID, number>();

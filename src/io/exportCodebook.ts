@@ -3,6 +3,7 @@ import { preorder, getPath, buildIndex } from '../model/codeTree';
 import { codeFrequencies } from '../model/stats';
 import { paragraphLabel, splitParagraphs } from '../model/segments';
 import { toOutlineText, type OutlineSource } from '../model/outline';
+import { coderName } from '../model/coders';
 
 /** Export des Kategoriensystems / Codierleitfadens in verschiedenen Formaten. */
 
@@ -144,7 +145,7 @@ export function codebookOutline(project: Project, withDescription = false): stri
 
 export function segmentsCsv(project: Project, segments: Segment[]): string {
   const paraCache = new Map<ID, ReturnType<typeof splitParagraphs>>();
-  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Anfang', 'Ende']];
+  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Codiert von', 'Anfang', 'Ende']];
   for (const s of segments) {
     const d = project.documents[s.documentId];
     const c = project.codes[s.codeId];
@@ -158,6 +159,7 @@ export function segmentsCsv(project: Project, segments: Segment[]): string {
       getPath(project.codes, c.id, ' > '),
       d.text.slice(s.start, s.end),
       s.comment,
+      coderName(project, s.coderId),
       s.start,
       s.end,
     ]);

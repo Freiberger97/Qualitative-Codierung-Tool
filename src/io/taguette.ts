@@ -571,6 +571,7 @@ export function exportTaguette(SQL: SqlJsStatic, project: Project, separator = '
       }
     }
     if (project.documentGroups && Object.keys(project.documentGroups).length) lost.add('Dokumentgruppen');
+    if (new Set(Object.values(project.segments).map((x) => x.coderId ?? '')).size > 1) lost.add('Zuordnung zu codierenden Personen');
     return { bytes: db.export(), lost: Array.from(lost) };
   } finally {
     db.close();

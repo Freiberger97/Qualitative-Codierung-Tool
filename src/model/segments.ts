@@ -92,13 +92,17 @@ export function touchesOrOverlaps(a: { start: number; end: number }, b: { start:
   return a.start <= b.end && b.start <= a.end;
 }
 
-export function makeSegment(documentId: ID, codeId: ID, start: number, end: number, comment = ''): Segment {
-  return { id: uid(), documentId, codeId, start, end, comment, createdAt: nowIso() };
+export function makeSegment(documentId: ID, codeId: ID, start: number, end: number, comment = '', coderId?: ID): Segment {
+  const seg: Segment = { id: uid(), documentId, codeId, start, end, comment, createdAt: nowIso() };
+  if (coderId) seg.coderId = coderId;
+  return seg;
 }
 
 /**
  * Fügt ein codiertes Segment hinzu. Überlappt es mit einem bestehenden Segment
- * desselben Codes im selben Dokument, werden beide vereinigt (wie in MAXQDA).
+ * desselben Codes im selben Dokument UND derselben codierenden Person, werden
+ * beide vereinigt (wie in MAXQDA). Codierungen verschiedener Personen bleiben
+ * getrennt – sonst ließe sich die Intercoder-Übereinstimmung nicht bestimmen.
  * Mutiert `segments` (Immer-Draft-tauglich) und gibt die ID des Ergebnis-Segments zurück.
  */
 export function addSegment(
@@ -108,13 +112,18 @@ export function addSegment(
   start: number,
   end: number,
   comment = '',
+  coderId?: ID,
 ): ID | null {
   if (end <= start) return null;
   const same = Object.values(segments).filter(
-    (s) => s.documentId === documentId && s.codeId === codeId && touchesOrOverlaps(s, { start, end }),
+    (s) =>
+      s.documentId === documentId &&
+      s.codeId === codeId &&
+      (s.coderId ?? '') === (coderId ?? '') &&
+      touchesOrOverlaps(s, { start, end }),
   );
   if (same.length === 0) {
-    const seg = makeSegment(documentId, codeId, start, end, comment);
+    const seg = makeSegment(documentId, codeId, start, end, comment, coderId);
     segments[seg.id] = seg;
     return seg.id;
   }
@@ -136,11 +145,11 @@ export function addSegment(
   return keep.id;
 }
 
-/** Vereinigt überlappende Segmente desselben Codes (z. B. nach dem Zusammenführen von Codes). */
+/** Vereinigt überlappende Segmente desselben Codes und derselben Person (z. B. nach dem Zusammenführen von Codes). */
 export function normalizeSegments(segments: Record<ID, Segment>): void {
   const groups = new Map<string, Segment[]>();
   for (const s of Object.values(segments)) {
-    const k = `${s.documentId}|${s.codeId}`;
+    const k = `${s.documentId}|${s.codeId}|${s.coderId ?? ''}`;
     let arr = groups.get(k);
     if (!arr) groups.set(k, (arr = []));
     arr.push(s);

@@ -1,9 +1,11 @@
 import type { Code, ID } from '../model/types';
 import { nowIso } from '../model/ids';
 import { nextRootColor } from '../model/colors';
+import { ensureCoder, UNASSIGNED } from '../model/coders';
+import { getCoderIdentity, setParticipantName } from '../io/participant';
 import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
-import { addSegment, adjustSegmentsForEdit, clipText, paragraphLabel, splitParagraphs, trimRange } from '../model/segments';
+import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { update, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
 import { choiceDialog, confirmDialog } from '../components/common/modal';
@@ -29,6 +31,7 @@ export function createCode(opts: { parentId?: ID | null; index?: number; name?: 
   update(
     `Code „${code.name}“ erstellt`,
     (p) => {
+      code.createdBy = ensureCoder(p, getCoderIdentity()).id;
       tree.placeCode(p.codes, code, code.parentId, opts.index);
       id = code.id;
     },
@@ -322,7 +325,8 @@ export function applyCode(codeId: ID, range?: { documentId: ID; start: number; e
   if (end <= start) return null;
   let segId: ID | null = null;
   update(`„${code.name}“ codiert`, (d) => {
-    segId = addSegment(d.segments, doc.id, codeId, start, end);
+    const me = ensureCoder(d, getCoderIdentity()).id;
+    segId = addSegment(d.segments, doc.id, codeId, start, end, '', me);
   });
   pushRecentCode(codeId);
   if (!range) {
@@ -345,11 +349,12 @@ export function createCodeAndApply(name: string, parentId: ID | null): ID | null
   let id: ID | null = null;
   update(`Code „${n}“ erstellt und codiert`, (p) => {
     const c = ops.addCode(p, { name: n, parentId });
+    p.codes[c.id].createdBy = ensureCoder(p, getCoderIdentity()).id;
     id = c.id;
     if (sel) {
       const doc = p.documents[sel.documentId];
       const [s, e] = trimRange(doc.text, sel.start, sel.end);
-      if (e > s) addSegment(p.segments, doc.id, c.id, s, e);
+      if (e > s) addSegment(p.segments, doc.id, c.id, s, e, '', p.codes[c.id].createdBy);
     }
   });
   if (id) {
@@ -390,7 +395,7 @@ export async function changeSegmentCode(id: ID) {
   update('Segment umcodiert', (p) => {
     const s = p.segments[id];
     delete p.segments[id];
-    newId = addSegment(p.segments, s.documentId, target, s.start, s.end, s.comment);
+    newId = addSegment(p.segments, s.documentId, target, s.start, s.end, s.comment, s.coderId);
   });
   if (newId) select({ kind: 'segment', id: newId });
 }
@@ -450,7 +455,7 @@ export function applyCodeToRanges(codeId: ID, ranges: { documentId: ID; start: n
       const doc = p.documents[r.documentId];
       if (!doc) continue;
       const [s, e] = trimRange(doc.text, r.start, r.end);
-      if (e > s && addSegment(p.segments, doc.id, codeId, s, e)) n++;
+      if (e > s && addSegment(p.segments, doc.id, codeId, s, e, '', ensureCoder(p, getCoderIdentity()).id)) n++;
     }
   });
   pushRecentCode(codeId);
@@ -609,4 +614,52 @@ export function setProjectMemo(memo: string) {
     },
     { coalesceKey: 'project:memo' },
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Codierende Personen                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Setzt den eigenen Namen (für alle Projekte in diesem Browser) und aktualisiert ihn im Projekt. */
+export function setMyName(name: string) {
+  const me = setParticipantName(name);
+  if (project()?.coders?.[me.id] && project().coders[me.id].name !== me.name)
+    update('Name geändert', (p) => {
+      ensureCoder(p, me);
+    });
+}
+
+/** Ordnet Codierungen einer Person (oder ohne Zuordnung) einer anderen Person zu. */
+export function reassignCodings(fromCoder: ID, toCoder: ID) {
+  const target = toCoder === UNASSIGNED ? undefined : toCoder;
+  let n = 0;
+  update('Codierungen neu zugeordnet', (p) => {
+    for (const s of Object.values(p.segments)) {
+      if ((s.coderId ?? UNASSIGNED) !== fromCoder) continue;
+      if (target) s.coderId = target;
+      else delete s.coderId;
+      n++;
+    }
+    normalizeSegments(p.segments);
+  });
+  toast(`${n} Codierung(en) neu zugeordnet`, 'success', { undo: true });
+}
+
+/**
+ * Konsensbildung: Übernimmt ein Segment für eine andere Person. Deren
+ * überlappende Codierungen desselben Codes werden dabei ersetzt (Grenzen angleichen).
+ */
+export function copySegmentToCoder(segmentId: ID, coderId: ID) {
+  const s = project().segments[segmentId];
+  if (!s) return;
+  const target = coderId === UNASSIGNED ? undefined : coderId;
+  update('Codierung für andere Person übernommen', (p) => {
+    for (const o of Object.values(p.segments)) {
+      if (o.documentId === s.documentId && o.codeId === s.codeId && (o.coderId ?? '') === (target ?? '') && o.start < s.end && s.start < o.end)
+        delete p.segments[o.id];
+    }
+    const seg = makeSegment(s.documentId, s.codeId, s.start, s.end, s.comment, target);
+    p.segments[seg.id] = seg;
+  });
+  toast('Codierung übernommen', 'success', { undo: true });
 }
