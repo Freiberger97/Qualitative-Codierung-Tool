@@ -6,7 +6,7 @@ import { choiceDialog } from '../common/modal';
 import { uid } from '../../model/ids';
 import { readTaguetteFile } from './TaguetteImport';
 import { withUnlock } from '../security/unlock';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 export const IMPORT_ACCEPT = `${PROJECT_ACCEPT},.sqlite3,.sqlite,.db`;
 
@@ -26,7 +26,7 @@ export async function importProjectInteractive(file?: File): Promise<boolean> {
     if (existing) {
       const choice = await choiceDialog<'replace' | 'copy'>(
         t("Projekt existiert bereits"),
-        t("„{0}“ ist bereits in diesem Browser gespeichert (zuletzt geändert {1}).", [existing.name, new Date(existing.updatedAt).toLocaleString('de-DE')]),
+        t("„{0}“ ist bereits in diesem Browser gespeichert (zuletzt geändert {1}).", [existing.name, new Date(existing.updatedAt).toLocaleString(locale())]),
         [
           { value: 'copy', label: t("Als Kopie importieren"), description: t("Beide Versionen bleiben erhalten.") },
           { value: 'replace', label: t("Gespeicherte Version ersetzen"), description: t("Die Version im Browser wird überschrieben."), danger: true },

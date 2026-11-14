@@ -12,7 +12,7 @@ import type { Code, ID } from '../model/types';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { choiceDialog } from '../components/common/modal';
 import { uid } from '../model/ids';
-import { t } from '../i18n';
+import { t, getLang, setLang } from '../i18n';
 
 const project = () => useStore.getState().project!;
 const base = () => `${safeFilename(project().name)}_${dateStamp()}`;
@@ -124,4 +124,17 @@ export async function closeProjectSafely() {
     }
   }
   closeProject();
+}
+
+/** Sprache wechseln: vorher speichern, dann neu laden */
+export async function switchLanguage() {
+  const s = useStore.getState();
+  if (s.project && s.saveState !== 'saved') {
+    try {
+      await saveProject(s.project);
+    } catch {
+      /* Autospeicherung holt es nach */
+    }
+  }
+  setLang(getLang() === 'de' ? 'en' : 'de');
 }

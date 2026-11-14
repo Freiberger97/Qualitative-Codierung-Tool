@@ -19,7 +19,7 @@ import { getParticipant } from '../../io/participant';
 import { setMyName } from '../../store/actions';
 import type { DirLike, FolderProject } from '../../io/folderSync';
 import { relativeTime } from '../layout/BackupDialog';
-import { t as tr } from '../../i18n';
+import { t as tr, locale } from '../../i18n';
 
 function NameField({ onSaved }: { onSaved?: () => void }) {
   const [name, setName] = useState(getParticipant()?.name ?? '');
@@ -146,7 +146,7 @@ function ChooseProject({ projects, close }: { projects: FolderProject[]; close: 
               <strong>{p.name}</strong>
               <span>
                 {p.files.map((f) => f.participantName).join(', ')} {tr("· zuletzt geändert")}{' '}
-                {new Date(p.files[0].lastModified).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
+                {new Date(p.files[0].lastModified).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}
               </span>
             </button>
           ))}

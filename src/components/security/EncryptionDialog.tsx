@@ -9,7 +9,7 @@ import { unlockDialog } from './unlock';
 import { syncFolderNow } from '../../store/folderService';
 import { syncNow } from '../../store/driveService';
 import { runBackup } from '../../store/backupService';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 export const MIN_PASSWORD = 10;
 
@@ -142,7 +142,7 @@ function EncryptionBody({ close }: { close: () => void }) {
         ) : (
           <>
             <p className="enc-status on">
-              <ShieldCheck size={16} /> {t("Verschlüsselt seit")}{' '} {new Date(enc.since).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.
+              <ShieldCheck size={16} /> {t("Verschlüsselt seit")}{' '} {new Date(enc.since).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}.
             </p>
             <p className="small">
               {keyState === 'remembered' && 'Der Schlüssel ist auf diesem Gerät gespeichert; Abgleich und Sicherungen laufen ohne erneute Eingabe.'}

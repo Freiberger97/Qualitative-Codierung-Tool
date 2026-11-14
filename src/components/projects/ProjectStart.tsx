@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download } from 'lucide-react';
+import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download, Languages } from 'lucide-react';
+import { switchLanguage } from '../../store/exportActions';
 import { installApp, useCanInstall } from '../../pwa';
 import type { ProjectMeta } from '../../model/types';
 import { deleteProject, listProjects, loadProject, saveProject } from '../../io/persistence';
@@ -12,11 +13,11 @@ import { showDriveDialog } from '../drive/DriveDialog';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { deleteAllBackups } from '../../io/backups';
 import { unlinkFile } from '../../io/fileBackup';
-import { t } from '../../i18n';
+import { t, locale, getLang } from '../../i18n';
 
 function formatDate(iso: string) {
   try {
-    return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }
@@ -77,6 +78,9 @@ export function ProjectStart() {
             <h1>{t("QualiCode")}</h1>
             <p>{t("Qualitative Inhaltsanalyse mit übersichtlichen, hierarchischen Codesystemen")}</p>
           </div>
+          <button className="lang-switch small" onClick={() => void switchLanguage()} title={getLang() === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}>
+            <Languages size={14} /> {getLang() === 'de' ? 'English' : 'Deutsch'}
+          </button>
           {canInstall && (
             <button className="install-btn" onClick={() => void installApp()} title={t("QualiCode als eigenes Programm installieren – startet dann auch ohne Internet")}>
               <Download size={15} /> {t("Als App installieren")}

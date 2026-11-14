@@ -8,7 +8,7 @@ import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, safeFilename } from '../../io/download';
 import { PALETTE } from '../../model/colors';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 interface Prefs {
   groupId: ID | '';
@@ -108,7 +108,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
       </div>
       <div className="view-scroll">
         <p className="muted small words-summary">
-          {total.toLocaleString('de-DE')} {t("Wörter gezählt ·")}{' '} {words.length.toLocaleString('de-DE')} {t("verschiedene · Klick auf ein Wort zeigt alle Stellen")}
+          {total.toLocaleString(locale())} {t("Wörter gezählt ·")}{' '} {words.length.toLocaleString(locale())} {t("verschiedene · Klick auf ein Wort zeigt alle Stellen")}
         </p>
         {words.length === 0 ? (
           <p className="muted words-summary">{t("Keine Wörter für diese Auswahl.")}</p>

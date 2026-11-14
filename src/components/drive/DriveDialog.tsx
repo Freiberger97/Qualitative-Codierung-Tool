@@ -40,7 +40,7 @@ import { DriveError, type DriveFileMeta, type DrivePermission } from '../../io/g
 import { copyToClipboard } from '../../io/download';
 import { relativeTime } from '../layout/BackupDialog';
 import { isFolderLinked, unlinkFolder } from '../../store/folderService';
-import { t as tr } from '../../i18n';
+import { t as tr, locale } from '../../i18n';
 
 /* ------------------------------------------------------------------ */
 /* Einrichtung                                                         */
@@ -435,7 +435,7 @@ export function OpenFromDrive({ onOpened }: { onOpened: () => void }) {
               <button className="drive-file-btn" disabled={busy} onClick={() => void open(f.id)}>
                 <strong>{f.name}</strong>
                 <span className="muted small">
-                  {f.owners?.[0]?.displayName ?? ''} {tr("· geändert")}{' '} {new Date(f.modifiedTime).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
+                  {f.owners?.[0]?.displayName ?? ''} {tr("· geändert")}{' '} {new Date(f.modifiedTime).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}
                 </span>
               </button>
             </li>

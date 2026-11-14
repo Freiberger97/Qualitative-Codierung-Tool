@@ -38,7 +38,7 @@ import { importDocumentsInteractive, newDocumentFromText, editDocumentText } fro
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
-import { t as tr } from '../../i18n';
+import { t as tr, locale } from '../../i18n';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -588,7 +588,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
           <div>
             <h2 title={doc.name}>{doc.name}</h2>
             <span className="muted small">
-              {paras.length} {tr("Absätze ·")}{' '} {words.toLocaleString('de-DE')} {tr("Wörter ·")}{' '} {docSegs.length} {tr("Codierungen")}
+              {paras.length} {tr("Absätze ·")}{' '} {words.toLocaleString(locale())} {tr("Wörter ·")}{' '} {docSegs.length} {tr("Codierungen")}
             </span>
           </div>
           <button

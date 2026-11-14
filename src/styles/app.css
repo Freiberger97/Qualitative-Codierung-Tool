@@ -3732,3 +3732,10 @@ button.save-state:hover {
     display: none;
   }
 }
+.start-header .lang-switch {
+  margin-left: auto;
+  align-self: center;
+}
+.start-header .lang-switch + .install-btn {
+  margin-left: 8px;
+}

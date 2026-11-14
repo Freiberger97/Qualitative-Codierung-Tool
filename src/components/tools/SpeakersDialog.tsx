@@ -5,7 +5,7 @@ import { useStore, update, updateSetting, setGlobalPref, toast } from '../../sto
 import * as A from '../../store/actions';
 import { openModal, ModalHeader } from '../common/modal';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 function SpeakersBody({ close }: { close: () => void }) {
   const project = useStore((s) => s.project)!;
@@ -72,7 +72,7 @@ function SpeakersBody({ close }: { close: () => void }) {
                     </td>
                     <td className="num">{s.documents}</td>
                     <td className="num">{s.contributions}</td>
-                    <td className="num">{s.words.toLocaleString('de-DE')}</td>
+                    <td className="num">{s.words.toLocaleString(locale())}</td>
                     <td>
                       <span className="row-gap-sm">
                         <button className="small" onClick={() => void codeSpeaker(s.label, true)} title={t("Neuen Code „Sprecher {0}“ anlegen und alle Beiträge codieren", [s.label])}>

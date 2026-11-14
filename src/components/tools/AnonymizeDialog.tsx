@@ -137,7 +137,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
                         }}
                       />
                       <span>
-                        <span className="tag">{s.kind}</span> {s.text} <span className="muted">({s.count}×) → {s.replace}</span>
+                        <span className="tag">{t(s.kind)}</span> {s.text} <span className="muted">({s.count}×) → {s.replace}</span>
                       </span>
                     </label>
                   ))}

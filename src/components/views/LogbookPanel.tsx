@@ -7,9 +7,9 @@ import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { CoderBadge } from '../collab/CoderMenu';
 import { downloadText, safeFilename } from '../../io/download';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
-const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export function sortedLog(project: Project): LogEntry[] {
   return Object.values(project.logbook ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
@@ -18,7 +18,7 @@ export function sortedLog(project: Project): LogEntry[] {
 function logMarkdown(project: Project, entries: LogEntry[]): string {
   const lines = [`# Projektlogbuch: ${project.name}`, ''];
   for (const e of [...entries].reverse()) {
-    lines.push(`## ${fmtDate(e.date)} · ${e.category}${e.authorId ? ` · ${coderName(project, e.authorId)}` : ''}`, '', e.text.trim(), '');
+    lines.push(`## ${fmtDate(e.date)} · ${t(e.category)}${e.authorId ? ` · ${coderName(project, e.authorId)}` : ''}`, '', e.text.trim(), '');
   }
   return lines.join('\n');
 }
@@ -27,7 +27,7 @@ function logHtml(project: Project, entries: LogEntry[]): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
   const rows = [...entries]
     .reverse()
-    .map((e) => `<tr><td>${fmtDate(e.date)}</td><td>${esc(e.category)}</td><td>${esc(e.authorId ? coderName(project, e.authorId) : '')}</td><td>${esc(e.text)}</td></tr>`)
+    .map((e) => `<tr><td>${fmtDate(e.date)}</td><td>${esc(t(e.category))}</td><td>${esc(e.authorId ? coderName(project, e.authorId) : '')}</td><td>${esc(e.text)}</td></tr>`)
     .join('\n');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Projektlogbuch</title><style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;margin:24px}table{border-collapse:collapse;width:100%}
@@ -63,7 +63,7 @@ export function LogbookPanel() {
             <option value="">{t("Alle Kategorien")}</option>
             {LOG_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {t(c)}
               </option>
             ))}
           </select>
@@ -97,7 +97,7 @@ export function LogbookPanel() {
                   <select value={e.category} onChange={(ev) => A.updateLogEntry(e.id, { category: ev.target.value as LogCategory })} aria-label={t("Kategorie")}>
                     {LOG_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {t(c)}
                       </option>
                     ))}
                   </select>

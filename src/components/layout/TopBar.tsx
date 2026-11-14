@@ -40,6 +40,7 @@ import {
   UserX,
   MessagesSquare,
   Filter,
+  Languages,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
@@ -69,7 +70,8 @@ import { promptDialog } from '../common/modal';
 import { showShortcuts } from './Shortcuts';
 import { exportTaguetteFile } from '../projects/TaguetteImport';
 import { importProjectInteractive } from '../projects/importProject';
-import { t as tr } from '../../i18n';
+import { t as tr, getLang } from '../../i18n';
+import { switchLanguage } from '../../store/exportActions';
 
 const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
   { id: 'document', label: tr("Codieren"), icon: <Highlighter size={15} />, title: tr("Dokumente lesen und codieren") },
@@ -361,6 +363,7 @@ export function TopBar() {
       { divider: true },
       ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),
       { label: tr("Tastenkürzel"), icon: <Keyboard size={15} />, onClick: showShortcuts },
+      { label: getLang() === 'de' ? 'English (switch language)' : 'Deutsch (Sprache wechseln)', icon: <Languages size={15} />, onClick: () => void switchLanguage() },
       { label: tr("Projekt schließen"), icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
     ];
     openMenuAt(el, items);

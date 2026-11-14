@@ -51,3 +51,6 @@ export function t(de: string, vars?: readonly unknown[]): string {
   const hit = catalogs[lang][de];
   return fill(hit === undefined || hit === '' ? de : hit, vars);
 }
+
+/** Gebietsschema für Datum und Zahlen */
+export const locale = () => (lang === 'de' ? 'de-DE' : 'en-GB');

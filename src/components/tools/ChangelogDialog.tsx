@@ -5,7 +5,7 @@ import { coderName } from '../../model/coders';
 import { useStore } from '../../store/store';
 import { openModal, ModalHeader } from '../common/modal';
 import { CoderBadge } from '../collab/CoderMenu';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 function ChangelogBody({ close }: { close: () => void }) {
   const project = useStore((s) => s.project)!;
@@ -40,13 +40,13 @@ function ChangelogBody({ close }: { close: () => void }) {
           <ol className="changelog-list">
             {list.map((e) => {
               const d = new Date(e.at);
-              const day = d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+              const day = d.toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
               const head = day !== lastDay ? <li className="changelog-day" key={`d-${day}`}>{day}</li> : null;
               lastDay = day;
               return [
                 head,
                 <li key={e.id} className="changelog-item">
-                  <span className="muted small time">{d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span className="muted small time">{d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span>
                   <CoderBadge project={project} id={e.by} withName />
                   <span className="what">
                     {e.label}

@@ -14,7 +14,7 @@ import {
 } from '../io/fileBackup';
 import { loadUiPref, saveUiPref, saveProject } from '../io/persistence';
 import { uid } from '../model/ids';
-import { t } from '../i18n';
+import { t, locale } from '../i18n';
 
 /**
  * Automatische Sicherung: Im eingestellten Intervall (Standard: jede Minute)
@@ -180,7 +180,7 @@ export async function restoreBackup(key: string) {
   }
   // aktuellen Stand vorher sichern
   await runBackup('before-restore', true);
-  const time = new Date(Number(key.split(':').pop())).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   replaceProject(`Sicherung vom ${time} wiederhergestellt`, backup);
   toast(t("Sicherung vom {0} wiederhergestellt", [time]), 'success', { undo: true });
 }
@@ -188,7 +188,7 @@ export async function restoreBackup(key: string) {
 export async function openBackupAsCopy(key: string) {
   const backup = await loadBackup(key);
   if (!backup) return;
-  const time = new Date(Number(key.split(':').pop())).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   backup.id = uid();
   backup.name = `${backup.name} (Sicherung ${time})`;
   await saveProject(backup);

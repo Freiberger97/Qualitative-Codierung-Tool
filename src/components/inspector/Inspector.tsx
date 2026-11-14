@@ -38,7 +38,7 @@ import { promptDialog } from '../common/modal';
 import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -371,7 +371,7 @@ function SegmentInspector({ id }: { id: ID }) {
       <div className="seg-coder-line">
         <CoderBadge project={project} id={seg.coderId} withName />
         <span className="muted small">
-          {seg.createdAt ? new Date(seg.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+          {seg.createdAt ? new Date(seg.createdAt).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''}
         </span>
       </div>
       <button className="link small" onClick={() => showSegment(id)}>
@@ -457,7 +457,7 @@ function DocumentInspector({ id }: { id: ID }) {
           <span>{t("Absätze")}</span>
         </div>
         <div>
-          <strong>{wordCount(doc.text).toLocaleString('de-DE')}</strong>
+          <strong>{wordCount(doc.text).toLocaleString(locale())}</strong>
           <span>{t("Wörter")}</span>
         </div>
         <div>

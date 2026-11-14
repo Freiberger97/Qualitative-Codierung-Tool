@@ -18,7 +18,7 @@ import { serializeProject } from '../../io/projectFile';
 import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
-import { t as tr } from '../../i18n';
+import { t as tr, locale } from '../../i18n';
 
 const REASON: Record<BackupInfo['reason'], string> = {
   auto: 'automatisch',
@@ -29,7 +29,7 @@ const REASON: Record<BackupInfo['reason'], string> = {
 };
 
 function fmtTime(t: number) {
-  return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 function dayLabel(t: number) {
@@ -39,7 +39,7 @@ function dayLabel(t: number) {
   y.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return 'Heute';
   if (d.toDateString() === y.toDateString()) return 'Gestern';
-  return d.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function fmtBytes(n: number) {
