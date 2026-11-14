@@ -176,7 +176,7 @@ export function ProjectStart() {
             <FileText size={18} />
             <div>
               <strong>Viele Formate</strong>
-              <span>Import von DOCX, RTF (z. B. f4transkript), TXT, Markdown und HTML.</span>
+              <span>Import von DOCX, PDF, RTF (z. B. f4transkript), TXT, Markdown und HTML.</span>
             </div>
           </div>
         </section>

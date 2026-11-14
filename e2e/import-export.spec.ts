@@ -7,13 +7,26 @@ const fixture = (f: string) => path.resolve('tests', 'fixtures', f);
 test('DOCX und RTF importieren', async ({ page }) => {
   const errors = collectErrors(page);
   await newProject(page);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle('Dokumente importieren (DOCX, RTF, TXT, MD, HTML)').click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
   await chooser.setFiles([fixture('interview_d.docx'), fixture('interview_e.rtf')]);
   await expect(page.locator('.doc-row')).toHaveCount(2);
   await page.locator('.doc-row', { hasText: 'interview_e' }).click();
   await expect(page.locator('.para').nth(1)).toContainText('„Gerne“, also überwiegend positiv.');
   await page.locator('.doc-row', { hasText: 'interview_d' }).click();
   await expect(page.locator('.para').nth(2)).toContainText('Größtenteils gut');
+  expect(errors).toEqual([]);
+});
+
+test('PDF importieren: Absätze, Silbentrennung, Kopf- und Fußzeilen', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(fixture('interview_f.pdf'));
+  await expect(page.locator('.doc-row', { hasText: 'interview_f' })).toBeVisible();
+  await expect(page.locator('.para')).toHaveCount(9);
+  await expect(page.locator('.para').first()).toContainText('I: Wie hat sich Ihre Arbeit seit dem Umzug ins Homeoffice verändert?');
+  await expect(page.locator('.para').nth(1)).toContainText('Arbeitszeitregelung nicht klar war');
+  await expect(page.locator('.doc-text')).not.toContainText('Interview F');
   expect(errors).toEqual([]);
 });
 

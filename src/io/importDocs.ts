@@ -1,9 +1,9 @@
 /**
- * Import von Textdokumenten (TXT, Markdown, DOCX, RTF, HTML) als Klartext.
+ * Import von Textdokumenten (TXT, Markdown, DOCX, RTF, HTML, PDF) als Klartext.
  * Jeder Absatz wird zu einer Zeile, damit Absatznummern stimmen.
  */
 
-export const DOCUMENT_ACCEPT = '.txt,.md,.markdown,.text,.docx,.rtf,.html,.htm,.csv';
+export const DOCUMENT_ACCEPT = '.txt,.md,.markdown,.text,.docx,.rtf,.html,.htm,.csv,.pdf';
 
 export interface ImportedDocument {
   name: string;
@@ -226,8 +226,13 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
     case 'htm':
       text = htmlToText(decodeText(buf));
       break;
-    case 'pdf':
-      throw new Error('PDF wird nicht direkt unterstützt. Bitte als DOCX oder TXT speichern.');
+    case 'pdf': {
+      const { pdfToText } = await import('./pdf');
+      text = (await pdfToText(buf)).text;
+      if (!text.trim())
+        throw new Error('Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln.');
+      break;
+    }
     default:
       text = decodeText(buf);
   }

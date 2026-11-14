@@ -75,6 +75,7 @@ Weitere Funktionen:
 - Hervorhebung im Text: alle Codes, nur der ausgewählte Code (inklusive Subcodes) oder keine.
 - Überlappende Codierungen desselben Codes werden automatisch zusammengefasst.
 - Segmente lassen sich kommentieren, einem anderen Code zuordnen, in ihren Grenzen anpassen und **als Ankerbeispiel** in die Codedefinition übernehmen.
+- **Gewichtung:** Im Detailbereich erhält ein Segment ein Gewicht von 0 bis 100, z. B. für Relevanz, Typikalität oder Ausprägung (wie in MAXQDA). Die Segmentliste filtert nach Mindestgewicht und sortiert nach Gewicht. So finden Sie die prägnantesten Stellen für Ankerbeispiele oder Zitate.
 
 ### Codierleitfaden (Codebuch)
 
@@ -84,7 +85,8 @@ Weitere Funktionen:
 
 ### Auswertung
 
-- **Segmente** (Retrieval): alle codierten Textstellen nach Codes, Dokumenten und Dokumentvariablen filtern, nach Code oder Dokument gruppieren, als CSV oder HTML exportieren.
+- **Segmente** (Retrieval): alle codierten Textstellen nach Codes, Dokumenten, Dokumentvariablen und Gewicht filtern, nach Code, Dokument oder Gewicht ordnen, als CSV oder HTML exportieren.
+- **Themenmatrix** (Ansicht *Themen*): Fälle × Kategorien nach Kuckartz. Zu jeder Zelle schreiben Sie eine **thematische Fallzusammenfassung**; die codierten Stellen stehen beim Schreiben daneben. Die Spalte *Fall gesamt* nimmt die fallbezogene Gesamtzusammenfassung auf und zeigt dabei die übrigen Zusammenfassungen des Falls. Spalten wählen Sie über *Kategorien …* (Hauptkategorien, Ebene 2 oder einzeln), die Fälle optional nach Dokumentgruppe. Mit den Pfeiltasten wechseln Sie zwischen den Zellen, *Fundstellen anhängen* ergänzt die Absatzangaben. Export als CSV/Excel (mit Dokumentvariablen) oder als Word-Tabelle im Querformat, etwa für fallübergreifende Vergleiche und Typenbildung.
 - **Code-Matrix:** Häufigkeiten je Code und Dokument, Dokumentgruppe oder Variablenausprägung (z. B. Alter, Branche). Anzeige als Anzahl, Zeilen- oder Spaltenprozent oder ja/nein. Ein Klick auf eine Zelle zeigt die Segmente.
 - **Überschneidungen:** Code-Relationen (überlappende Segmente oder gleicher Absatz) als Heatmap. Ein Klick auf eine Zelle zeigt die betreffenden Stellen.
 - **Code-Landkarte:** das Kategoriensystem als Baumdiagramm mit Häufigkeiten, als SVG exportierbar (z. B. für die Abschlussarbeit).
@@ -106,12 +108,13 @@ Weitere Funktionen:
 
 ### Dokumente und Daten
 
-- Import von **DOCX, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML** oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen.
+- Import von **DOCX, PDF, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML** oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen.
+- **PDF:** Der Text wird mit pdf.js ausgelesen (erst beim ersten PDF geladen, danach auch offline). Weil PDF keine Absätze kennt, setzt QualiCode sie aus dem Layout wieder zusammen: Zeilen werden verbunden, Silbentrennungen am Zeilenende aufgelöst (`Arbeits-` + `zeit` → `Arbeitszeit`, `Online-` + `Status` bleibt `Online-Status`). Seitenzahlen und Kopf- oder Fußzeilen, die sich auf vielen Seiten wiederholen, werden entfernt. Ein neuer Absatz beginnt bei größerem Zeilenabstand, bei einer kurzen Zeile am Satzende, bei Einzug, bei Sprecherkennungen (`I:`, `B:`, `Name:`) und nach f4-Zeitmarken (`#00:01:23-4#`). Gescannte PDFs ohne Textebene müssen vorher per Texterkennung (OCR) umgewandelt werden. Prüfen Sie importierte PDFs kurz; der Text lässt sich vor dem Codieren noch bearbeiten.
 - Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale).
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
 - Automatische Speicherung im Browser sowie Sicherung als **Projektdatei** (`.qcproj`).
-- **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos und Variablen. Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner.
+- **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos und Variablen. Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner. Gewichte und Fallzusammenfassungen sieht der Standard nicht vor; sie bleiben in der `.qcproj`-Datei und lassen sich als Tabelle exportieren.
 
 ### Automatische Sicherung (jede Minute)
 
@@ -128,7 +131,7 @@ Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede M
 
 - **Import** über „Datei öffnen“. Enthält die Datei mehrere Projekte, wählen Sie eines aus. Tags mit Trennzeichen werden zur Hierarchie, z. B. wird `Arbeit.Zeit` zum Subcode „Zeit“ unter „Arbeit“. Wählbar sind Punkt, `/`, `::` oder „flach“. Tag-Beschreibungen werden zu Definitionen, Dokumentbeschreibungen zu Memos.
 - **Export** über *Projektmenü → Als Taguette-Projekt exportieren*. Die Datei öffnen Sie in Taguette über „Import project“. Codes werden zu Tag-Pfaden. Definition, Ankerbeispiele, Kodierregeln und Memo landen in der Tag-Beschreibung. Mehrere Codes auf genau demselben Textbereich ergeben eine Markierung mit mehreren Tags.
-- Taguette kennt keine Codefarben, Segmentkommentare, Dokumentgruppen oder Variablen. Diese Angaben gehen beim Export verloren; QualiCode weist darauf hin.
+- Taguette kennt keine Codefarben, Segmentkommentare, Gewichte, Fallzusammenfassungen, Dokumentgruppen oder Variablen. Diese Angaben gehen beim Export verloren; QualiCode weist darauf hin.
 - Technischer Hintergrund: Taguette speichert Markierungen als UTF-8-Byte-Positionen im HTML-Text. QualiCode rechnet diese exakt in Zeichenpositionen um. Geprüft ist das mit einer von Taguette 1.5.2 erzeugten Datei; außerdem wurden mit Taguettes eigenem Importcode erzeugte Dateien gegengeprüft (siehe `scripts/`).
 
 ### Gemeinsamer Ordner (Nextcloud, Seafile, Syncthing …)
@@ -204,15 +207,16 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 
 - Codesystem per Tastatur anlegen, Drag & Drop, Zusammenführen, Gliederung einfügen, Mehrfachauswahl mit Sammelaktionen
 - Codieren, alle Ansichten, Suche und Autocodierung
-- Import und Export: DOCX, RTF, Taguette, REFI-QDA
+- Import und Export: DOCX, RTF, PDF, Taguette, REFI-QDA
+- Themenmatrix (Zusammenfassungen schreiben, Navigation, Export) und Gewichtung
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
-- Produktionsversion: Manifest, Symbole, Service Worker und Start ohne Netz
+- Produktionsversion: Manifest, Symbole, Service Worker, Start ohne Netz und PDF-Import offline
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
-Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
+Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
 
 Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
 
@@ -228,6 +232,7 @@ src/
                 Statistik, Gliederungs-Parser, Textsuche, Beispielprojekt
   model/merge.ts  Drei-Wege-Zusammenführung für die Synchronisation
   model/agreement.ts  Intercoder-Übereinstimmung (Segmente, Absätze, Dokumente; Kappa)
+  model/summaries.ts  Themenmatrix: Fallzusammenfassungen je Fall und Kategorie
   io/           Speicherung (IndexedDB), Sicherungspunkte, Sicherungsdatei, Projektdatei,
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
@@ -238,20 +243,23 @@ src/
     codes/      Codesystem-Baum, Gliederungsimport, Farben, Kontextmenü
     viewer/     Dokument-Browser, Codierstreifen, Schnellcodier-Fenster
     inspector/  Detailbereich für Code, Segment, Dokument und Projekt
-    views/      Codebuch, Segmente, Matrix, Überschneidungen, Landkarte, Suche, Memos
+    views/      Codebuch, Segmente, Matrix, Themenmatrix, Überschneidungen, Landkarte,
+                Suche, Memos, Intercoder
     drive/      Google-Drive-Dialog (Einrichtung, Teilen, Öffnen)
     collab/     Dialog „Gemeinsamer Ordner“, Kürzel/Personenmenü
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
                 Zusammenführung, Synchronisation (simuliertes Drive und
                 simulierter gemeinsamer Ordner)
-scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole
+scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole,
+                PDF-Testdatei
 e2e/            Browser-Tests (Playwright)
 ```
 
 ### Datenmodell
 
 - `Code`: `parentId` und `order` bilden den Baum. Dazu kommen Farbe, Definition, Ankerbeispiele, Kodierregeln und Memo.
-- `Segment`: eine Codierung (Dokument, Code, Start, Ende, Kommentar, codierende Person). Die Positionen sind Zeichenindizes im Klartext, ein Absatz entspricht einer Zeile.
+- `Segment`: eine Codierung (Dokument, Code, Start, Ende, Kommentar, codierende Person, optional Gewicht 0–100). Die Positionen sind Zeichenindizes im Klartext, ein Absatz entspricht einer Zeile.
 - `QDocument`: Klartext, Gruppe, Memo und Variablen.
+- `CaseSummary`: Zelle der Themenmatrix (Dokument × Code bzw. `null` für „Fall gesamt“), Schlüssel `dokument|code`.
 
 Alle Änderungen laufen über `update(label, recipe)` im Store. Daraus entsteht ein Undo-Schritt, und das Projekt wird verzögert automatisch gespeichert.

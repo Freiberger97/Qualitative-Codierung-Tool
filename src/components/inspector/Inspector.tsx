@@ -611,7 +611,7 @@ function ProjectInspector() {
         <h3>So geht's</h3>
         <ol>
           <li>
-            <strong>Dokumente importieren</strong> – links oben (DOCX, RTF, TXT …) oder per Drag & Drop.
+            <strong>Dokumente importieren</strong> – links oben (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.
           </li>
           <li>
             <strong>Codesystem aufbauen</strong> – <kbd>+</kbd> klicken, Namen tippen, <kbd>Enter</kbd> für den nächsten Code,{' '}

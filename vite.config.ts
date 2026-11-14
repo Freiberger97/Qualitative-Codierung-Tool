@@ -42,7 +42,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,wasm,woff2,webmanifest}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,wasm,woff2,webmanifest}'],
         // sql.js-WASM und das Hauptbündel sind größer als die Voreinstellung (2 MB)
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
@@ -51,8 +51,8 @@ export default defineConfig({
     }),
   ],
   base: './',
-  // sql.js wird erst bei Bedarf geladen; vorab bündeln vermeidet Neuladen im Dev-Server
-  optimizeDeps: { include: ['sql.js'] },
+  // sql.js und pdf.js werden erst bei Bedarf geladen; vorab bündeln vermeidet Neuladen im Dev-Server
+  optimizeDeps: { include: ['sql.js', 'pdfjs-dist/legacy/build/pdf.mjs'] },
   test: {
     globals: true,
     environment: 'jsdom',

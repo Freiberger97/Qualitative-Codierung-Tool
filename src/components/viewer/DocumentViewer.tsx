@@ -223,7 +223,7 @@ function NoDocument() {
       <p className="muted">
         {count
           ? 'Wählen Sie links ein Dokument aus, um es zu lesen und zu codieren.'
-          : 'Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.'}
+          : 'Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, PDF, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.'}
       </p>
       {!count && (
         <div className="row-gap">

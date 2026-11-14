@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import path from 'node:path';
 import { collectErrors } from './helpers';
 
 const PREVIEW = 'http://localhost:4173/';
@@ -42,6 +43,13 @@ test('Produktionsversion ist installierbar und funktioniert offline', async ({ c
     return false;
   });
   expect(wasmCached).toBe(true);
+
+  // PDF-Import (pdf.js samt Worker) funktioniert ebenfalls ohne Netz
+  await page.locator('.view-tab', { hasText: 'Codieren' }).click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(path.resolve('tests', 'fixtures', 'interview_f.pdf'));
+  await expect(page.locator('.doc-row', { hasText: 'interview_f' })).toBeVisible();
+  await expect(page.locator('.para')).toHaveCount(9);
   await context.setOffline(false);
   expect(errors).toEqual([]);
 });

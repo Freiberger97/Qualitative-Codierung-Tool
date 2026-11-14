@@ -244,7 +244,7 @@ export function DocumentPanel() {
           Dokumente <span className="count">{total}</span>
         </h2>
         <div className="panel-actions">
-          <button className="icon-btn" title="Dokumente importieren (DOCX, RTF, TXT, MD, HTML)" onClick={() => importDocumentsInteractive()}>
+          <button className="icon-btn" title="Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML)" onClick={() => importDocumentsInteractive()}>
             <Upload size={16} />
           </button>
           <button className="icon-btn" title="Dokument aus eingefügtem Text erstellen" onClick={newDocumentFromText}>
