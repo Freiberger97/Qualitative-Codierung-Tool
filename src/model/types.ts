@@ -113,6 +113,8 @@ export interface Project {
   speakerRoles?: Record<string, 'interviewer' | 'respondent'>;
   /** Abstraktionsniveau der Generalisierung (zusammenfassende Inhaltsanalyse) */
   abstractionLevel?: string;
+  /** Gesperrtes Kategoriensystem (nur die sperrende Person darf Codes ändern) */
+  codebookLock?: { by: ID; byName: string; since: string };
 }
 
 export const LOG_CATEGORIES = ['Methode', 'Kategoriensystem', 'Material', 'Team & Absprachen', 'Reflexion', 'Sonstiges'] as const;

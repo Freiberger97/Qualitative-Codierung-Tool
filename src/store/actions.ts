@@ -1,4 +1,4 @@
-import type { Code, ID, LogCategory, LogEntry } from '../model/types';
+import type { Code, ID, LogCategory, LogEntry, Project } from '../model/types';
 import { nowIso, uid } from '../model/ids';
 import { nextRootColor } from '../model/colors';
 import { ensureCoder, UNASSIGNED } from '../model/coders';
@@ -9,8 +9,8 @@ import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegm
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
-import { update, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
-import { choiceDialog, confirmDialog } from '../components/common/modal';
+import { update, updateSetting, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
+import { choiceDialog, confirmDialog, promptDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
 
@@ -862,4 +862,56 @@ export function deleteLogEntry(id: ID) {
     delete p.logbook?.[id];
   });
   toast('Eintrag gelöscht', 'info', { undo: true });
+}
+
+/* ------------------------------------------------------------------ */
+/* Kategoriensystem sperren                                            */
+/* ------------------------------------------------------------------ */
+
+function logSetting(p: Project, text: string) {
+  const now = nowIso();
+  const id = uid();
+  p.logbook ??= {};
+  p.logbook[id] = { id, date: now.slice(0, 10), category: 'Kategoriensystem', text, authorId: ensureCoder(p, getCoderIdentity()).id, createdAt: now, updatedAt: now };
+}
+
+export async function lockCodebookInteractive() {
+  let me = getCoderIdentity();
+  if (!me.name.trim()) {
+    const name = await promptDialog({ title: 'Unter welchem Namen sperren Sie das Kategoriensystem?', label: 'Ihr Name', confirmLabel: 'Weiter' });
+    if (!name?.trim()) return;
+    setMyName(name.trim());
+    me = getCoderIdentity();
+  }
+  const ok = await confirmDialog({
+    title: 'Kategoriensystem sperren?',
+    message: `Danach können nur Sie (${me.name}) Codes anlegen, umbenennen, verschieben, löschen oder Definitionen ändern. Alle anderen codieren weiter mit den vorhandenen Codes. Die Sperre wird mit dem Projekt geteilt und im Logbuch vermerkt.`,
+    confirmLabel: 'Sperren',
+  });
+  if (!ok) return;
+  updateSetting((p) => {
+    p.codebookLock = { by: me.id, byName: me.name, since: nowIso() };
+    logSetting(p, `Kategoriensystem gesperrt (${me.name}).`);
+  });
+  toast('Kategoriensystem gesperrt', 'success');
+}
+
+export async function unlockCodebookInteractive() {
+  const lock = project().codebookLock;
+  if (!lock) return;
+  const me = getCoderIdentity();
+  if (lock.by !== me.id) {
+    const ok = await confirmDialog({
+      title: 'Sperre einer anderen Person aufheben?',
+      message: `Das Kategoriensystem wurde von ${lock.byName || 'einer anderen Person'} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.`,
+      confirmLabel: 'Trotzdem aufheben',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  updateSetting((p) => {
+    delete p.codebookLock;
+    logSetting(p, `Sperre des Kategoriensystems aufgehoben (${me.name || 'ohne Namen'}${lock.by !== me.id ? `, gesetzt von ${lock.byName}` : ''}).`);
+  });
+  toast('Sperre aufgehoben', 'info');
 }

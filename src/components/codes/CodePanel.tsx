@@ -17,7 +17,10 @@ import {
   ClipboardCopy,
   Highlighter,
   Layers,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
+import { getCoderIdentity } from '../../io/participant';
 import type { Code, ID } from '../../model/types';
 import { visibleRows, getChildren, isDescendant, topLevelSelection, type FlatCode } from '../../model/codeTree';
 import {
@@ -252,6 +255,8 @@ export function CodePanel() {
   const editingId = useStore((s) => s.editingCodeId);
   const showNumbers = useStore((s) => s.showNumbers);
   const pending = useStore((s) => s.pending);
+  const lock = useStore((s) => s.project?.codebookLock);
+  const lockedForMe = !!lock && lock.by !== getCoderIdentity().id;
   const codeMulti = useStore((s) => s.codeMulti);
   const multiSet = useMemo(() => new Set(codeMulti), [codeMulti]);
   /** Ausgangspunkt für Umschalt-Klick / Umschalt-Pfeil */
@@ -535,6 +540,9 @@ export function CodePanel() {
       },
       { divider: true },
       { header: 'Organisieren' },
+      lock
+        ? { label: lockedForMe ? `Sperre aufheben (gesetzt von ${lock.byName}) …` : 'Sperre des Kategoriensystems aufheben', icon: <LockOpen size={15} />, onClick: () => void A.unlockCodebookInteractive() }
+        : { label: 'Kategoriensystem sperren …', icon: <Lock size={15} />, onClick: () => void A.lockCodebookInteractive() },
       { label: 'Gliederung einfügen …', icon: <ListTree size={15} />, onClick: () => openOutlineImport(selectedId) },
       { label: 'Hauptkategorien alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, false) },
       { label: 'Alle Ebenen alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, true) },
@@ -556,12 +564,25 @@ export function CodePanel() {
       <div className="panel-header">
         <h2>
           Codesystem <span className="count">{total}</span>
+          {lock && (
+            <span
+              className={`codebook-lock ${lockedForMe ? 'foreign' : ''}`}
+              title={
+                lockedForMe
+                  ? `Gesperrt von ${lock.byName}: Codes können nicht geändert werden – Codieren ist möglich.`
+                  : 'Von Ihnen gesperrt: Nur Sie können das Kategoriensystem ändern.'
+              }
+            >
+              <Lock size={12} />
+            </span>
+          )}
         </h2>
         <div className="panel-actions">
           <button
             className="icon-btn"
-            title="Neuer Code auf oberster Ebene"
+            title={lockedForMe ? 'Kategoriensystem gesperrt' : 'Neuer Code auf oberster Ebene'}
             aria-label="Neuer Code"
+            disabled={lockedForMe}
             onClick={() => A.createCode({ parentId: null })}
           >
             <Plus size={16} />
@@ -570,7 +591,7 @@ export function CodePanel() {
             className="icon-btn"
             title="Neuer Subcode des ausgewählten Codes (Strg+Enter)"
             aria-label="Neuer Subcode"
-            disabled={!selectedId}
+            disabled={!selectedId || lockedForMe}
             onClick={() => selectedId && A.createChild(selectedId)}
           >
             <CornerDownRight size={16} />

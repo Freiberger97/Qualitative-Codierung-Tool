@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Quote, X, CornerDownRight, Pilcrow, Type, UserX } from 'lucide-react';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
+import { getCoderIdentity } from '../../io/participant';
 import type { ID } from '../../model/types';
 import { useStore, setPending } from '../../store/store';
 import { codePreorder } from '../../store/derived';
@@ -80,7 +81,8 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
       });
     }
     const exact = all.some((r) => r.code.name.toLowerCase() === q);
-    if (!exact) {
+    const lock = project.codebookLock;
+    if (!exact && !(lock && lock.by !== getCoderIdentity().id)) {
       if (selectedCodeId)
         out.push({ kind: 'newSub', label: `„${query.trim()}“ als Subcode`, hint: `unter ${project.codes[selectedCodeId].name}` });
       out.push({ kind: 'new', label: `„${query.trim()}“ als neuen Code`, hint: 'oberste Ebene' });

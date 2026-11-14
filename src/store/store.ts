@@ -1,3 +1,5 @@
+import { codebookChanged, mayEditCodebook } from '../model/codebookLock';
+import { getCoderIdentity } from '../io/participant';
 import type { QueryMode, VarCondition } from '../model/query';
 import { create } from 'zustand';
 import { produce, setAutoFreeze } from 'immer';
@@ -199,6 +201,12 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
     recipe(draft);
   });
   if (next === project) return false;
+  // gesperrtes Kategoriensystem: Änderungen an Codes nur durch die sperrende Person
+  const lock = project.codebookLock;
+  if (lock && !mayEditCodebook(lock, getCoderIdentity().id) && codebookChanged(project.codes, next.codes)) {
+    toast(`Das Kategoriensystem ist gesperrt (von ${lock.byName || 'der Projektleitung'}). Codieren ist weiterhin möglich.`, 'error', { ms: 5000 });
+    return false;
+  }
   const stamped = produce(next, (d) => {
     d.updatedAt = nowIso();
   });

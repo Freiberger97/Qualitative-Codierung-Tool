@@ -325,6 +325,7 @@ export function sanitizeProject(p: Project): Project {
     if (Object.keys(roles).length) p.speakerRoles = roles;
     else delete p.speakerRoles;
   }
+  if (p.codebookLock !== undefined && !(p.codebookLock && typeof p.codebookLock.by === 'string')) delete p.codebookLock;
   const enc = p.encryption;
   if (
     enc !== undefined &&

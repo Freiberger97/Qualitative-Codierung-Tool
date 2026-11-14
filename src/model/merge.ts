@@ -250,6 +250,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       encryption: undefined,
       speakerRoles: undefined,
       abstractionLevel: undefined,
+      codebookLock: undefined,
     } as Project);
 
   const codes = mergeCollection('code', b.codes, local.codes, remote.codes, (c) => `Code „${c.name}“`, conflicts);
@@ -276,6 +277,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     encryption: mergeEncryption(b.encryption, local.encryption, remote.encryption, conflicts),
     speakerRoles: mergeScalar('Sprecherrollen', b.speakerRoles, local.speakerRoles, remote.speakerRoles, conflicts),
     abstractionLevel: mergeScalar('Abstraktionsniveau', b.abstractionLevel, local.abstractionLevel, remote.abstractionLevel, conflicts),
+    codebookLock: mergeScalar('Sperre des Kategoriensystems', b.codebookLock, local.codebookLock, remote.codebookLock, conflicts, false),
     codes: { ...codes.items },
     documents: { ...docs.items },
     documentGroups: { ...groups.items },
@@ -388,6 +390,7 @@ export function sameContent(a: Project, b: Project): boolean {
     stableEqual(sa.variableNames, sb.variableNames) &&
     stableEqual(sa.encryption ?? null, sb.encryption ?? null) &&
     stableEqual(sa.speakerRoles ?? null, sb.speakerRoles ?? null) &&
-    (sa.abstractionLevel ?? '') === (sb.abstractionLevel ?? '')
+    (sa.abstractionLevel ?? '') === (sb.abstractionLevel ?? '') &&
+    stableEqual(sa.codebookLock ?? null, sb.codebookLock ?? null)
   );
 }

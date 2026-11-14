@@ -142,3 +142,40 @@ test('Mehrfachauswahl: mehrere Codes ziehen, zusammenführen und löschen', asyn
   await expect(page.locator('.multi-banner')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Kategoriensystem sperren: andere codieren weiter, ändern aber keine Codes', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await page.locator('.menu-item', { hasText: 'Kategoriensystem sperren' }).click();
+  await page.locator('.modal input').fill('Prof. Leitung');
+  await page.keyboard.press('Enter');
+  await page.locator('.modal button.primary', { hasText: 'Sperren' }).click();
+  await expect(page.locator('.code-panel .codebook-lock')).toBeVisible();
+  await expect(page.locator('.code-panel .codebook-lock')).not.toHaveClass(/foreign/);
+
+  // eine andere Person (anderer Browser) öffnet dasselbe Projekt
+  await page.evaluate(() => localStorage.setItem('qualicode:participant', JSON.stringify({ id: 'andere-person', name: 'Ben' })));
+  await page.reload();
+  await expect(page.locator('.code-panel .codebook-lock.foreign')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Neuer Code' }).first()).toBeDisabled();
+  await page.locator('.code-row', { hasText: 'Isolation' }).click();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('Umbenannt');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast', { hasText: 'gesperrt' })).toBeVisible();
+  await expect(page.locator('.code-row .code-name', { hasText: /^Isolation$/ })).toBeVisible();
+  // codieren funktioniert
+  const before = await page.locator('.stripe').count();
+  await page.locator('.para').nth(1).locator('.ptext').click({ clickCount: 3 });
+  await expect(page.locator('.quick-code')).toBeVisible();
+  await page.keyboard.type('Isolation');
+  await expect(page.locator('.quick-code')).not.toContainText('als neuen Code');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.stripe')).toHaveCount(before + 1);
+  // Logbuch vermerkt die Sperre
+  await page.locator('.view-tab', { hasText: 'Memos' }).click();
+  await page.locator('.segmented button', { hasText: 'Logbuch' }).click();
+  await expect(page.locator('.log-entry textarea').first()).toHaveValue(/Kategoriensystem gesperrt \(Prof\. Leitung\)/);
+  expect(errors).toEqual([]);
+});

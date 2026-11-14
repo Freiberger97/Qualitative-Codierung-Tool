@@ -143,6 +143,7 @@ Weitere Funktionen:
   - **Dokumente:** Kategorie im Dokument vorhanden, mit Cohens κ.
 - **Auswertungsebene:** Hauptkategorien inklusive Subcodes, Ebene 2 oder 3, oder jeder Code einzeln. Standardmäßig zählen nur Dokumente, die beide bearbeitet haben. Die Einordnung folgt Landis & Koch; die Ergebnisse lassen sich als CSV exportieren.
 - **Konsensbildung:** Die Abweichungsliste zeigt jede Stelle ohne Entsprechung mit der größten Überlappung. Eine Codierung lässt sich für die andere Person übernehmen (deren abweichende Grenzen werden ersetzt) oder verwerfen; mit „Im Text zeigen“ springt man zur Stelle.
+- **Kategoriensystem sperren** (Codesystem → *Weitere Optionen → Kategoriensystem sperren …*): Danach kann nur die sperrende Person, z. B. die Projektleitung, Codes anlegen, umbenennen, verschieben, löschen, zusammenführen oder Definitionen ändern. Alle anderen codieren mit den vorhandenen Codes weiter und dürfen Code-Memos schreiben. Ein Schloss im Codesystem zeigt die Sperre, und das Schnellcodier-Fenster bietet dann keine neuen Codes an. Die Sperre wird mit dem Projekt geteilt und im Logbuch vermerkt. Sie ist eine Absprache im Team, keine Zugriffskontrolle: Nach Rückfrage kann jede Person sie aufheben, auch das steht im Logbuch.
 - **Zum Ausprobieren:** In der Ansicht „Intercoder“ öffnet *Beispiel mit zwei Codierenden öffnen* eine Übung, in der zwei Personen zwei Interviews unabhängig codiert haben.
 - Die Zuordnung wird bei Google Drive und beim gemeinsamen Ordner mit synchronisiert und beim REFI-QDA-Austausch als Benutzer (`creatingUser`) übertragen. Ältere oder importierte Codierungen ohne Zuordnung lassen sich über das Kürzelmenü sich selbst zuweisen.
 
@@ -279,6 +280,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Zusammenfassende Inhaltsanalyse: Paraphrase, Generalisierung, Reduktion → Kategorien
 - Wortliste, Wortwolke und KWIC
 - Projektlogbuch
+- Gesperrtes Kategoriensystem (andere Person codiert, ändert aber keine Codes)
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung

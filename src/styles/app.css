@@ -3610,3 +3610,12 @@ button.save-state:hover {
 .log-entry textarea {
   width: 100%;
 }
+.codebook-lock {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--success);
+  vertical-align: -1px;
+}
+.codebook-lock.foreign {
+  color: #b36b00;
+}
