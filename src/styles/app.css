@@ -3265,3 +3265,63 @@ button.save-state:hover {
 .project-lock.missing {
   color: #b36b00;
 }
+
+/* ---------------- Anonymisieren ---------------- */
+.anon-dialog {
+  width: min(760px, 92vw);
+}
+.anon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.anon-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.anon-table td {
+  padding: 2px 4px;
+}
+.anon-table input:not([type='checkbox']) {
+  width: 100%;
+}
+.anon-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  width: 56px;
+}
+.anon-table .center {
+  text-align: center;
+  width: 48px;
+}
+.anon-tools {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.anon-suggestions {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: var(--panel-2);
+}
+.anon-sugg-list {
+  max-height: 200px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 6px;
+}
+.anon-sugg-list .tag {
+  display: inline-block;
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}

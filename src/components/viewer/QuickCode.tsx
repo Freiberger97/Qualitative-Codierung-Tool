@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Quote, X, CornerDownRight, Pilcrow, Type } from 'lucide-react';
+import { Plus, Quote, X, CornerDownRight, Pilcrow, Type, UserX } from 'lucide-react';
+import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
 import type { ID } from '../../model/types';
 import { useStore, setPending } from '../../store/store';
 import { codePreorder } from '../../store/derived';
@@ -198,6 +199,17 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
           title="Markierung auf ganze Absätze erweitern"
         >
           <Pilcrow size={13} /> Absatz
+        </button>
+        <button
+          className="small"
+          onClick={() => {
+            const sel = doc.text.slice(pending.start, pending.end).trim();
+            setPending(null);
+            showAnonymizeDialog(sel);
+          }}
+          title="Markierten Namen o. Ä. in allen Dokumenten durch ein Pseudonym ersetzen"
+        >
+          <UserX size={13} /> Pseudonym
         </button>
       </div>
     </div>
