@@ -66,29 +66,40 @@ export function selectionToRange(root: HTMLElement): (TextRange & { rect: DOMRec
 }
 
 /** Findet Textknoten + lokalen Offset für eine Zeichenposition. */
-export function locateOffset(root: HTMLElement, offset: number, preferEnd = false): { node: Node; offset: number } | null {
+/**
+ * Positionssuche für viele Abfragen: Die Textabschnitte werden einmal
+ * gesammelt (statt bei jeder Abfrage erneut) – wichtig bei langen Dokumenten.
+ */
+export function offsetLocator(root: HTMLElement): (offset: number, preferEnd?: boolean) => { node: Node; offset: number } | null {
   const spans = Array.from(root.querySelectorAll<HTMLElement>('[data-s]'));
-  let lo = 0;
-  let hi = spans.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (spanStart(spans[mid]) <= offset) {
-      found = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
-  if (found < 0) return null;
-  let span = spans[found];
-  let local = offset - spanStart(span);
-  // Bei Endpositionen genau auf einer Grenze lieber das Ende des vorherigen Abschnitts nehmen
-  if (preferEnd && local === 0 && found > 0) {
-    span = spans[found - 1];
-    local = textLength(span);
-  }
-  const text = span.firstChild;
-  if (!text || text.nodeType !== Node.TEXT_NODE) return { node: span, offset: 0 };
-  return { node: text, offset: Math.min(local, (text.textContent ?? '').length) };
+  const starts = spans.map(spanStart);
+  return (offset, preferEnd = false) => {
+    let lo = 0;
+    let hi = spans.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (starts[mid] <= offset) {
+        found = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    if (found < 0) return null;
+    let span = spans[found];
+    let local = offset - starts[found];
+    // Bei Endpositionen genau auf einer Grenze lieber das Ende des vorherigen Abschnitts nehmen
+    if (preferEnd && local === 0 && found > 0) {
+      span = spans[found - 1];
+      local = textLength(span);
+    }
+    const text = span.firstChild;
+    if (!text || text.nodeType !== Node.TEXT_NODE) return { node: span, offset: 0 };
+    return { node: text, offset: Math.min(local, (text.textContent ?? '').length) };
+  };
+}
+
+export function locateOffset(root: HTMLElement, offset: number, preferEnd = false): { node: Node; offset: number } | null {
+  return offsetLocator(root)(offset, preferEnd);
 }
 
 export function rangeFor(root: HTMLElement, start: number, end: number): Range | null {

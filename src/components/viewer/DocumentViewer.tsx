@@ -28,7 +28,7 @@ import { allDocumentsOrdered } from '../../model/projectOps';
 import { useStore, setPending, select, openDocument, setGlobalPref, setCoderFilter, type HighlightMode } from '../../store/store';
 import { useProject, useViewProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
-import { selectionToRange, selectRange, locateOffset } from './selection';
+import { selectionToRange, selectRange, locateOffset, offsetLocator } from './selection';
 import { QuickCode } from './QuickCode';
 import { SELECTION_MIME } from '../dnd';
 import { openMenu, type MenuItem } from '../common/Menu';
@@ -271,16 +271,23 @@ function DocumentView({ doc }: { doc: QDocument }) {
     return set;
   }, [doc, dimInterviewer, speakerRoles]);
   const docSegs = segmentsOfDocuments(project.segments).get(doc.id) ?? EMPTY;
+  // je Absatz die berührenden Segmente – unveränderte Absätze behalten dasselbe Array,
+  // damit bei einer neuen Codierung nur die betroffenen Absätze neu gezeichnet werden
+  const prevByPara = useRef<Map<number, Segment[]>>(new Map());
   const segsByPara = useMemo(() => {
     const m = new Map<number, Segment[]>();
+    const prev = prevByPara.current;
     let i = 0;
     for (const p of paras) {
       const arr: Segment[] = [];
       // docSegs ist nach Start sortiert
       while (i < docSegs.length && docSegs[i].end <= p.start) i++;
       for (let j = i; j < docSegs.length && docSegs[j].start < p.end; j++) if (docSegs[j].end > p.start) arr.push(docSegs[j]);
-      if (arr.length) m.set(p.index, arr);
+      if (!arr.length) continue;
+      const old = prev.get(p.index);
+      m.set(p.index, old && old.length === arr.length && old.every((x, k) => x === arr[k]) ? old : arr);
     }
+    prevByPara.current = m;
     return m;
   }, [paras, docSegs]);
 
@@ -303,9 +310,10 @@ function DocumentView({ doc }: { doc: QDocument }) {
     const { column, columns } = layoutStripes(docSegs);
     void columns;
     const out: StripePos[] = [];
+    const locate = offsetLocator(root);
     for (const s of docSegs) {
-      const a = locateOffset(root, s.start);
-      const b = locateOffset(root, s.end, true);
+      const a = locate(s.start);
+      const b = locate(s.end, true);
       if (!a || !b) continue;
       const r = document.createRange();
       try {

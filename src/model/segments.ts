@@ -7,8 +7,21 @@ export interface Paragraph {
   end: number; // exklusiv, ohne '\n'
 }
 
-/** Zerlegt Text in Absätze (Zeilen). Jede Zeile ist ein Absatz. */
+/** Zuletzt zerlegte Texte (lange Dokumente werden sonst bei jeder Änderung mehrfach zerlegt). */
+const paraCache = new Map<string, readonly Paragraph[]>();
+const PARA_CACHE_SIZE = 8;
+
+/** Zerlegt Text in Absätze (Zeilen). Jede Zeile ist ein Absatz. Das Ergebnis ist unveränderlich. */
 export function splitParagraphs(text: string): Paragraph[] {
+  const hit = paraCache.get(text);
+  if (hit) return hit as Paragraph[];
+  const out = computeParagraphs(text);
+  if (paraCache.size >= PARA_CACHE_SIZE) paraCache.delete(paraCache.keys().next().value!);
+  paraCache.set(text, out);
+  return out;
+}
+
+function computeParagraphs(text: string): Paragraph[] {
   const out: Paragraph[] = [];
   let start = 0;
   let index = 0;
@@ -16,11 +29,11 @@ export function splitParagraphs(text: string): Paragraph[] {
     if (i === text.length || text.charCodeAt(i) === 10) {
       let end = i;
       if (end > start && text.charCodeAt(end - 1) === 13) end -= 1; // \r\n
-      out.push({ index: index++, start, end });
+      out.push(Object.freeze({ index: index++, start, end }));
       start = i + 1;
     }
   }
-  return out;
+  return Object.freeze(out) as Paragraph[];
 }
 
 /** Index des Absatzes, der `offset` enthält (binäre Suche). */

@@ -170,6 +170,7 @@ Weitere Funktionen:
   - Die Textsuche kann Interviewer-Beiträge auslassen, und im Dokument lassen sie sich abblenden.
 - Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale).
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
+- **Lange Dokumente:** Auch sehr lange Transkripte lassen sich flüssig bearbeiten. Gemessen in der Produktionsversion mit 3000 Absätzen (rund 120 000 Wörtern) und 2000 Codierungen: Öffnen etwa 3 s, eine Codierung etwa 0,25 s, flüssiges Scrollen. Typische Interviews sind um ein Vielfaches kürzer.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
 - **Änderungsverlauf** (*Projektmenü → Änderungsverlauf …*): Wer hat wann was geändert, nach Tagen gruppiert, filterbar nach Person und durchsuchbar. Gleichartige Änderungen derselben Person innerhalb von zwei Minuten werden zusammengefasst; aufbewahrt werden die letzten 500 Einträge. Der Verlauf wird mit dem Team synchronisiert, sodass Sie auch die Änderungen der anderen sehen.
 - Automatische Speicherung im Browser sowie Sicherung als **Projektdatei** (`.qcproj`).
@@ -327,6 +328,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Änderungsverlauf
 - Nextcloud direkt per WebDAV (zwei Personen, falsches/richtiges App-Passwort, CORS)
 - Tablet: Markieren per Touch, langes Drücken, Auswahlmodus
+- Leistung bei langen Dokumenten (3000 Absätze, ~120 000 Wörter, 2000 Codierungen) als Wächter gegen Rückschritte
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
