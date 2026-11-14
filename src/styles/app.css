@@ -500,10 +500,23 @@ label.check {
 .view-tabs {
   display: flex;
   gap: 2px;
-  flex: 1;
-  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: safe center;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.view-tabs::-webkit-scrollbar {
+  display: none;
+}
+/* Stufen werden in der Kopfzeile gemessen: 1 = nur aktives Register beschriftet, 2 = nur Symbole */
+.view-tabs.compact-1 .view-tab,
+.view-tabs.compact-2 .view-tab {
+  padding: 6px 8px;
+}
+.view-tabs.compact-1 .view-tab:not(.active) span,
+.view-tabs.compact-2 .view-tab span {
+  display: none;
 }
 .view-tab {
   border: none;
@@ -511,6 +524,7 @@ label.check {
   padding: 6px 10px;
   color: var(--text-2);
   white-space: nowrap;
+  flex: none;
   border-radius: 6px;
   font-size: 13px;
 }
@@ -535,17 +549,7 @@ label.check {
     max-width: 200px;
   }
 }
-@media (max-width: 1320px) {
-  /* Bei wenig Platz nur das aktive Register beschriften */
-  .view-tab:not(.active) span {
-    display: none;
-  }
-}
-@media (max-width: 1000px) {
-  .view-tab span {
-    display: none;
-  }
-}
+
 
 .resize-handle {
   background: var(--border);

@@ -40,7 +40,7 @@ import { useDrive } from '../../store/driveService';
 import { useFolder } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
 import { showDriveDialog } from '../drive/DriveDialog';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackup } from '../../store/backupService';
 import { showBackups, relativeTime } from './BackupDialog';
 import { useStore, undo, redo, setView, setGlobalPref, select, type ViewKind } from '../../store/store';
@@ -222,12 +222,47 @@ function SaveIndicator() {
   );
 }
 
+/**
+ * Misst, ob die Register in die Kopfzeile passen, und blendet sonst stufenweise
+ * Beschriftungen aus (unabhängig von Schriftart und Fensterbreite).
+ */
+function useCompactTabs(deps: unknown[]) {
+  const navRef = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(0);
+  const measure = useCallback(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    for (const level of [0, 1, 2]) {
+      nav.classList.remove('compact-1', 'compact-2');
+      if (level) nav.classList.add(`compact-${level}`);
+      if (nav.scrollWidth <= nav.clientWidth + 1 || level === 2) {
+        setCompact(level);
+        return;
+      }
+    }
+  }, []);
+  useLayoutEffect(measure, [measure, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(nav.parentElement ?? nav);
+    // Register selbst beobachten: Schriftwechsel oder andere Beschriftungen ändern ihre Breite
+    nav.querySelectorAll('.view-tab').forEach((el) => ro.observe(el));
+    void document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, [measure]);
+  return { navRef, compact };
+}
+
 export function TopBar() {
   const name = useStore((s) => s.project?.name ?? '');
   const view = useStore((s) => s.view);
   const past = useStore((s) => s.past);
   const future = useStore((s) => s.future);
   const inspectorOpen = useStore((s) => s.inspectorOpen);
+  const coderFilter = useStore((s) => s.coderFilter);
+  const { navRef, compact } = useCompactTabs([view, coderFilter, name]);
 
   const projectMenu = (el: HTMLElement) => {
     const items: MenuItem[] = [
@@ -280,7 +315,7 @@ export function TopBar() {
         <SaveIndicator />
         <CollabIndicator />
       </div>
-      <nav className="view-tabs" aria-label="Ansichten">
+      <nav className={`view-tabs ${compact ? `compact-${compact}` : ''}`} aria-label="Ansichten" ref={navRef}>
         {VIEWS.map((v) => (
           <button key={v.id} className={`view-tab ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} title={v.title}>
             {v.icon}
