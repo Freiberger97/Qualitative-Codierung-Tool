@@ -12,6 +12,8 @@ import { mergeProjects } from '../model/merge';
 
 setAutoFreeze(true);
 
+const narrowScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 1000px)').matches;
+
 export type ViewKind =
   | 'document'
   | 'codebook'
@@ -101,8 +103,10 @@ export interface AppState {
   retrieval: RetrievalFilter;
   /** Sichtbare Codierungen: null = alle, sonst nur die dieser Personen (unabhängiges Codieren) */
   coderFilter: ID[] | null;
-  /** Mehrfachauswahl im Codebaum (mindestens zwei Codes) */
+  /** Mehrfachauswahl im Codebaum (mindestens zwei Codes; im Auswahlmodus auch einer) */
   codeMulti: ID[];
+  /** Auswahlmodus: Antippen wählt Codes aus bzw. ab (Tablet) */
+  codeSelectMode: boolean;
   inspectorOpen: boolean;
   toasts: Toast[];
 }
@@ -125,6 +129,7 @@ const initialUi = {
   retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '', minWeight: 0, mode: 'any' as QueryMode, excludeCodeIds: [], variables: [] },
   coderFilter: null as ID[] | null,
   codeMulti: [] as ID[],
+  codeSelectMode: false,
 };
 
 export const useStore = create<AppState>()(() => ({
@@ -137,7 +142,7 @@ export const useStore = create<AppState>()(() => ({
   dimInterviewer: loadGlobal('dimInterviewer', false),
   highlightMode: loadGlobal<HighlightMode>('highlightMode', 'all'),
   fontSize: loadGlobal('fontSize', 15),
-  inspectorOpen: loadGlobal('inspectorOpen', true),
+  inspectorOpen: loadGlobal('inspectorOpen', true) && !narrowScreen(),
   toasts: [],
 }));
 
@@ -376,7 +381,7 @@ function sanitizeUi() {
   const recent = s.recentCodeIds.filter((id) => p.codes[id]);
   if (recent.length !== s.recentCodeIds.length) patch.recentCodeIds = recent;
   const multi = s.codeMulti.filter((id) => p.codes[id]);
-  if (multi.length !== s.codeMulti.length) patch.codeMulti = multi.length > 1 ? multi : [];
+  if (multi.length !== s.codeMulti.length) patch.codeMulti = multi.length > 1 || s.codeSelectMode ? multi : [];
   const rc = s.retrieval.codeIds.filter((id) => p.codes[id]);
   const rx = s.retrieval.excludeCodeIds.filter((id) => p.codes[id]);
   if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length)
@@ -395,13 +400,21 @@ export function setView(view: ViewKind) {
 export function select(selection: Selection, opts: { keepMulti?: boolean } = {}) {
   setState({
     selection,
-    inspectorOpen: selection ? true : get().inspectorOpen,
+    // auf schmalen Bildschirmen (Schublade) nicht bei jeder Auswahl aufklappen
+    inspectorOpen: selection && !narrowScreen() ? true : get().inspectorOpen,
     codeMulti: opts.keepMulti ? get().codeMulti : [],
+    codeSelectMode: opts.keepMulti ? get().codeSelectMode : false,
   });
 }
 
 export function setCodeMulti(ids: ID[]) {
-  setState({ codeMulti: ids.length > 1 ? ids : [] });
+  const mode = get().codeSelectMode;
+  setState({ codeMulti: ids.length > 1 || (mode && ids.length) ? ids : [], codeSelectMode: mode && ids.length > 0 });
+}
+
+/** Auswahlmodus (Tablet): Antippen wählt Codes aus; beendet mit „Fertig“ oder Esc. */
+export function setCodeSelectMode(on: boolean, firstId?: ID) {
+  setState({ codeSelectMode: on, codeMulti: on && firstId ? [firstId] : on ? get().codeMulti : [] });
 }
 
 export function openDocument(id: ID, focus?: { start: number; end: number }) {

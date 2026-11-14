@@ -37,6 +37,7 @@ import { promptDialog } from '../common/modal';
 import { importDocumentsInteractive, newDocumentFromText, editDocumentText } from '../documents/DocumentPanel';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
+import { usingTouch } from '../touch';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -405,6 +406,26 @@ function DocumentView({ doc }: { doc: QDocument }) {
     },
     [doc.id],
   );
+
+  // Touch (Tablet): Markierungen entstehen ohne mouseup – über selectionchange erkennen
+  useEffect(() => {
+    let t: number | undefined;
+    const onSel = () => {
+      if (!usingTouch()) return;
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        const sel = window.getSelection();
+        const root = textRef.current;
+        if (!sel || sel.isCollapsed || !root || !sel.anchorNode || !root.contains(sel.anchorNode)) return;
+        captureSelection();
+      }, 350);
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => {
+      document.removeEventListener('selectionchange', onSel);
+      window.clearTimeout(t);
+    };
+  }, [captureSelection]);
 
   // Markierung von außen (z. B. Suchtreffer) sichtbar machen und Schnellcodier-Fenster positionieren
   useEffect(() => {

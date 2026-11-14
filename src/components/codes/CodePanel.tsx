@@ -32,8 +32,10 @@ import {
   setGlobalPref,
   setPending,
   setCodeMulti,
+  setCodeSelectMode,
   toast,
 } from '../../store/store';
+import { useLongPress } from '../touch';
 import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
 import * as A from '../../store/actions';
 import { openMenuAt } from '../common/Menu';
@@ -129,6 +131,12 @@ interface RowProps {
 const CodeRow = memo(function CodeRow(props: RowProps) {
   const { row, selected, editing, collapsed, freq, showNumbers, pendingActive, drop, filtering } = props;
   const c = row.code;
+  // Tablet: langes Drücken öffnet das Menü (statt Rechtsklick)
+  const longPress = useLongPress((x, y) => {
+    const st = useStore.getState();
+    if (!st.codeMulti.includes(c.id)) select({ kind: 'code', id: c.id }, { keepMulti: st.codeSelectMode });
+    openCodeMenu(c.id, x, y);
+  });
   const count = row.hasChildren && collapsed ? freq?.total ?? 0 : freq?.own ?? 0;
   const aggregated = row.hasChildren && collapsed;
   return (
@@ -152,7 +160,14 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
       onDragEnd={() => (dragState.codeIds = [])}
       onDragOver={(e) => props.onDragOverRow(e, row)}
       onDrop={(e) => props.onDropRow(e, row)}
-      onClick={(e) => props.onRowClick(c.id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey })}
+      onClick={(e) => {
+        if (longPress.wasLong()) return;
+        props.onRowClick(c.id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey });
+      }}
+      onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
       onDoubleClick={() => useStore.setState({ editingCodeId: c.id })}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -258,6 +273,7 @@ export function CodePanel() {
   const lock = useStore((s) => s.project?.codebookLock);
   const lockedForMe = !!lock && lock.by !== getCoderIdentity().id;
   const codeMulti = useStore((s) => s.codeMulti);
+  const selectMode = useStore((s) => s.codeSelectMode);
   const multiSet = useMemo(() => new Set(codeMulti), [codeMulti]);
   /** Ausgangspunkt für Umschalt-Klick / Umschalt-Pfeil */
   const anchorRef = useRef<ID | null>(null);
@@ -294,6 +310,12 @@ export function CodePanel() {
     if (st.pending) {
       A.applyCode(id);
       select({ kind: 'code', id });
+      return;
+    }
+    if (st.codeSelectMode && !mods.range) {
+      const next = st.codeMulti.includes(id) ? st.codeMulti.filter((x) => x !== id) : [...st.codeMulti, id];
+      if (next.length) select({ kind: 'code', id: next.includes(id) ? id : next[next.length - 1] }, { keepMulti: true });
+      setCodeMulti(next);
       return;
     }
     if (mods.range) {
@@ -479,9 +501,9 @@ export function CodePanel() {
         if (useStore.getState().pending) {
           setPending(null);
           window.getSelection()?.removeAllRanges();
-        } else if (multi.length) {
+        } else if (multi.length || useStore.getState().codeSelectMode) {
           e.preventDefault();
-          setCodeMulti([]);
+          setCodeSelectMode(false);
         }
         break;
       case 'ContextMenu':
@@ -643,10 +665,11 @@ export function CodePanel() {
           </button>
         </div>
       )}
-      {codeMulti.length > 1 && (
+      {(codeMulti.length > 1 || selectMode) && (
         <div className="multi-banner" role="status">
           <span>
-            <strong>{codeMulti.length}</strong> Codes ausgewählt
+            {selectMode && 'Auswahlmodus: '}
+            <strong>{codeMulti.length}</strong> {codeMulti.length === 1 ? 'Code' : 'Codes'} ausgewählt
           </span>
           <button
             className="small"
@@ -657,9 +680,15 @@ export function CodePanel() {
           >
             Aktionen <ChevronDown size={13} />
           </button>
-          <button className="icon-btn small" aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)" onClick={() => setCodeMulti([])}>
-            <X size={13} />
-          </button>
+          {selectMode ? (
+            <button className="small" onClick={() => setCodeSelectMode(false)}>
+              Fertig
+            </button>
+          ) : (
+            <button className="icon-btn small" aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)" onClick={() => setCodeMulti([])}>
+              <X size={13} />
+            </button>
+          )}
         </div>
       )}
       <div

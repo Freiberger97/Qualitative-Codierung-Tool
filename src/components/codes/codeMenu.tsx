@@ -17,10 +17,11 @@ import {
   ClipboardCopy,
   BookOpen,
   X,
+  CheckSquare,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import * as A from '../../store/actions';
-import { useStore, setCollapsedAll, setView, select, toast, setCodeMulti } from '../../store/store';
+import { useStore, setCollapsedAll, setView, select, toast, setCodeMulti, setCodeSelectMode } from '../../store/store';
 import { getDescendantIds, getChildren } from '../../model/codeTree';
 import { openMenu, type MenuItem } from '../common/Menu';
 import { openColorMenu } from './ColorMenu';
@@ -93,6 +94,7 @@ export function openCodeMenu(id: ID, x: number, y: number) {
       : []),
     { divider: true },
     { label: 'Codierte Segmente anzeigen', icon: <ListChecks size={15} />, onClick: () => A.showCodeSegments(id) },
+    { label: 'Mehrere auswählen …', icon: <CheckSquare size={15} />, onClick: () => setCodeSelectMode(true, id) },
     {
       label: 'Als Gliederung kopieren',
       icon: <ClipboardCopy size={15} />,

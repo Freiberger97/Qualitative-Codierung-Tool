@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Quote, X, CornerDownRight, Pilcrow, Type, UserX } from 'lucide-react';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
 import { getCoderIdentity } from '../../io/participant';
+import { usingTouch } from '../touch';
 import type { ID } from '../../model/types';
 import { useStore, setPending } from '../../store/store';
 import { codePreorder } from '../../store/derived';
@@ -38,7 +39,8 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
   const selectedCodeId = selection?.kind === 'code' && project.codes[selection.id] ? selection.id : null;
 
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
+    // auf dem Tablet nicht sofort die Bildschirmtastatur öffnen – Codes lassen sich antippen
+    if (!usingTouch()) inputRef.current?.focus({ preventScroll: true });
   }, [pending.start, pending.end]);
 
   const items = useMemo<Item[]>(() => {

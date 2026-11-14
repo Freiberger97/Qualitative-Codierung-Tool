@@ -3650,3 +3650,85 @@ button.save-state:hover {
 .changelog-item .time {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------- Tablet / Touch ---------------- */
+@media (pointer: coarse) {
+  /* iPadOS zoomt bei Schrift < 16 px in Eingabefelder hinein */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  .icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+  }
+  .icon-btn.small {
+    min-width: 32px;
+    min-height: 32px;
+  }
+  button.small {
+    padding: 7px 12px;
+  }
+  .view-tab {
+    padding: 8px 10px;
+  }
+  .code-row {
+    min-height: 40px;
+  }
+  /* kein Hover auf Touch: Aktionen am Code immer zeigen */
+  .row-tools {
+    display: inline-flex;
+  }
+  .doc-row {
+    min-height: 40px;
+  }
+  .pnum {
+    min-width: 30px;
+    padding-top: 2px;
+  }
+  .quick-code .qc-item {
+    min-height: 40px;
+  }
+  .stripe {
+    min-width: 8px;
+  }
+  .stripe-label {
+    padding: 4px 6px;
+  }
+  .menu-item {
+    min-height: 40px;
+  }
+  .resize-handle {
+    min-width: 10px;
+  }
+}
+.inspector-drawer {
+  position: fixed;
+  top: 48px;
+  right: 0;
+  bottom: 0;
+  width: min(400px, 92vw);
+  z-index: 60;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  border-left: 1px solid var(--border);
+  overflow: auto;
+}
+.inspector-drawer .drawer-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+}
+.inspector-drawer .inspector {
+  height: auto;
+  min-height: 100%;
+}
+@media (pointer: coarse) {
+  /* Platz für Codenamen: nur das Menü (⋯) bleibt sichtbar */
+  .row-tools .icon-btn:first-child {
+    display: none;
+  }
+}

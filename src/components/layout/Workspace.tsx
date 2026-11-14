@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useSyncExternalStore } from 'react';
+import { X } from 'lucide-react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
-import { useStore } from '../../store/store';
+import { useStore, setGlobalPref } from '../../store/store';
 import { TopBar } from './TopBar';
 import { DocumentPanel } from '../documents/DocumentPanel';
 import { CodePanel } from '../codes/CodePanel';
@@ -56,8 +57,17 @@ function MainViewInner() {
   }
 }
 
+const NARROW = '(max-width: 1000px)';
+const subscribeNarrow = (cb: () => void) => {
+  const mq = window.matchMedia(NARROW);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+
 export function Workspace() {
   const inspectorOpen = useStore((s) => s.inspectorOpen);
+  // schmale Fenster (Tablet hochkant): Detailbereich als Schublade statt dritter Spalte
+  const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
   return (
     <div className="app">
       <TopBar />
@@ -79,7 +89,7 @@ export function Workspace() {
             <MainView />
           </main>
         </Panel>
-        {inspectorOpen && (
+        {inspectorOpen && !narrow && (
           <>
             <PanelResizeHandle className="resize-handle vertical" />
             <Panel id="inspector" order={3} defaultSize={24} minSize={16}>
@@ -88,6 +98,14 @@ export function Workspace() {
           </>
         )}
       </PanelGroup>
+      {inspectorOpen && narrow && (
+        <div className="inspector-drawer" role="dialog" aria-label="Detailbereich">
+          <button className="icon-btn drawer-close" aria-label="Detailbereich schließen" onClick={() => setGlobalPref('inspectorOpen', false)}>
+            <X size={16} />
+          </button>
+          <Inspector />
+        </div>
+      )}
       <MenuHost />
     </div>
   );

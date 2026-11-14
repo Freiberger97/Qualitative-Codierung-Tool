@@ -60,6 +60,17 @@ Google Drive braucht natürlich eine Verbindung. Der gemeinsame Ordner funktioni
 
 Der Service Worker ist nur in der gebauten Version aktiv (`npm run build` und `npm run preview`), nicht im Entwicklungsserver. Die App-Symbole erzeugt `node scripts/make-icons.cjs` aus `public/favicon.svg`.
 
+## Tablet
+
+Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Querformat):
+
+- **Markieren und codieren per Finger:** Text wie gewohnt markieren. Das Schnellcodier-Fenster erscheint, ohne die Bildschirmtastatur zu öffnen; Codes werden einfach angetippt. Erst wenn Sie in das Suchfeld tippen, erscheint die Tastatur.
+- **Langes Drücken** auf einen Code öffnet sein Menü (ersetzt den Rechtsklick).
+- **Mehrere Codes:** *Mehrere auswählen …* im Code-Menü startet den Auswahlmodus. Jedes Antippen wählt einen Code aus oder ab, *Fertig* beendet den Modus; dazwischen stehen alle Sammelaktionen bereit.
+- Größere Bedienflächen bei Touch-Bedienung. Eingabefelder nutzen mindestens 16 px Schrift, damit iPadOS nicht hineinzoomt.
+- **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
+- Ziehen und Ablegen von Codes ist mit dem Finger nicht in allen Browsern möglich; *Verschieben nach …* im Code-Menü funktioniert überall.
+
 ## Funktionen
 
 ### Hierarchisches Codesystem
@@ -315,6 +326,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Gesperrtes Kategoriensystem (andere Person codiert, ändert aber keine Codes)
 - Änderungsverlauf
 - Nextcloud direkt per WebDAV (zwei Personen, falsches/richtiges App-Passwort, CORS)
+- Tablet: Markieren per Touch, langes Drücken, Auswahlmodus
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
