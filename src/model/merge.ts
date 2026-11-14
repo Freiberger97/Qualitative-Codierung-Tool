@@ -19,7 +19,7 @@ import { sanitizeProject } from './projectOps';
  */
 
 export interface MergeConflict {
-  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder' | 'summary' | 'log';
+  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder' | 'summary' | 'log' | 'change';
   id?: ID;
   label: string;
   message: string;
@@ -243,6 +243,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       coders: {},
       summaries: {},
       logbook: {},
+      changelog: {},
       variableNames: [],
       name: local.name,
       memo: '',
@@ -258,6 +259,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => `Gruppe „${g.name}“`, conflicts);
   const segs = mergeCollection('segment', b.segments, local.segments, remote.segments, () => 'Codierung', conflicts);
   const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => `Person „${c.name}“`, conflicts);
+  const changelog = mergeCollection('change', b.changelog ?? {}, local.changelog ?? {}, remote.changelog ?? {}, () => 'Verlaufseintrag', []);
   const logbook = mergeCollection('log', b.logbook ?? {}, local.logbook ?? {}, remote.logbook ?? {}, (e) => `Logbuch-Eintrag vom ${e.date}`, conflicts);
   const summaries = mergeCollection(
     'summary',
@@ -284,6 +286,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     coders: { ...coders.items },
     summaries: { ...summaries.items },
     logbook: { ...logbook.items },
+    changelog: { ...changelog.items },
     segments: {},
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };
@@ -375,7 +378,7 @@ export function sameContent(a: Project, b: Project): boolean {
   const strip = (p: Project) => ({ ...p, updatedAt: '' });
   const sa = strip(a);
   const sb = strip(b);
-  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries', 'logbook'] as const) {
+  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries', 'logbook', 'changelog'] as const) {
     const ia = (sa[k] ?? {}) as Record<ID, Entity>;
     const ib = (sb[k] ?? {}) as Record<ID, Entity>;
     if (ia === ib) continue;

@@ -160,6 +160,7 @@ Weitere Funktionen:
 - Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale).
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
+- **Änderungsverlauf** (*Projektmenü → Änderungsverlauf …*): Wer hat wann was geändert, nach Tagen gruppiert, filterbar nach Person und durchsuchbar. Gleichartige Änderungen derselben Person innerhalb von zwei Minuten werden zusammengefasst; aufbewahrt werden die letzten 500 Einträge. Der Verlauf wird mit dem Team synchronisiert, sodass Sie auch die Änderungen der anderen sehen.
 - Automatische Speicherung im Browser sowie Sicherung als **Projektdatei** (`.qcproj`).
 - **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos und Variablen. Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner. Gewichte und Fallzusammenfassungen sieht der Standard nicht vor; sie bleiben in der `.qcproj`-Datei und lassen sich als Tabelle exportieren.
 
@@ -281,6 +282,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Wortliste, Wortwolke und KWIC
 - Projektlogbuch
 - Gesperrtes Kategoriensystem (andere Person codiert, ändert aber keine Codes)
+- Änderungsverlauf
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung

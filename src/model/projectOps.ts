@@ -14,6 +14,7 @@ import { nextRootColor } from './colors';
 import { nextCoderColor } from './coders';
 import { normalizeSegments } from './segments';
 import { moveSummaries, pruneSummaries } from './summaries';
+import { CHANGELOG_LIMIT, pruneChangelog } from './changelog';
 import type { OutlineNode } from './outline';
 
 /**
@@ -39,6 +40,7 @@ export function createEmptyProject(name: string, author = ''): Project {
     coders: {},
     summaries: {},
     logbook: {},
+    changelog: {},
   };
 }
 
@@ -257,6 +259,15 @@ export function sanitizeProject(p: Project): Project {
   p.coders ??= {};
   p.summaries ??= {};
   p.logbook ??= {};
+  p.changelog ??= {};
+  for (const [k, e] of Object.entries(p.changelog)) {
+    if (!e || typeof e.label !== 'string' || typeof e.at !== 'string') delete p.changelog[k];
+    else {
+      e.id = k;
+      e.count = Math.max(1, Number(e.count) || 1);
+    }
+  }
+  if (Object.keys(p.changelog).length > CHANGELOG_LIMIT) pruneChangelog(p);
   for (const [k, e] of Object.entries(p.logbook)) {
     if (!e || typeof e.text !== 'string') delete p.logbook[k];
     else {

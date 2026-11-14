@@ -46,6 +46,7 @@ import { canInstall, installApp } from '../../pwa';
 import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
 import { showSpeakersDialog } from '../tools/SpeakersDialog';
+import { showChangelog } from '../tools/ChangelogDialog';
 import { useDrive, syncNow } from '../../store/driveService';
 import { useFolder, syncFolderNow } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
@@ -333,6 +334,7 @@ export function TopBar() {
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
       { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
+      { label: 'Änderungsverlauf …', icon: <ListChecks size={15} />, onClick: showChangelog },
       { label: encrypted ? 'Verschlüsselung (eingeschaltet) …' : 'Verschlüsselung …', icon: <Lock size={15} />, onClick: showEncryptionDialog },
       { label: 'Anonymisieren …', icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
       { label: 'Sprecher …', icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },

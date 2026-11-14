@@ -58,3 +58,19 @@ test('Sprecher: erkennen, Interviewer-Beiträge ausblenden und Beiträge autocod
   await expect(page.locator('.viewer-content.dim-interviewer .para.interviewer').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Änderungsverlauf zeigt, wer wann was geändert hat', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.evaluate(() => localStorage.setItem('qualicode:participant', JSON.stringify({ id: 'anna-1234', name: 'Anna' })));
+  await page.locator('.code-row', { hasText: 'Isolation' }).click();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('Einsamkeit');
+  await page.keyboard.press('Enter');
+  await page.locator('.brand').click();
+  await page.locator('.menu-item', { hasText: 'Änderungsverlauf' }).click();
+  const item = page.locator('.changelog-item').first();
+  await expect(item).toContainText('Anna');
+  await expect(item).toContainText('Einsamkeit');
+  expect(errors).toEqual([]);
+});

@@ -107,6 +107,8 @@ export interface Project {
   summaries: Record<string, CaseSummary>;
   /** Projektlogbuch: datierte Einträge zu Methodenentscheidungen */
   logbook: Record<ID, LogEntry>;
+  /** Änderungsverlauf (wer hat wann was geändert), begrenzt auf die letzten Einträge */
+  changelog: Record<ID, ChangeEntry>;
   /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
   encryption?: ProjectEncryption;
   /** Rolle von Sprecherkennungen (überschreibt die Erkennung, z. B. „I“ = Interviewer) */
@@ -131,6 +133,19 @@ export interface LogEntry {
   authorId?: ID;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Eintrag im Änderungsverlauf */
+export interface ChangeEntry {
+  id: ID;
+  /** Zeitpunkt der (letzten zusammengefassten) Änderung */
+  at: string;
+  /** Person (Codierende) */
+  by: ID;
+  /** Beschreibung wie im Rückgängig-Menü, z. B. „„Isolation“ verschoben“ */
+  label: string;
+  /** Anzahl zusammengefasster gleichartiger Änderungen */
+  count: number;
 }
 
 /** Parameter der Schlüsselableitung aus dem Passwort */

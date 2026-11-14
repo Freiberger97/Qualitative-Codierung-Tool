@@ -1,4 +1,6 @@
 import { codebookChanged, mayEditCodebook } from '../model/codebookLock';
+import { recordChange } from '../model/changelog';
+import { ensureCoder } from '../model/coders';
 import { getCoderIdentity } from '../io/participant';
 import type { QueryMode, VarCondition } from '../model/query';
 import { create } from 'zustand';
@@ -209,6 +211,8 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   }
   const stamped = produce(next, (d) => {
     d.updatedAt = nowIso();
+    // Änderungsverlauf: wer hat wann was geändert
+    recordChange(d, ensureCoder(d, getCoderIdentity()).id, label);
   });
   const now = Date.now();
   const last = past[past.length - 1];

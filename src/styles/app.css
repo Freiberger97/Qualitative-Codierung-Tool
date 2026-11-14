@@ -3619,3 +3619,34 @@ button.save-state:hover {
 .codebook-lock.foreign {
   color: #b36b00;
 }
+
+/* ---------------- Änderungsverlauf ---------------- */
+.changelog-filters select {
+  width: auto;
+}
+.changelog-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+.changelog-day {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.changelog-item {
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.changelog-item .time {
+  font-variant-numeric: tabular-nums;
+}
