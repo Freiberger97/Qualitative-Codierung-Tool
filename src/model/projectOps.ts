@@ -309,6 +309,12 @@ export function sanitizeProject(p: Project): Project {
     }
   }
   pruneSummaries(p);
+  const enc = p.encryption;
+  if (
+    enc !== undefined &&
+    !(enc && typeof enc.keyId === 'string' && enc.kdf?.name === 'PBKDF2' && typeof enc.kdf.salt === 'string' && enc.kdf.iterations > 0)
+  )
+    delete p.encryption;
   p.schemaVersion = SCHEMA_VERSION;
   return p;
 }

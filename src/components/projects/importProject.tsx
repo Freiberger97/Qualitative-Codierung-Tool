@@ -5,6 +5,7 @@ import { openProject, toast } from '../../store/store';
 import { choiceDialog } from '../common/modal';
 import { uid } from '../../model/ids';
 import { readTaguetteFile } from './TaguetteImport';
+import { withUnlock } from '../security/unlock';
 
 export const IMPORT_ACCEPT = `${PROJECT_ACCEPT},.sqlite3,.sqlite,.db`;
 
@@ -17,7 +18,7 @@ export async function importProjectInteractive(file?: File): Promise<boolean> {
   if (!f) return false;
   try {
     const isTaguette = /\.(sqlite3?|db)$/i.test(f.name);
-    const res = isTaguette ? await readTaguetteFile(f) : await readProjectFile(f);
+    const res = isTaguette ? await readTaguetteFile(f) : await withUnlock(() => readProjectFile(f), `„${f.name}“ ist verschlüsselt.`);
     if (!res) return false;
     const { project, warnings } = res;
     const existing = (await listProjects()).find((m) => m.id === project.id);

@@ -3,6 +3,8 @@ import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles } from '
 import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
 import { saveProject } from '../io/persistence';
+import { sealForProject } from '../io/secure';
+import { withUnlock } from '../components/security/unlock';
 import { update } from './store';
 import * as tree from '../model/codeTree';
 import { getChildren } from '../model/codeTree';
@@ -14,9 +16,12 @@ import { uid } from '../model/ids';
 const project = () => useStore.getState().project!;
 const base = () => `${safeFilename(project().name)}_${dateStamp()}`;
 
-export function exportProjectFile() {
-  downloadText(serializeProject(project()), `${base()}${PROJECT_FILE_EXT}`, 'application/json');
-  toast('Projektdatei gespeichert', 'success');
+export async function exportProjectFile() {
+  const p = project();
+  const content = await withUnlock(() => sealForProject(p, serializeProject(p)));
+  if (content === null) return;
+  downloadText(content, `${base()}${PROJECT_FILE_EXT}`, 'application/json');
+  toast(p.encryption ? 'Projektdatei verschlüsselt gespeichert' : 'Projektdatei gespeichert', 'success');
 }
 
 /** REFI-QDA-Modul (inkl. ZIP) erst bei Bedarf laden */

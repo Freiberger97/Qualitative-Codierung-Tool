@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Project } from '../model/types';
+import { LockedError } from '../io/crypto';
 import { useStore, replaceProject, toast, openProject } from './store';
 import { createBackup, listBackups, loadBackup, type BackupInfo, type BackupReason } from '../io/backups';
 import {
@@ -90,11 +91,16 @@ export async function runBackup(reason: BackupReason = 'auto', force = false): P
         lastWrittenToFile = project;
         useBackup.setState({ lastFileWriteAt: Date.now(), fileError: null });
       } catch (e) {
-        const perm = await filePermission(linked.handle);
-        useBackup.setState({
-          fileStatus: perm === 'granted' ? 'error' : 'needs-permission',
-          fileError: (e as Error).message,
-        });
+        if (e instanceof LockedError) {
+          // verschlüsseltes Projekt ohne Passwort auf diesem Gerät: nichts (unverschlüsselt) schreiben
+          useBackup.setState({ fileError: 'Projekt ist verschlüsselt – Passwort eingeben, damit die Sicherungsdatei geschrieben wird.' });
+        } else {
+          const perm = await filePermission(linked.handle);
+          useBackup.setState({
+            fileStatus: perm === 'granted' ? 'error' : 'needs-permission',
+            fileError: (e as Error).message,
+          });
+        }
       }
     }
   } catch (e) {

@@ -36,11 +36,13 @@ import {
   Scale,
   Download,
   Table2,
+  Lock,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
-import { useDrive } from '../../store/driveService';
-import { useFolder } from '../../store/folderService';
+import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog';
+import { useDrive, syncNow } from '../../store/driveService';
+import { useFolder, syncFolderNow } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
 import { showDriveDialog } from '../drive/DriveDialog';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -107,6 +109,11 @@ function DriveIndicator() {
         cls = 'muted';
         title = 'Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht';
         break;
+      case 'locked':
+        icon = <Lock size={16} />;
+        cls = 'warn-icon';
+        title = 'Google Drive: Passwort für die verschlüsselte Datei nötig – klicken';
+        break;
       case 'readonly':
         icon = <Eye size={16} />;
         cls = 'accent';
@@ -119,9 +126,37 @@ function DriveIndicator() {
     }
   }
   return (
-    <button className={`icon-btn drive-indicator ${cls}`} onClick={showDriveDialog} title={title} aria-label="Google Drive">
+    <button
+      className={`icon-btn drive-indicator ${cls}`}
+      onClick={() => (st.status === 'locked' ? void syncNow(true) : showDriveDialog())}
+      title={title}
+      aria-label="Google Drive"
+    >
       {icon}
-      {(st.status === 'error' || st.status === 'auth') && st.link && <span className="warn-dot" />}
+      {(st.status === 'error' || st.status === 'auth' || st.status === 'locked') && st.link && <span className="warn-dot" />}
+    </button>
+  );
+}
+
+/** Schloss neben dem Projektnamen, wenn die Dateien außerhalb des Browsers verschlüsselt werden. */
+function EncryptionIndicator() {
+  const encrypted = useStore((s) => !!s.project?.encryption);
+  const keyState = useKeyState();
+  if (!encrypted) return null;
+  const missing = keyState === 'missing';
+  return (
+    <button
+      className={`icon-btn project-lock ${missing ? 'missing' : ''}`}
+      onClick={showEncryptionDialog}
+      aria-label="Verschlüsselung"
+      title={
+        missing
+          ? 'Verschlüsselt – auf diesem Gerät fehlt das Passwort. Klicken zum Eingeben.'
+          : 'Verschlüsselt: Dateien im gemeinsamen Ordner, in Drive, Sicherungsdatei und Export sind mit Passwort geschützt'
+      }
+    >
+      <Lock size={15} />
+      {missing && <span className="warn-dot" />}
     </button>
   );
 }
@@ -135,6 +170,10 @@ function FolderIndicator() {
     icon = <RefreshCw size={16} className="spin" />;
     cls = 'accent';
     title = 'Gleiche mit dem gemeinsamen Ordner ab …';
+  } else if (st.status === 'locked') {
+    icon = <Lock size={16} />;
+    cls = 'warn-icon';
+    title = 'Gemeinsamer Ordner: Passwort für verschlüsselte Dateien nötig – klicken';
   } else if (st.status === 'needs-permission' || st.status === 'needs-name' || st.status === 'error') {
     cls = 'warn-icon';
     title =
@@ -145,7 +184,12 @@ function FolderIndicator() {
           : `Abgleich fehlgeschlagen: ${st.error ?? ''}`;
   }
   return (
-    <button className={`icon-btn drive-indicator ${cls}`} onClick={showFolderDialog} title={title} aria-label="Gemeinsamer Ordner">
+    <button
+      className={`icon-btn drive-indicator ${cls}`}
+      onClick={() => (st.status === 'locked' ? void syncFolderNow(true) : showFolderDialog())}
+      title={title}
+      aria-label="Gemeinsamer Ordner"
+    >
       {icon}
       {cls === 'warn-icon' && <span className="warn-dot" />}
       {st.peers.length > 0 && <span className="peer-count">{st.peers.length + 1}</span>}
@@ -269,6 +313,7 @@ export function TopBar() {
   const { navRef, compact } = useCompactTabs([view, coderFilter, name]);
 
   const projectMenu = (el: HTMLElement) => {
+    const encrypted = !!useStore.getState().project?.encryption;
     const items: MenuItem[] = [
       { header: 'Projekt' },
       { label: 'Projektinformationen', icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
@@ -282,6 +327,7 @@ export function TopBar() {
       },
       { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
       { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
+      { label: encrypted ? 'Verschlüsselung (eingeschaltet) …' : 'Verschlüsselung …', icon: <Lock size={15} />, onClick: showEncryptionDialog },
       { label: 'Gemeinsamer Ordner (Nextcloud …) …', icon: <FolderSync size={15} />, onClick: showFolderDialog },
       { label: 'Google Drive: speichern, teilen, synchronisieren …', icon: <Cloud size={15} />, onClick: showDriveDialog },
       { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
@@ -317,6 +363,7 @@ export function TopBar() {
           <span className="project-name">{name}</span>
           <ChevronDown size={14} />
         </button>
+        <EncryptionIndicator />
         <SaveIndicator />
         <CollabIndicator />
       </div>

@@ -198,6 +198,24 @@ function mergeScalar<T>(field: string, b: T, l: T, r: T, conflicts: MergeConflic
   return preferLocal ? l : r;
 }
 
+/**
+ * Verschlüsselung: Die geänderte Seite gewinnt. Haben beide geändert, gilt
+ * die eingeschaltete bzw. zuletzt gesetzte Verschlüsselung (sicherer Fall).
+ */
+function mergeEncryption(
+  b: Project['encryption'],
+  l: Project['encryption'],
+  r: Project['encryption'],
+  conflicts: MergeConflict[],
+): Project['encryption'] {
+  if (stableEqual(l, r)) return l;
+  if (stableEqual(l, b)) return r;
+  if (stableEqual(r, b)) return l;
+  const pick = !l ? r : !r ? l : (l.since ?? '') >= (r.since ?? '') ? l : r;
+  conflicts.push({ kind: 'project', label: 'Verschlüsselung', message: 'auf beiden Seiten geändert – die zuletzt gesetzte Verschlüsselung gilt' });
+  return pick;
+}
+
 /** Variablenliste: Reihenfolge der Gegenseite, ergänzt um lokale Neuzugänge; beidseitige Löschungen gelten. */
 function mergeList(b: string[], l: string[], r: string[]): string[] {
   const removedLocal = b.filter((x) => !l.includes(x));
@@ -222,6 +240,8 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       variableNames: [],
       name: local.name,
       memo: '',
+      // erster Kontakt: keine gemeinsame Einstellung → eine eingeschaltete Verschlüsselung bleibt erhalten
+      encryption: undefined,
     } as Project);
 
   const codes = mergeCollection('code', b.codes, local.codes, remote.codes, (c) => `Code „${c.name}“`, conflicts);
@@ -244,6 +264,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     memo: mergeScalar('Projektmemo', b.memo, local.memo, remote.memo, conflicts),
     author: mergeScalar('Autor', b.author, local.author, remote.author, conflicts),
     variableNames: mergeList(b.variableNames, local.variableNames, remote.variableNames),
+    encryption: mergeEncryption(b.encryption, local.encryption, remote.encryption, conflicts),
     codes: { ...codes.items },
     documents: { ...docs.items },
     documentGroups: { ...groups.items },
@@ -348,5 +369,11 @@ export function sameContent(a: Project, b: Project): boolean {
     if (ka.length !== Object.keys(ib).length) return false;
     for (const id of ka) if (!contentEqual(ia[id], ib[id])) return false;
   }
-  return sa.name === sb.name && sa.memo === sb.memo && sa.author === sb.author && stableEqual(sa.variableNames, sb.variableNames);
+  return (
+    sa.name === sb.name &&
+    sa.memo === sb.memo &&
+    sa.author === sb.author &&
+    stableEqual(sa.variableNames, sb.variableNames) &&
+    stableEqual(sa.encryption ?? null, sb.encryption ?? null)
+  );
 }

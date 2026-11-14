@@ -3208,3 +3208,60 @@ button.save-state:hover {
 .persist-state.warn button {
   margin-top: 6px;
 }
+
+/* ---------------- Verschlüsselung ---------------- */
+.enc-dialog {
+  max-width: 560px;
+}
+.enc-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.enc-status.on {
+  color: var(--success);
+}
+.enc-warning {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, #e9a23b 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, #e9a23b 45%, var(--border));
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+.enc-warning svg {
+  flex: none;
+  margin-top: 2px;
+  color: #b36b00;
+}
+.enc-form,
+.unlock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.enc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.form-error {
+  color: var(--danger);
+  margin: 0;
+}
+.modal-footer.inline {
+  padding: 10px 0 0;
+  border-top: none;
+  background: none;
+}
+.project-lock {
+  color: var(--success);
+  flex: none;
+}
+.project-lock.missing {
+  color: #b36b00;
+}

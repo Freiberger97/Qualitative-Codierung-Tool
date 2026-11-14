@@ -208,6 +208,27 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
 }
 
 /**
+ * Ändert eine Projekteinstellung, die nicht rückgängig gemacht werden soll
+ * (z. B. Verschlüsselung): Sie wird auch in alle Rückgängig-/Wiederholen-Stände
+ * übernommen, damit Strg+Z sie nicht versehentlich zurücksetzt.
+ */
+export function updateSetting(recipe: (draft: Project) => void) {
+  const { project, past, future } = get();
+  if (!project) return;
+  const apply = (p: Project) => produce(p, recipe);
+  const next = apply(project);
+  if (next === project) return;
+  setState({
+    project: produce(next, (d) => {
+      d.updatedAt = nowIso();
+    }),
+    past: past.map((e) => ({ ...e, project: apply(e.project) })),
+    future: future.map((e) => ({ ...e, project: apply(e.project) })),
+    saveState: 'pending',
+  });
+}
+
+/**
  * Ersetzt den gesamten Projektinhalt (z. B. Wiederherstellen einer Sicherung
  * oder Übernahme einer synchronisierten Version) als rückgängig machbaren Schritt.
  * Die Projekt-ID bleibt erhalten.

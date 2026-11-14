@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ID, Project } from '../model/types';
 import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
+import { unlockDialog } from '../components/security/unlock';
 import { useStore, applyExternalProject, toast, openProject } from './store';
 import { runBackup } from './backupService';
 import { saveProject, loadProject, listProjects } from '../io/persistence';
@@ -29,7 +30,7 @@ import { getParticipant } from '../io/participant';
  * Seite und auf Knopfdruck.
  */
 
-export type FolderStatus = 'off' | 'idle' | 'syncing' | 'error' | 'needs-permission' | 'needs-name';
+export type FolderStatus = 'off' | 'idle' | 'syncing' | 'error' | 'needs-permission' | 'needs-name' | 'locked';
 
 interface FolderState {
   supported: boolean;
@@ -122,9 +123,17 @@ export function syncFolderNow(interactive = false): Promise<void> {
     useFolder.setState({ status: 'syncing', error: null });
     try {
       const state = await loadFolderState(project.id);
-      const res = await folderSyncOnce(dir, project, participant, state, peerBaseStore(project.id), lastWritten);
+      let res = await folderSyncOnce(dir, project, participant, state, peerBaseStore(project.id), lastWritten);
+      // verschlüsselte Dateien ohne Passwort: interaktiv nachfragen und erneut abgleichen
+      if (res.locked.length && interactive) {
+        const l = res.locked[0];
+        if (await unlockDialog(l.keyId, l.kdf, 'Der gemeinsame Ordner enthält verschlüsselte Projektdateien.')) {
+          await saveFolderState(res.state);
+          res = await folderSyncOnce(dir, project, participant, res.state, peerBaseStore(project.id), res.writeBlocked ? null : res.project);
+        }
+      }
       await saveFolderState(res.state);
-      lastWritten = res.project;
+      lastWritten = res.writeBlocked ? null : res.project;
       if (!sameContent(res.project, project)) {
         await runBackup('before-sync', true);
         const current = useStore.getState().project;
@@ -139,8 +148,14 @@ export function syncFolderNow(interactive = false): Promise<void> {
       const notes: string[] = [];
       if (res.unreadable.length) notes.push(`${res.unreadable.length} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): ${res.unreadable.join(', ')}`);
       if (res.otherProjects.length) notes.push(`${res.otherProjects.length} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.`);
+      if (res.locked.length)
+        notes.push(
+          res.writeBlocked
+            ? 'Projekt ist verschlüsselt, auf diesem Gerät fehlt aber das Passwort – Ihre Änderungen werden erst nach der Eingabe geschrieben.'
+            : `${res.locked.length} verschlüsselte Datei(en) brauchen das Passwort: ${res.locked.map((l) => l.file).join(', ')}`,
+        );
       useFolder.setState({
-        status: 'idle',
+        status: res.locked.length ? 'locked' : 'idle',
         lastSyncAt: res.state.lastSyncAt,
         peers: Object.values(res.state.peers),
         conflicts: res.conflicts.length ? res.conflicts : useFolder.getState().conflicts,
@@ -234,8 +249,18 @@ export async function unlinkFolder() {
 export async function pickFolderForOpening(): Promise<{ handle: DirLike; projects: FolderProject[]; unreadable: string[] } | null> {
   const handle = await pickDirectory<DirLike>();
   if (!handle) return null;
-  const { projects, unreadable } = await scanFolderProjects(handle);
-  return { handle, projects, unreadable };
+  let scan = await scanFolderProjects(handle);
+  // verschlüsselte Projekte: je Schlüssel einmal nach dem Passwort fragen, dann erneut lesen
+  const asked = new Set<string>();
+  while (scan.locked.length) {
+    const l = scan.locked.find((x) => !asked.has(x.keyId));
+    if (!l) break;
+    asked.add(l.keyId);
+    if (!(await unlockDialog(l.keyId, l.kdf, 'Im Ordner liegt ein verschlüsseltes Projekt.'))) break;
+    scan = await scanFolderProjects(handle);
+  }
+  const unreadable = [...scan.unreadable, ...scan.locked.map((l) => `${l.file} (Passwort fehlt)`)];
+  return { handle, projects: scan.projects, unreadable };
 }
 
 /** Öffnet ein Projekt aus dem gemeinsamen Ordner und verbindet es. */

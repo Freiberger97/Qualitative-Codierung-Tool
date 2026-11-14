@@ -62,8 +62,8 @@ class FakeDrive implements DriveApi {
   }
   async unshare() {}
   /** Fremder Schreibzugriff (z. B. Kollegin speichert) */
-  external(id: string, fn: (p: Project) => Project) {
-    const p = parseRemote(this.files.get(id)!.content, 'x');
+  async external(id: string, fn: (p: Project) => Project) {
+    const p = await parseRemote(this.files.get(id)!.content, 'x');
     this.touch(id, serializeProject(fn(p)));
   }
 }
@@ -92,7 +92,7 @@ describe('Synchronisation mit Google Drive (simuliert)', () => {
     const a: Client = { project: start, link: linkA, base: start };
     // B öffnet die Datei
     const b: Client = {
-      project: parseRemote(await drive.download(linkA.fileId), 'local-b'),
+      project: await parseRemote(await drive.download(linkA.fileId), 'local-b'),
       link: { ...linkA, remoteFingerprint: null },
       base: null,
     };
@@ -142,7 +142,7 @@ describe('Synchronisation mit Google Drive (simuliert)', () => {
       const m = await origGetMeta(id);
       if (!raced && drive.calls.filter((x) => x === 'getMeta').length === 2) {
         raced = true;
-        drive.external(id, (q) =>
+        await drive.external(id, (q) =>
           produce(q, (d) => {
             addCode(d, { name: 'gleichzeitig' });
           }),
@@ -155,7 +155,7 @@ describe('Synchronisation mit Google Drive (simuliert)', () => {
     expect(raced).toBe(true);
     expect(out.status).toBe('merged');
     expect(codeNames(c.project)).toEqual(expect.arrayContaining(['lokal', 'gleichzeitig']));
-    const stored = parseRemote(drive.files.get(c.link.fileId)!.content, 'x');
+    const stored = await parseRemote(drive.files.get(c.link.fileId)!.content, 'x');
     expect(codeNames(stored)).toEqual(expect.arrayContaining(['lokal', 'gleichzeitig']));
   });
 
@@ -164,7 +164,7 @@ describe('Synchronisation mit Google Drive (simuliert)', () => {
     const p = createSampleProject();
     const c: Client = { project: p, link: await createRemote(drive, p), base: p };
     drive.canEdit = false;
-    drive.external(c.link.fileId, (q) =>
+    await drive.external(c.link.fileId, (q) =>
       produce(q, (d) => {
         addCode(d, { name: 'vom Eigentümer' });
       }),

@@ -3,6 +3,9 @@ import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
 import { parseProjectFile } from './projectFile';
 import { nowIso } from '../model/ids';
 import { hashCache, sha256 } from './hash';
+import { DecryptError, encryptText, LockedError, macHex, parseEnvelope, decryptEnvelope } from './crypto';
+import { getKeys } from './keystore';
+import { keysFor, openSealed, sealForProject } from './secure';
 
 /**
  * Zusammenarbeit über einen gemeinsamen Ordner, den ein Sync-Programm
@@ -77,21 +80,29 @@ interface FolderFile {
   exportedAt: string;
   participant: Participant;
   project: Project;
-  /** Dokument-ID → SHA-256 des Textes (Datei TEXT_DIR/<hash>.txt) */
+  /** Dokument-ID → SHA-256 des Textes (Datei TEXT_DIR/<hash>.txt) bzw. HMAC (TEXT_DIR/<hmac>.enc) */
   textRefs?: Record<ID, string>;
+  /** Texte liegen verschlüsselt im Unterordner */
+  textsEncrypted?: boolean;
 }
 
 /** Unterordner für Dokumenttexte – jeder Text liegt dort genau einmal, benannt nach seinem Inhalt. */
 export const TEXT_DIR = 'qualicode-texte';
 
 /** Personendatei; mit `textRefs` ohne eingebettete Texte (klein, wird jede Minute geschrieben). */
-export function serializeFolderFile(project: Project, participant: Participant, textRefs?: Record<ID, string>): string {
+export function serializeFolderFile(project: Project, participant: Participant, textRefs?: Record<ID, string>, textsEncrypted = false): string {
   const p: Project = textRefs
     ? { ...project, documents: Object.fromEntries(Object.entries(project.documents).map(([id, d]) => [id, { ...d, text: '' }])) }
     : project;
   const f: FolderFile = { format: 'qualicode-project', version: textRefs ? 2 : 1, exportedAt: nowIso(), participant, project: p };
   if (textRefs) f.textRefs = textRefs;
+  if (textsEncrypted) f.textsEncrypted = true;
   return JSON.stringify(f);
+}
+
+/** Wie serializeFolderFile, aber verschlüsselt, wenn das Projekt verschlüsselt ist. */
+export async function sealFolderFile(project: Project, participant: Participant, textRefs?: Record<ID, string>): Promise<string> {
+  return sealForProject(project, serializeFolderFile(project, participant, textRefs, !!project.encryption && !!textRefs));
 }
 
 export interface ParsedFolderFile {
@@ -112,10 +123,14 @@ export class MissingTextError extends Error {
  * aufgelöst (vor der Prüfung der Segmentgrenzen!). Fehlt ein Text – etwa weil
  * das Sync-Programm ihn noch nicht übertragen hat –, wird MissingTextError geworfen.
  */
-export async function parseFolderFile(text: string, resolveText?: (hash: string) => Promise<string | null>): Promise<ParsedFolderFile> {
+export async function parseFolderFile(
+  text: string,
+  resolveText?: (ref: string, encrypted: boolean) => Promise<string | null>,
+): Promise<ParsedFolderFile> {
   let raw: Partial<FolderFile> | null;
+  const plain = await openSealed(text); // LockedError, wenn der Schlüssel fehlt
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(plain);
   } catch {
     throw new Error('Keine gültige Projektdatei (unvollständig übertragen?)');
   }
@@ -124,7 +139,7 @@ export async function parseFolderFile(text: string, resolveText?: (hash: string)
     for (const [docId, hash] of Object.entries(raw.textRefs)) {
       const doc = raw.project.documents[docId];
       if (!doc) continue;
-      const t = await resolveText(hash);
+      const t = await resolveText(hash, !!raw.textsEncrypted);
       if (t === null) throw new MissingTextError(hash);
       doc.text = t;
     }
@@ -156,43 +171,91 @@ async function textDir(dir: DirLike, create: boolean): Promise<DirLike | null> {
   }
 }
 
-export function textResolver(dir: DirLike): (hash: string) => Promise<string | null> {
+export function textResolver(dir: DirLike): (ref: string, encrypted?: boolean) => Promise<string | null> {
   let sub: Promise<DirLike | null> | null = null;
-  return async (hash) => {
-    const cached = textCache.get(hash);
+  return async (ref, encrypted = false) => {
+    const cached = textCache.get(ref);
     if (cached !== undefined) return cached;
     sub ??= textDir(dir, false);
     const d = await sub;
     if (!d) return null;
+    let content: string;
     try {
-      const f = await (await d.getFileHandle(`${hash}.txt`)).getFile();
-      const t = await f.text();
-      // nur vollständig übertragene Texte übernehmen
-      if ((await sha256(t)) !== hash) return null;
-      textCache.set(hash, t);
-      return t;
+      const f = await (await d.getFileHandle(`${ref}${encrypted ? '.enc' : '.txt'}`)).getFile();
+      content = await f.text();
     } catch {
       return null;
+    }
+    if (!encrypted) {
+      // nur vollständig übertragene Texte übernehmen
+      if ((await sha256(content)) !== ref) return null;
+      textCache.set(ref, content);
+      return content;
+    }
+    const env = parseEnvelope(content);
+    if (!env) return null; // unvollständig übertragen
+    const keys = await getKeys(env.keyId);
+    if (!keys) throw new LockedError(env.keyId, env.kdf);
+    try {
+      const t = await decryptEnvelope(env, keys);
+      if ((await macHex(keys, t)) !== ref) return null;
+      textCache.set(ref, t);
+      return t;
+    } catch (e) {
+      if (e instanceof DecryptError) return null;
+      throw e;
     }
   };
 }
 
-/** Schreibt fehlende Texte in den Unterordner und liefert die Verweise je Dokument. */
+/** HMAC-Kennungen je (Schlüssel, Dokument, Text) – Berechnung nur bei Änderungen */
+const macCache = new Map<string, { text: string; ref: string }>();
+
+/**
+ * Schreibt fehlende Texte in den Unterordner und liefert die Verweise je Dokument.
+ * Verschlüsselte Projekte: Texte als <HMAC>.enc; eigene unverschlüsselte Texte
+ * (<SHA-256>.txt aus der Zeit vor dem Einschalten) werden entfernt.
+ */
 async function ensureTexts(dir: DirLike, project: Project): Promise<{ refs: Record<ID, string>; written: number }> {
+  const keys = await keysFor(project); // LockedError, wenn der Schlüssel fehlt
   const refs: Record<ID, string> = {};
-  for (const d of Object.values(project.documents)) refs[d.id] = await hashOf(d.id, d.text);
+  for (const d of Object.values(project.documents)) {
+    if (!keys) refs[d.id] = await hashOf(d.id, d.text);
+    else {
+      const k = `${keys.keyId}|${d.id}`;
+      const c = macCache.get(k);
+      if (c && c.text === d.text) refs[d.id] = c.ref;
+      else {
+        refs[d.id] = await macHex(keys, d.text);
+        macCache.set(k, { text: d.text, ref: refs[d.id] });
+      }
+    }
+  }
   const sub = await textDir(dir, true);
   if (!sub) throw new Error(`Unterordner „${TEXT_DIR}“ konnte nicht angelegt werden`);
   const existing = new Set<string>();
   for await (const [name] of sub.entries()) existing.add(name);
+  const ext = keys ? '.enc' : '.txt';
   let written = 0;
   for (const d of Object.values(project.documents)) {
-    const name = `${refs[d.id]}.txt`;
+    const name = `${refs[d.id]}${ext}`;
     if (existing.has(name)) continue;
-    await writeFile(sub, name, d.text);
+    await writeFile(sub, name, keys ? await encryptText(keys, project.encryption!.kdf, d.text) : d.text);
     existing.add(name);
     textCache.set(refs[d.id], d.text);
     written++;
+  }
+  if (keys) {
+    for (const d of Object.values(project.documents)) {
+      const plainName = `${await hashOf(d.id, d.text)}.txt`;
+      if (existing.has(plainName)) {
+        try {
+          await sub.removeEntry(plainName);
+        } catch {
+          /* schon entfernt */
+        }
+      }
+    }
   }
   return { refs, written };
 }
@@ -243,6 +306,10 @@ export interface FolderSyncResult {
   unreadable: string[];
   /** Dateien eines anderen Projekts im selben Ordner */
   otherProjects: string[];
+  /** verschlüsselte Dateien, für die auf diesem Gerät das Passwort fehlt */
+  locked: { file: string; keyId: string; kdf: LockedError['kdf'] }[];
+  /** eigene Datei nicht geschrieben, weil das Passwort fehlt */
+  writeBlocked: boolean;
 }
 
 async function writeFile(dir: DirLike, name: string, content: string) {
@@ -270,6 +337,7 @@ export async function folderSyncOnce(
   const conflicts: MergeConflict[] = [];
   const unreadable: string[] = [];
   const otherProjects: string[] = [];
+  const locked: FolderSyncResult['locked'] = [];
   let current = local;
   let ownExists = false;
   const seen = new Set<string>();
@@ -295,9 +363,10 @@ export async function folderSyncOnce(
     let parsed: ParsedFolderFile;
     try {
       parsed = await parseFolderFile(await fileInfo.text(), resolve);
-    } catch {
-      // unvollständig übertragen oder keine Projektdatei – beim nächsten Durchlauf erneut versuchen
-      unreadable.push(name);
+    } catch (e) {
+      if (e instanceof LockedError) locked.push({ file: name, keyId: e.keyId, kdf: e.kdf });
+      // sonst unvollständig übertragen oder keine Projektdatei – beim nächsten Durchlauf erneut versuchen
+      else unreadable.push(name);
       continue;
     }
     if (parsed.project.id !== local.id) {
@@ -349,14 +418,22 @@ export async function folderSyncOnce(
 
   const changed = !lastWritten || !sameContent(current, lastWritten);
   let wrote = false;
+  let writeBlocked = false;
   if (changed || !ownExists || renamed) {
-    const { refs } = await ensureTexts(dir, current);
-    await writeFile(dir, own, serializeFolderFile(current, participant, refs));
-    wrote = true;
+    try {
+      const { refs } = await ensureTexts(dir, current);
+      await writeFile(dir, own, await sealFolderFile(current, participant, refs));
+      wrote = true;
+    } catch (e) {
+      if (!(e instanceof LockedError)) throw e;
+      // ohne Schlüssel niemals unverschlüsselt schreiben
+      writeBlocked = true;
+      if (!locked.some((l) => l.keyId === e.keyId)) locked.push({ file: own, keyId: e.keyId, kdf: e.kdf });
+    }
   }
   next.ownFile = own;
   next.lastSyncAt = Date.now();
-  return { project: current, state: next, mergedFrom, conflicts, wrote, unreadable, otherProjects };
+  return { project: current, state: next, mergedFrom, conflicts, wrote, unreadable, otherProjects, locked, writeBlocked };
 }
 
 /* ------------------------------------------------------------------ */
@@ -369,9 +446,12 @@ export interface FolderProject {
   files: { file: string; participantName: string; lastModified: number; project: Project }[];
 }
 
-export async function scanFolderProjects(dir: DirLike): Promise<{ projects: FolderProject[]; unreadable: string[] }> {
+export async function scanFolderProjects(
+  dir: DirLike,
+): Promise<{ projects: FolderProject[]; unreadable: string[]; locked: { file: string; keyId: string; kdf: LockedError['kdf'] }[] }> {
   const byId = new Map<ID, FolderProject>();
   const unreadable: string[] = [];
+  const locked: { file: string; keyId: string; kdf: LockedError['kdf'] }[] = [];
   for await (const [name, entry] of dir.entries()) {
     if (entry.kind !== 'file' || !name.endsWith(FOLDER_EXT) || name.startsWith('.')) continue;
     try {
@@ -380,8 +460,9 @@ export async function scanFolderProjects(dir: DirLike): Promise<{ projects: Fold
       let fp = byId.get(parsed.project.id);
       if (!fp) byId.set(parsed.project.id, (fp = { projectId: parsed.project.id, name: parsed.project.name, files: [] }));
       fp.files.push({ file: name, participantName: parsed.participant?.name ?? name, lastModified: f.lastModified, project: parsed.project });
-    } catch {
-      unreadable.push(name);
+    } catch (e) {
+      if (e instanceof LockedError) locked.push({ file: name, keyId: e.keyId, kdf: e.kdf });
+      else unreadable.push(name);
     }
   }
   const projects = Array.from(byId.values());
@@ -390,7 +471,7 @@ export async function scanFolderProjects(dir: DirLike): Promise<{ projects: Fold
     p.name = p.files[0].project.name;
   }
   projects.sort((a, b) => b.files[0].lastModified - a.files[0].lastModified);
-  return { projects, unreadable };
+  return { projects, unreadable, locked };
 }
 
 /**

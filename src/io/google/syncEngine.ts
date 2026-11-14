@@ -3,6 +3,7 @@ import { mergeProjects, sameContent, type MergeConflict } from '../../model/merg
 import { parseProjectFile, serializeProject } from '../projectFile';
 import type { DriveApi, DriveFileMeta } from './drive';
 import { DriveError } from './drive';
+import { openSealed, sealForProject } from '../secure';
 
 /**
  * Synchronisation eines Projekts mit einer Datei in Google Drive.
@@ -55,10 +56,16 @@ function linkFromMeta(link: SyncLink, meta: DriveFileMeta): SyncLink {
   };
 }
 
-export function parseRemote(text: string, localId: ID): Project {
-  const p = parseProjectFile(text, false);
+/** Liest die Drive-Datei (entschlüsselt sie bei Bedarf; LockedError ohne Passwort). */
+export async function parseRemote(text: string, localId: ID): Promise<Project> {
+  const p = parseProjectFile(await openSealed(text), false);
   p.id = localId;
   return p;
+}
+
+/** Inhalt für Drive – verschlüsselt, wenn das Projekt verschlüsselt ist. */
+export async function remoteContent(project: Project): Promise<string> {
+  return sealForProject(project, serializeProject(project));
 }
 
 export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, base: Project | null, maxAttempts = 3): Promise<SyncOutcome> {
@@ -79,7 +86,7 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
     let conflicts: MergeConflict[] = [];
     let remoteChanges = 0;
     if (remoteChanged) {
-      remote = parseRemote(await api.download(link.fileId), local.id);
+      remote = await parseRemote(await api.download(link.fileId), local.id);
       if (!localChanged) {
         result = remote;
         remoteChanges = 1;
@@ -106,9 +113,10 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
       }
       // Kurz vor dem Hochladen prüfen, ob inzwischen jemand anderes gespeichert hat
       // (Drive v3 bietet keine bedingten Schreibzugriffe – das Zeitfenster bleibt so minimal)
+      const content = await remoteContent(result); // vor der letzten Prüfung: kann nach dem Passwort fragen
       const again = await api.getMeta(link.fileId);
       if (fingerprint(again) !== fp) continue; // neu zusammenführen
-      const after = await api.update(link.fileId, serializeProject(result));
+      const after = await api.update(link.fileId, content);
       next = linkFromMeta(next, after);
     }
     return {
@@ -125,7 +133,7 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
 
 /** Legt eine neue Projektdatei in Drive an. */
 export async function createRemote(api: DriveApi, project: Project): Promise<SyncLink> {
-  const meta = await api.create(`${project.name}.qcproj`, serializeProject(project), { qualicode: '1', projectId: project.id });
+  const meta = await api.create(`${project.name}.qcproj`, await remoteContent(project), { qualicode: '1', projectId: project.id });
   return linkFromMeta(
     { projectId: project.id, fileId: meta.id, fileName: meta.name, remoteFingerprint: null, lastSyncAt: Date.now(), canEdit: true },
     meta,

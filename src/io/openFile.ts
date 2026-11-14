@@ -1,5 +1,6 @@
 import type { Project } from '../model/types';
 import { parseProjectFile } from './projectFile';
+import { openSealed } from './secure';
 
 export const PROJECT_ACCEPT = '.qcproj,.json,.qdpx';
 
@@ -12,5 +13,6 @@ export async function readProjectFile(file: File): Promise<{ project: Project; w
     if (res.project.name === 'Importiertes Projekt') res.project.name = file.name.replace(/\.qdpx$/i, '');
     return res;
   }
-  return { project: parseProjectFile(await file.text(), false), warnings: [] };
+  // verschlüsselte Projektdatei: LockedError, bis das Passwort eingegeben ist
+  return { project: parseProjectFile(await openSealed(await file.text()), false), warnings: [] };
 }

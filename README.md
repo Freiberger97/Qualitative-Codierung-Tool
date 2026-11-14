@@ -218,6 +218,24 @@ Werden Änderungen anderer übernommen (über Drive oder einen gemeinsamen Ordne
 
 QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert.
 
+### Verschlüsselung mit Passwort
+
+Unter *Projektmenü → Verschlüsselung …* lässt sich ein Projekt mit einem Passwort schützen. Verschlüsselt wird alles, was den Browser verlässt:
+
+- die Dateien im **gemeinsamen Ordner**: Personendateien und Texte; Texte heißen dann `<HMAC>.enc` statt `<SHA-256>.txt`, damit der Dateiname nichts über den Inhalt verrät,
+- die **Google-Drive-Datei**,
+- die **Sicherungsdatei auf dem Gerät**,
+- **exportierte Projektdateien** (`.qcproj`), auch heruntergeladene Sicherungspunkte.
+
+Verfahren: AES-256-GCM, Schlüssel per PBKDF2-SHA-256 mit 600 000 Runden aus dem Passwort abgeleitet, Salz je Projekt. GCM erkennt Manipulation und unvollständig übertragene Dateien. Das Passwort wird nirgends gespeichert. Auf Wunsch merkt sich der Browser den abgeleiteten Schlüssel als nicht exportierbaren Web-Crypto-Schlüssel; an gemeinsam genutzten Rechnern das Häkchen weglassen oder später *Auf diesem Gerät vergessen* wählen.
+
+- **Zusammenarbeit:** Die Einstellung wird mit synchronisiert. Wer das Projekt öffnet oder beim Abgleich auf verschlüsselte Dateien stößt, wird nach dem Passwort gefragt; es gilt für alle Beteiligten. Geben Sie es auf einem anderen Weg weiter als die Dateien. Bis zur Eingabe zeigt das Ordner- bzw. Drive-Symbol ein Schloss, ein Klick darauf fragt nach.
+- **Fehlt das Passwort**, schreibt QualiCode für dieses Projekt nichts, und niemals unverschlüsselt.
+- **Passwort ändern** verschlüsselt alle Dateien neu; die anderen geben danach das neue Passwort ein. Einschalten, Ändern und Ausschalten lassen sich nicht mit `Strg+Z` rückgängig machen.
+- **Nicht verschlüsselt** sind: die Daten im Browser selbst (nutzen Sie dafür die Festplattenverschlüsselung des Rechners), Dateinamen (Projekt- und Personenname im gemeinsamen Ordner) sowie Exporte für andere Programme (REFI-QDA, Taguette, CSV, Word, HTML).
+- **Ohne Passwort keine Wiederherstellung:** Geht das Passwort verloren, lassen sich die verschlüsselten Dateien nicht mehr öffnen. Die Fassung im Browser bleibt lesbar; von dort aus lässt sich ein neues Passwort setzen.
+- Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb von Nextcloud bzw. Google Drive liegen. Löschen Sie sie dort, wenn nötig.
+
 ## Entwicklung
 
 ```bash
@@ -238,6 +256,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
 - Produktionsversion: Manifest, Symbole, Service Worker, Start ohne Netz und PDF-Import offline
+- Verschlüsselung: Einschalten, zwei Rechner im gemeinsamen Ordner (falsches und richtiges Passwort), verschlüsselter Export und Import
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
@@ -261,6 +280,7 @@ src/
   io/           Speicherung (IndexedDB), Sicherungspunkte, Sicherungsdatei, Projektdatei,
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
+  io/crypto.ts, keystore.ts, secure.ts  Verschlüsselung (AES-GCM, PBKDF2), Schlüssel je Gerät
   io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
                 Sicherungs- und Drive-Dienst (minütlich)

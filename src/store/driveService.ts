@@ -8,6 +8,9 @@ import { RestDrive, DriveError, type DriveUser, type DrivePermission, type Share
 import { AuthRequiredError, currentToken, signIn, signOut as gSignOut, resetAuthClient } from '../io/google/auth';
 import { googleConfigured, getGoogleConfig, appUrl } from '../io/google/config';
 import { createRemote, syncOnce, parseRemote, fingerprint, type SyncLink } from '../io/google/syncEngine';
+import { openSealed } from '../io/secure';
+import { LockedError } from '../io/crypto';
+import { withUnlock } from '../components/security/unlock';
 import { getBase, getLink, removeSync, setBase, setLink } from '../io/google/syncStore';
 import { uid } from '../model/ids';
 import { loadScript } from '../io/google/loadScript';
@@ -17,7 +20,7 @@ import { loadScript } from '../io/google/loadScript';
  * Synchronisation verknüpfter Projekte.
  */
 
-export type DriveStatus = 'off' | 'idle' | 'syncing' | 'error' | 'auth' | 'readonly' | 'offline';
+export type DriveStatus = 'off' | 'idle' | 'syncing' | 'error' | 'auth' | 'readonly' | 'offline' | 'locked';
 
 interface DriveState {
   configured: boolean;
@@ -120,7 +123,13 @@ export async function syncNow(interactive = false): Promise<void> {
     useDrive.setState({ status: 'syncing', error: null });
     try {
       const base = (await getBase(project.id)) ?? null;
-      const out = await syncOnce(new RestDrive(interactive), project, link, base);
+      const run1 = () => syncOnce(new RestDrive(interactive), project, link, base);
+      // interaktiv: bei fehlendem Passwort nachfragen; im Hintergrund nur den Status setzen
+      const out = interactive ? await withUnlock(run1) : await run1();
+      if (!out) {
+        useDrive.setState({ status: 'locked', error: null });
+        return;
+      }
       await setLink(out.link);
       await setBase(project.id, out.base);
       // Übernehmen – falls inzwischen lokal weitergearbeitet wurde, erneut zusammenführen
@@ -146,6 +155,7 @@ export async function syncNow(interactive = false): Promise<void> {
         useDrive.setState({ error: 'Nur Lesezugriff: Ihre Änderungen bleiben lokal und werden nicht in Drive gespeichert.' });
     } catch (e) {
       if (e instanceof AuthRequiredError) useDrive.setState({ status: 'auth', signedIn: false, error: null });
+      else if (e instanceof LockedError) useDrive.setState({ status: 'locked', error: null });
       else {
         const msg = (e as Error).message;
         useDrive.setState({ status: 'error', error: msg });
@@ -210,7 +220,11 @@ export async function saveToDrive(): Promise<boolean> {
   if (!project || !(await ensureSignedIn())) return false;
   try {
     useDrive.setState({ status: 'syncing' });
-    const link = await createRemote(new RestDrive(true), project);
+    const link = await withUnlock(() => createRemote(new RestDrive(true), project));
+    if (!link) {
+      setStatusFromLink(null);
+      return false;
+    }
     await setLink(link);
     await setBase(project.id, project);
     setStatusFromLink(link);
@@ -240,8 +254,10 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
   const api = new RestDrive(true);
   try {
     const meta = await api.getMeta(fileId);
-    const text = await api.download(fileId);
-    const remote = parseRemote(text, '');
+    // verschlüsselte Datei: nach dem Passwort fragen
+    const text = await withUnlock(async () => openSealed(await api.download(fileId)));
+    if (text === null) return false;
+    const remote = await parseRemote(text, '');
     // Projekt-ID aus der Datei übernehmen (gemeinsame Identität aller Beteiligten)
     const parsed = JSON.parse(text);
     const remoteId: string = parsed?.project?.id ?? parsed?.id ?? uid();

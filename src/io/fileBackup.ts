@@ -1,6 +1,7 @@
 import { createStore, get, set, del } from 'idb-keyval';
 import type { ID, Project } from '../model/types';
 import { serializeProject } from './projectFile';
+import { sealForProject } from './secure';
 import { safeFilename } from './download';
 
 /**
@@ -138,9 +139,11 @@ export async function filePermission(handle: FileHandle, request = false): Promi
   }
 }
 
+/** Schreibt die Sicherungsdatei – bei verschlüsselten Projekten verschlüsselt (LockedError ohne Passwort). */
 export async function writeProjectToFile(handle: FileHandle, project: Project): Promise<void> {
+  const content = await sealForProject(project, serializeProject(project)); // vor dem Öffnen: nie halb geschrieben
   const writable = await handle.createWritable();
-  await writable.write(new Blob([serializeProject(project)], { type: 'application/json' }));
+  await writable.write(new Blob([content], { type: 'application/json' }));
   await writable.close();
 }
 

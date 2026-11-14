@@ -101,6 +101,26 @@ export interface Project {
   coders: Record<ID, Coder>;
   /** Fallzusammenfassungen (Themenmatrix) */
   summaries: Record<string, CaseSummary>;
+  /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
+  encryption?: ProjectEncryption;
+}
+
+/** Parameter der Schlüsselableitung aus dem Passwort */
+export interface KdfParams {
+  name: 'PBKDF2';
+  hash: 'SHA-256';
+  iterations: number;
+  /** Base64 */
+  salt: string;
+}
+
+/** Verschlüsselungseinstellung des Projekts (wird mit synchronisiert, enthält kein Geheimnis). */
+export interface ProjectEncryption {
+  kdf: KdfParams;
+  /** Kennung des aus dem Passwort abgeleiteten Schlüssels */
+  keyId: string;
+  /** Zeitpunkt des Einschaltens bzw. der letzten Passwortänderung */
+  since: string;
 }
 
 export const SCHEMA_VERSION = 2;

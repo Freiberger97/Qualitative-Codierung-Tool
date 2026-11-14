@@ -15,6 +15,8 @@ import {
 import { listBackups, loadBackup, deleteBackup, storageEstimate, type BackupInfo } from '../../io/backups';
 import { persistState, requestPersistentStorage, type PersistState } from '../../io/storagePersist';
 import { serializeProject } from '../../io/projectFile';
+import { sealForProject } from '../../io/secure';
+import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
 
 const REASON: Record<BackupInfo['reason'], string> = {
@@ -192,7 +194,10 @@ function BackupBody({ close }: { close: () => void }) {
                         title="Als Projektdatei herunterladen"
                         onClick={async () => {
                           const p = await loadBackup(b.key);
-                          if (p) downloadText(serializeProject(p), `${safeFilename(p.name)}_${new Date(b.time).toISOString().slice(0, 16).replace(':', '-')}.qcproj`, 'application/json');
+                          if (!p) return;
+                          const content = await withUnlock(() => sealForProject(p, serializeProject(p)));
+                          if (content !== null)
+                            downloadText(content, `${safeFilename(p.name)}_${new Date(b.time).toISOString().slice(0, 16).replace(':', '-')}.qcproj`, 'application/json');
                         }}
                       >
                         <FileDown size={14} />
