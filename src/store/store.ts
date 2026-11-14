@@ -3,6 +3,7 @@ import { produce, setAutoFreeze } from 'immer';
 import type { ID, Project } from '../model/types';
 import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
+import { mergeProjects } from '../model/merge';
 
 setAutoFreeze(true);
 
@@ -207,15 +208,35 @@ export function replaceProject(label: string, next: Project, opts: { undoable?: 
   sanitizeUi();
 }
 
+/** Höchstzahl der Rückgängig-Schritte, die nach einer Synchronisation erhalten bleiben. */
+const REBASE_LIMIT = 50;
+
 /**
- * Übernimmt einen von außen (z. B. Google Drive) zusammengeführten Stand.
- * Der Rückgängig-Verlauf wird geleert: Ältere Schritte enthalten die Änderungen
- * anderer noch nicht und würden sie beim Rückgängigmachen wieder entfernen.
+ * Übernimmt einen von außen (Google Drive, gemeinsamer Ordner) zusammengeführten Stand.
+ *
+ * Damit Strg+Z danach nur die EIGENEN Schritte zurücknimmt und nicht die Arbeit
+ * anderer, werden die übernommenen Änderungen in jeden gespeicherten älteren
+ * Stand eingerechnet (Drei-Wege-Zusammenführung mit `base` = lokaler Stand
+ * vor der Übernahme). Ohne `base` bzw. bei Fehlern wird der Verlauf geleert.
  */
-export function applyExternalProject(next: Project) {
-  const { project } = get();
+export function applyExternalProject(next: Project, base?: Project) {
+  const { project, past, future } = get();
   if (!project) return;
-  setState({ project: { ...next, id: project.id }, past: [], future: [], saveState: 'pending' });
+  const merged = { ...next, id: project.id };
+  let newPast: HistoryEntry[] = [];
+  let newFuture: HistoryEntry[] = [];
+  if (base && base === project) {
+    try {
+      const rebase = (e: HistoryEntry): HistoryEntry => ({ ...e, project: { ...mergeProjects(base, e.project, merged).merged, id: project.id } });
+      newPast = past.slice(-REBASE_LIMIT).map(rebase);
+      newFuture = future.slice(-REBASE_LIMIT).map(rebase);
+    } catch (err) {
+      console.warn('Rückgängig-Verlauf konnte nicht angepasst werden', err);
+      newPast = [];
+      newFuture = [];
+    }
+  }
+  setState({ project: merged, past: newPast, future: newFuture, saveState: 'pending' });
   sanitizeUi();
 }
 

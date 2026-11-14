@@ -167,7 +167,9 @@ VITE_GOOGLE_APP_ID=123456789 \
 npm run build
 ```
 
-Grenzen: Google Drive bietet kein bedingtes Schreiben. QualiCode prüft deshalb unmittelbar vor jedem Hochladen erneut, ob jemand anderes inzwischen gespeichert hat, und führt dann neu zusammen. Ein sehr kleines Zeitfenster für gleichzeitige Schreibvorgänge bleibt trotzdem. Wenn Änderungen anderer übernommen werden, wird der Rückgängig-Verlauf geleert, damit `Strg+Z` nicht versehentlich deren Arbeit entfernt.
+Grenzen: Google Drive bietet kein bedingtes Schreiben. QualiCode prüft deshalb unmittelbar vor jedem Hochladen erneut, ob jemand anderes inzwischen gespeichert hat, und führt dann neu zusammen. Ein sehr kleines Zeitfenster für gleichzeitige Schreibvorgänge bleibt trotzdem.
+
+Werden Änderungen anderer übernommen (über Drive oder einen gemeinsamen Ordner), rechnet QualiCode sie in die letzten 50 Rückgängig-Schritte ein. `Strg+Z` nimmt danach nur die eigenen Schritte zurück, nicht die Arbeit der anderen.
 
 ## Datenschutz
 
@@ -177,9 +179,22 @@ QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird
 
 ```bash
 npm test           # Unit-Tests (Vitest)
+npm run e2e        # Browser-Tests (Playwright; startet den Entwicklungsserver bei Bedarf)
 npm run typecheck  # TypeScript prüfen
 npm run build      # Typprüfung + Produktions-Build
+npm run test:all   # alles zusammen
 ```
+
+Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
+
+- Codesystem per Tastatur anlegen, Drag & Drop, Zusammenführen, Gliederung einfügen
+- Codieren, alle Ansichten, Suche und Autocodierung
+- Import und Export: DOCX, RTF, Taguette, REFI-QDA
+- minütliche Sicherung und Wiederherstellen
+- Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
+- Intercoder-Auswertung
+
+Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
 Technik: React 18, TypeScript, Vite, Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
 

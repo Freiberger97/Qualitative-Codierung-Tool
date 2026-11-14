@@ -130,7 +130,8 @@ export function syncFolderNow(interactive = false): Promise<void> {
         const current = useStore.getState().project;
         if (current && current.id === project.id) {
           const next = current === project ? res.project : mergeProjects(project, current, res.project).merged;
-          applyExternalProject(next);
+          // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
+          applyExternalProject(next, current === project ? project : undefined);
           if (next !== res.project) lastWritten = null; // eigene neue Änderungen beim nächsten Mal schreiben
         }
         if (res.mergedFrom.length) toast(`Änderungen von ${res.mergedFrom.join(', ')} übernommen`, 'info', { ms: 4000 });

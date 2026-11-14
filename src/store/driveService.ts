@@ -129,7 +129,8 @@ export async function syncNow(interactive = false): Promise<void> {
         const current = useStore.getState().project;
         if (current && current.id === project.id) {
           const next = current === project ? out.project : mergeProjects(project, current, out.project).merged;
-          applyExternalProject(next);
+          // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
+          applyExternalProject(next, current === project ? project : undefined);
           const who = out.link.lastModifiedBy ? ` von ${out.link.lastModifiedBy}` : '';
           toast(`Änderungen${who} aus Google Drive übernommen`, 'info', { ms: 4000 });
         }
