@@ -58,6 +58,7 @@ test('Verschlüsselung im gemeinsamen Ordner: nur mit Passwort lesbar', async ({
   await b.locator('.start-card', { hasText: 'Gemeinsamer Ordner' }).click();
   await b.locator('.modal .folder-name input').fill('Ben Becker');
   await b.locator('.modal .folder-name button', { hasText: 'Speichern' }).click();
+  await b.locator('.modal .choice', { hasText: 'Ordner auf diesem Rechner' }).click();
   await expect(b.locator('#unlock-pw')).toBeVisible();
   await b.locator('#unlock-pw').fill('falsches Passwort');
   await b.locator('.modal button', { hasText: 'Entsperren' }).click();

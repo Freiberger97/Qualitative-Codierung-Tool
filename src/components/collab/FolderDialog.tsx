@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FolderSync, FolderOpen, RefreshCw, Unlink, Play, Users, AlertTriangle, Info, UserRound } from 'lucide-react';
-import { openModal, ModalHeader, confirmDialog } from '../common/modal';
+import { FolderSync, FolderOpen, RefreshCw, Unlink, Play, Users, AlertTriangle, Info, UserRound, Cloud } from 'lucide-react';
+import { openModal, ModalHeader, confirmDialog, choiceDialog } from '../common/modal';
 import { useStore, toast } from '../../store/store';
 import {
   useFolder,
@@ -9,7 +9,11 @@ import {
   syncFolderNow,
   pickFolderForOpening,
   openFolderProject,
+  linkWebDav,
+  scanWebDavForOpening,
 } from '../../store/folderService';
+import { folderAccessSupported } from '../../io/fileBackup';
+import { normalizeFolderUrl, WebDavDir, type WebDavConfig } from '../../io/webdav';
 import { useDrive, unlinkDrive } from '../../store/driveService';
 import { getParticipant } from '../../io/participant';
 import { setMyName } from '../../store/actions';
@@ -42,6 +46,95 @@ function NameField({ onSaved }: { onSaved?: () => void }) {
     </div>
   );
 }
+
+const WEBDAV_KEY = 'qualicode:webdav-last';
+
+/** Formular für Nextcloud direkt (WebDAV). Gibt die geprüften Zugangsdaten zurück. */
+function WebDavForm({ close, purpose }: { close: (v: WebDavConfig | null) => void; purpose: 'link' | 'open' }) {
+  const last = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(WEBDAV_KEY) ?? 'null') as { url: string; user: string } | null;
+    } catch {
+      return null;
+    }
+  })();
+  const [url, setUrl] = useState(last?.url ?? '');
+  const [user, setUser] = useState(last?.user ?? '');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const cfg = { url: normalizeFolderUrl(url), user: user.trim(), password };
+    try {
+      await new WebDavDir(cfg).check();
+      try {
+        localStorage.setItem(WEBDAV_KEY, JSON.stringify({ url: cfg.url, user: cfg.user }));
+      } catch {
+        /* egal */
+      }
+      close(cfg);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <ModalHeader title="Nextcloud direkt verbinden (WebDAV)" onClose={() => close(null)} />
+      <form
+        className="modal-body webdav-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p className="small muted">
+          Ohne Desktop-Client – funktioniert in jedem Browser, auch Firefox und Safari. {purpose === 'open' ? 'Wählen Sie den Ordner, in dem das Projekt liegt.' : 'Das Projekt wird in diesem Ordner abgelegt.'}
+        </p>
+        <label className="field-label" htmlFor="dav-url">
+          WebDAV-Adresse des Ordners
+        </label>
+        <input
+          id="dav-url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://cloud.example.org/remote.php/dav/files/NAME/Projektordner/"
+          data-autofocus
+        />
+        <p className="small muted">
+          In Nextcloud unter <em>Dateien → Dateieinstellungen (unten links) → WebDAV</em> die Adresse kopieren und den Pfad zum geteilten
+          Ordner anhängen.
+        </p>
+        <label className="field-label" htmlFor="dav-user">
+          Benutzername
+        </label>
+        <input id="dav-user" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" />
+        <label className="field-label" htmlFor="dav-pass">
+          App-Passwort
+        </label>
+        <input id="dav-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        <p className="small muted">
+          Bitte ein eigenes App-Passwort verwenden (Nextcloud: <em>Einstellungen → Sicherheit → Neues App-Passwort</em>) – es lässt sich
+          jederzeit widerrufen. Es wird in diesem Browser gespeichert, damit der Abgleich jede Minute laufen kann.
+        </p>
+        {error && <p className="form-error small">{error}</p>}
+        <div className="modal-footer inline">
+          <button type="button" onClick={() => close(null)}>
+            Abbrechen
+          </button>
+          <button type="submit" className="primary" disabled={!url.trim() || !user.trim() || !password || busy}>
+            {busy ? 'Prüfe Verbindung …' : purpose === 'open' ? 'Verbinden und Projekte suchen' : 'Verbinden'}
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+export const askWebDav = (purpose: 'link' | 'open') => openModal<WebDavConfig>((close) => <WebDavForm close={close} purpose={purpose} />);
 
 function ChooseProject({ projects, close }: { projects: FolderProject[]; close: (v: FolderProject | null) => void }) {
   return (
@@ -80,7 +173,18 @@ export async function openFromFolderInteractive(): Promise<boolean> {
   }
   let res: { handle: DirLike; projects: FolderProject[]; unreadable: string[] } | null;
   try {
-    res = await pickFolderForOpening();
+    let way: 'local' | 'webdav' | null = folderAccessSupported() ? null : 'webdav';
+    if (!way)
+      way = await choiceDialog<'local' | 'webdav'>('Wo liegt das Projekt?', 'Wählen Sie, wie Sie auf den gemeinsamen Ordner zugreifen.', [
+        { value: 'local', label: 'Ordner auf diesem Rechner', description: 'Vom Nextcloud-/Seafile-/Syncthing-Client synchronisierter Ordner (Chrome, Edge).' },
+        { value: 'webdav', label: 'Nextcloud direkt (WebDAV)', description: 'Ohne Desktop-Client, mit App-Passwort – auch in Firefox und Safari.' },
+      ]);
+    if (!way) return false;
+    if (way === 'local') res = await pickFolderForOpening();
+    else {
+      const cfg = await askWebDav('open');
+      res = cfg ? await scanWebDavForOpening(cfg) : null;
+    }
   } catch (e) {
     toast((e as Error).message, 'error');
     return false;
@@ -121,13 +225,14 @@ function FolderBody({ close }: { close: () => void }) {
     <>
       <ModalHeader title="Gemeinsamer Ordner (Nextcloud, Seafile, Syncthing …)" onClose={close} />
       <div className="modal-body folder-dialog">
-        {!st.supported ? (
-          <p className="hint warn">
-            Ihr Browser kann nicht auf Ordner zugreifen. Bitte Chrome, Edge oder Opera (Desktop) verwenden – Firefox und Safari
-            unterstützen diese Funktion nicht.
-          </p>
-        ) : (
+        {(
           <>
+            {!st.supported && (
+              <p className="hint">
+                Ihr Browser kann nicht direkt auf Ordner des Rechners zugreifen (das können nur Chrome, Edge und Opera). Verbinden Sie
+                stattdessen Ihre Nextcloud direkt per WebDAV.
+              </p>
+            )}
             <details className="how-it-works">
               <summary>
                 <Info size={13} /> So funktioniert es
@@ -154,6 +259,7 @@ function FolderBody({ close }: { close: () => void }) {
                 {!st.linked ? (
                   <>
                     <p className="muted small">Noch nicht mit einem gemeinsamen Ordner verbunden.</p>
+                    {st.supported && (
                     <button
                       className="primary small"
                       disabled={!hasName && !me}
@@ -173,6 +279,32 @@ function FolderBody({ close }: { close: () => void }) {
                       }}
                     >
                       <FolderOpen size={14} /> Ordner wählen und verbinden …
+                    </button>
+                    )}{' '}
+                    <button
+                      className={st.supported ? 'small' : 'primary small'}
+                      disabled={!hasName && !me}
+                      title={!hasName && !me ? 'Bitte zuerst Ihren Namen speichern' : 'Ohne Desktop-Client, auch in Firefox und Safari'}
+                      onClick={async () => {
+                        if (driveLinked) {
+                          const ok = await confirmDialog({
+                            title: 'Google-Drive-Verbindung aufheben?',
+                            message: 'Das Projekt wird bereits über Google Drive synchronisiert. Bitte nur einen Weg verwenden.',
+                            confirmLabel: 'Aufheben und Nextcloud verbinden',
+                          });
+                          if (!ok) return;
+                          await unlinkDrive();
+                        }
+                        const cfg = await askWebDav('link');
+                        if (!cfg) return;
+                        try {
+                          await linkWebDav(cfg);
+                        } catch (e) {
+                          toast((e as Error).message, 'error', { ms: 8000 });
+                        }
+                      }}
+                    >
+                      <Cloud size={14} /> Nextcloud direkt (WebDAV) …
                     </button>
                   </>
                 ) : (

@@ -23,6 +23,7 @@ import {
 } from '../io/folderSync';
 import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData } from '../io/folderStore';
 import { getParticipant } from '../io/participant';
+import { WebDavDir, type WebDavConfig } from '../io/webdav';
 
 /**
  * Zusammenarbeit über einen gemeinsamen, per Sync-Programm abgeglichenen Ordner
@@ -57,6 +58,8 @@ export const useFolder = create<FolderState>(() => ({
 }));
 
 const handleKey = (projectId: ID) => `dir:${projectId}`;
+/** Zugangsdaten für Nextcloud direkt (WebDAV) */
+const webdavKey = (projectId: ID) => `webdav:${projectId}`;
 const SYNC_INTERVAL = 60_000;
 
 let dir: DirLike | null = null;
@@ -78,10 +81,11 @@ async function attach(projectId: ID) {
   if (dirProject !== projectId) setDir(null, null);
   lastWritten = null;
   useFolder.setState({ linked: false, folderName: null, status: 'off', error: null, peers: [], conflicts: [], notes: [], lastSyncAt: null });
-  if (!folderAccessSupported()) return;
   let handle: DirLike | null = null;
   try {
-    handle = await getStoredHandle<DirLike>(handleKey(projectId));
+    const cfg = await getStoredHandle<WebDavConfig>(webdavKey(projectId));
+    if (cfg?.url) handle = new WebDavDir(cfg);
+    else if (folderAccessSupported()) handle = await getStoredHandle<DirLike>(handleKey(projectId));
   } catch (e) {
     toast((e as Error).message, 'error', { ms: 8000 });
     return;
@@ -210,6 +214,32 @@ export function startFolderService(): () => void {
 /* Aktionen                                                            */
 /* ------------------------------------------------------------------ */
 
+/** Merkt sich den Ordner (lokaler Ordnerzugriff oder WebDAV-Zugangsdaten). */
+async function rememberDir(projectId: ID, handle: DirLike) {
+  if (handle instanceof WebDavDir) {
+    await removeStoredHandle(handleKey(projectId));
+    await storeHandle(webdavKey(projectId), handle.config);
+  } else {
+    await removeStoredHandle(webdavKey(projectId));
+    await storeHandle(handleKey(projectId), handle);
+  }
+}
+
+/** Verknüpft das aktuelle Projekt direkt mit einem Nextcloud-Ordner (WebDAV). */
+export async function linkWebDav(cfg: WebDavConfig): Promise<boolean> {
+  const project = useStore.getState().project;
+  if (!project) return false;
+  const handle = new WebDavDir(cfg);
+  await handle.check(); // wirft mit verständlicher Meldung
+  await rememberDir(project.id, handle);
+  setDir(handle, project.id);
+  lastWritten = null;
+  useFolder.setState({ linked: true, folderName: handle.name, status: getParticipant() ? 'idle' : 'needs-name', error: null });
+  await syncFolderNow(true);
+  toast(`Mit Nextcloud-Ordner „${handle.name}“ verbunden – Abgleich jede Minute`, 'success');
+  return true;
+}
+
 /** Verknüpft das aktuelle Projekt mit einem gemeinsamen Ordner. */
 export async function linkFolder(): Promise<boolean> {
   const project = useStore.getState().project;
@@ -221,7 +251,7 @@ export async function linkFolder(): Promise<boolean> {
   try {
     const handle = await pickDirectory<DirLike>();
     if (!handle) return false;
-    await storeHandle(handleKey(project.id), handle);
+    await rememberDir(project.id, handle);
     setDir(handle, project.id);
     lastWritten = null;
     useFolder.setState({ linked: true, folderName: handle.name, status: 'idle', error: null });
@@ -238,6 +268,7 @@ export async function unlinkFolder() {
   const project = useStore.getState().project;
   if (!project) return;
   await removeStoredHandle(handleKey(project.id));
+  await removeStoredHandle(webdavKey(project.id));
   await clearFolderData(project.id);
   setDir(null, null);
   lastWritten = null;
@@ -249,6 +280,17 @@ export async function unlinkFolder() {
 export async function pickFolderForOpening(): Promise<{ handle: DirLike; projects: FolderProject[]; unreadable: string[] } | null> {
   const handle = await pickDirectory<DirLike>();
   if (!handle) return null;
+  return scanWithUnlock(handle);
+}
+
+/** Nextcloud-Ordner per WebDAV prüfen und darin liegende Projekte auflisten. */
+export async function scanWebDavForOpening(cfg: WebDavConfig): Promise<{ handle: DirLike; projects: FolderProject[]; unreadable: string[] }> {
+  const handle = new WebDavDir(cfg);
+  await handle.check();
+  return scanWithUnlock(handle);
+}
+
+async function scanWithUnlock(handle: DirLike): Promise<{ handle: DirLike; projects: FolderProject[]; unreadable: string[] }> {
   let scan = await scanFolderProjects(handle);
   // verschlüsselte Projekte: je Schlüssel einmal nach dem Passwort fragen, dann erneut lesen
   const asked = new Set<string>();
@@ -278,7 +320,7 @@ export async function openFolderProject(handle: DirLike, fp: FolderProject): Pro
     const bases = peerBaseStore(project.id);
     for (const f of fp.files) await bases.save(f.file, f.project);
   }
-  await storeHandle(handleKey(project.id), handle);
+  await rememberDir(project.id, handle);
   // vor dem Öffnen setzen, damit attach() diesen (frischen) Zugriff verwendet
   setDir(handle, project.id);
   openProject(project);

@@ -202,10 +202,41 @@ So funktioniert es:
 
 Grenzen:
 
-- Nur in **Chrome, Edge oder Opera** (Desktop). Firefox und Safari erlauben keinen Ordnerzugriff.
+- Der Ordner auf dem Rechner funktioniert nur in **Chrome, Edge oder Opera** (Desktop). Für Firefox und Safari gibt es den direkten Weg (siehe unten).
 - Der Sync-Client muss laufen.
 - Nach einem Browser-Neustart bestätigt man den Ordnerzugriff einmal per Klick auf „Fortsetzen“.
 - Scheidet jemand aus, löscht man dessen Datei im Ordner.
+
+#### Nextcloud direkt (WebDAV) – auch in Firefox und Safari
+
+Ohne Desktop-Client spricht QualiCode den Nextcloud-Ordner direkt über WebDAV an: *Gemeinsamer Ordner → Nextcloud direkt (WebDAV) …* bzw. auf der Startseite *Gemeinsamer Ordner → Nextcloud direkt*. Dateien, Abgleich, Verschlüsselung und Zusammenführung funktionieren genau wie beim Ordner auf dem Rechner.
+
+- **Adresse:** In Nextcloud unter *Dateien → Dateieinstellungen (unten links) → WebDAV* die Adresse kopieren und den Pfad des geteilten Ordners anhängen, z. B. `https://cloud.example.org/remote.php/dav/files/NAME/Projekt/`. Bei einem Ordner, der mit Ihnen geteilt wurde, gilt der Pfad, unter dem er bei Ihnen erscheint.
+- **Anmeldung:** Benutzername und ein eigenes **App-Passwort** (*Einstellungen → Sicherheit → Neues App-Passwort*). Es lässt sich jederzeit widerrufen. Damit der Abgleich jede Minute laufen kann, wird es in diesem Browser gespeichert.
+- **Freigabe durch die Administration (einmalig):** Browser senden WebDAV-Anfragen an eine andere Adresse nur, wenn der Server das erlaubt (CORS). Am einfachsten ist es, QualiCode auf demselben Server wie die Nextcloud bereitzustellen, z. B. unter `https://cloud.example.org/qualicode/`; dann ist keine Freigabe nötig. Läuft QualiCode woanders, muss der Webserver der Nextcloud für die QualiCode-Adresse unter `/remote.php/dav/` die folgenden Header senden und Vorab-Anfragen (`OPTIONS`) ohne Anmeldung mit 204 beantworten:
+
+  ```
+  Access-Control-Allow-Origin:  https://qualicode.example.org
+  Access-Control-Allow-Methods: GET, PUT, DELETE, PROPFIND, MKCOL, OPTIONS
+  Access-Control-Allow-Headers: Authorization, Depth, Content-Type
+  ```
+
+  Vorlage für nginx (an die eigene Konfiguration anpassen):
+
+  ```nginx
+  location ^~ /remote.php/dav/ {
+      if ($request_method = OPTIONS) {
+          add_header Access-Control-Allow-Origin "https://qualicode.example.org" always;
+          add_header Access-Control-Allow-Methods "GET, PUT, DELETE, PROPFIND, MKCOL, OPTIONS" always;
+          add_header Access-Control-Allow-Headers "Authorization, Depth, Content-Type" always;
+          return 204;
+      }
+      add_header Access-Control-Allow-Origin "https://qualicode.example.org" always;
+      # … bestehende Nextcloud-Konfiguration (fastcgi_pass usw.)
+  }
+  ```
+
+  Ohne diese Freigabe meldet QualiCode „Keine Verbindung zur Nextcloud … CORS-Freigabe nötig“. Getestet ist das gegen einen nachgebauten WebDAV-Server (`e2e/webdav.spec.ts`), nicht gegen eine echte Nextcloud.
 
 ### Google Drive: teilen und synchronisieren
 
@@ -283,6 +314,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Projektlogbuch
 - Gesperrtes Kategoriensystem (andere Person codiert, ändert aber keine Codes)
 - Änderungsverlauf
+- Nextcloud direkt per WebDAV (zwei Personen, falsches/richtiges App-Passwort, CORS)
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung
@@ -312,6 +344,7 @@ src/
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
   io/crypto.ts, keystore.ts, secure.ts  Verschlüsselung (AES-GCM, PBKDF2), Schlüssel je Gerät
+  io/webdav.ts  Nextcloud direkt (WebDAV) mit derselben Ordner-Schnittstelle
   io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
                 Sicherungs- und Drive-Dienst (minütlich)
