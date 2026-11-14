@@ -1,6 +1,7 @@
 import type { ID, Project, QDocument, Segment } from './types';
 import { buildIndex, getDescendantIds } from './codeTree';
 import { paragraphAt, splitParagraphs } from './segments';
+import { t as tr } from '../i18n';
 
 /**
  * Kombinierte Abfragen über Codierungen (wie „komplexes Segment-Retrieval“
@@ -36,10 +37,10 @@ export interface CodeQuery {
 }
 
 export const MODE_LABELS: Record<QueryMode, string> = {
-  any: 'einer der Codes (ODER)',
-  overlap: 'alle Codes überschneiden sich (UND)',
-  paragraph: 'alle Codes im selben Absatz (UND)',
-  document: 'alle Codes im selben Dokument (UND)',
+  any: tr("einer der Codes (ODER)"),
+  overlap: tr("alle Codes überschneiden sich (UND)"),
+  paragraph: tr("alle Codes im selben Absatz (UND)"),
+  document: tr("alle Codes im selben Dokument (UND)"),
 };
 
 const toNumber = (s: string) => {

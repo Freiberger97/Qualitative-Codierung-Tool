@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useStore, toast } from './store/store';
 import { saveProject } from './io/persistence';
+import { t } from './i18n';
 
 /**
  * Installierbare App (PWA): Service Worker registrieren, Updates anbieten,
@@ -19,10 +20,10 @@ export function startServiceWorker() {
   void import('virtual:pwa-register').then(({ registerSW }) => {
     const updateSW = registerSW({
       onNeedRefresh() {
-        toast('Eine neue Version von QualiCode ist verfügbar.', 'info', {
+        toast(t("Eine neue Version von QualiCode ist verfügbar."), 'info', {
           ms: 0,
           action: {
-            label: 'Jetzt aktualisieren',
+            label: t("Jetzt aktualisieren"),
             run: async () => {
               await flushCurrentProject().catch(console.error);
               await updateSW(true);
@@ -31,7 +32,7 @@ export function startServiceWorker() {
         });
       },
       onOfflineReady() {
-        toast('QualiCode ist jetzt auch ohne Internetverbindung nutzbar.', 'success', { ms: 5000 });
+        toast(t("QualiCode ist jetzt auch ohne Internetverbindung nutzbar."), 'success', { ms: 5000 });
       },
     });
   });
@@ -57,7 +58,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => {
     deferred = null;
     notify();
-    toast('QualiCode wurde als App installiert.', 'success');
+    toast(t("QualiCode wurde als App installiert."), 'success');
   });
 }
 
@@ -96,7 +97,7 @@ export function handleLaunchedFiles(open: (file: File) => Promise<unknown>) {
         await open(await handle.getFile());
       } catch (e) {
         console.error(e);
-        toast(`„${handle.name}“ konnte nicht geöffnet werden.`, 'error');
+        toast(t("„{0}“ konnte nicht geöffnet werden.", [handle.name]), 'error');
       }
     }
   });

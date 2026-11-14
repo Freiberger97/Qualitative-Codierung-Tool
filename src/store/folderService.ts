@@ -24,6 +24,7 @@ import {
 import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData } from '../io/folderStore';
 import { getParticipant } from '../io/participant';
 import { WebDavDir, type WebDavConfig } from '../io/webdav';
+import { t } from '../i18n';
 
 /**
  * Zusammenarbeit über einen gemeinsamen, per Sync-Programm abgeglichenen Ordner
@@ -147,16 +148,16 @@ export function syncFolderNow(interactive = false): Promise<void> {
           applyExternalProject(next, current === project ? project : undefined);
           if (next !== res.project) lastWritten = null; // eigene neue Änderungen beim nächsten Mal schreiben
         }
-        if (res.mergedFrom.length) toast(`Änderungen von ${res.mergedFrom.join(', ')} übernommen`, 'info', { ms: 4000 });
+        if (res.mergedFrom.length) toast(t("Änderungen von {0} übernommen", [res.mergedFrom.join(', ')]), 'info', { ms: 4000 });
       }
       const notes: string[] = [];
-      if (res.unreadable.length) notes.push(`${res.unreadable.length} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): ${res.unreadable.join(', ')}`);
-      if (res.otherProjects.length) notes.push(`${res.otherProjects.length} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.`);
+      if (res.unreadable.length) notes.push(t("{0} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): {1}", [res.unreadable.length, res.unreadable.join(', ')]));
+      if (res.otherProjects.length) notes.push(t("{0} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.", [res.otherProjects.length]));
       if (res.locked.length)
         notes.push(
           res.writeBlocked
-            ? 'Projekt ist verschlüsselt, auf diesem Gerät fehlt aber das Passwort – Ihre Änderungen werden erst nach der Eingabe geschrieben.'
-            : `${res.locked.length} verschlüsselte Datei(en) brauchen das Passwort: ${res.locked.map((l) => l.file).join(', ')}`,
+            ? t("Projekt ist verschlüsselt, auf diesem Gerät fehlt aber das Passwort – Ihre Änderungen werden erst nach der Eingabe geschrieben.")
+            : t("{0} verschlüsselte Datei(en) brauchen das Passwort: {1}", [res.locked.length, res.locked.map((l) => l.file).join(', ')]),
         );
       useFolder.setState({
         status: res.locked.length ? 'locked' : 'idle',
@@ -167,7 +168,7 @@ export function syncFolderNow(interactive = false): Promise<void> {
       });
       if (res.conflicts.length)
         toast(
-          res.conflicts.length === 1 ? `Konflikt: ${res.conflicts[0].label} ${res.conflicts[0].message}` : `${res.conflicts.length} Konflikte beim Zusammenführen – Details unter „Gemeinsamer Ordner“`,
+          res.conflicts.length === 1 ? t("Konflikt: {0} {1}", [res.conflicts[0].label, res.conflicts[0].message]) : t("{0} Konflikte beim Zusammenführen – Details unter „Gemeinsamer Ordner“", [res.conflicts.length]),
           'info',
           { ms: 8000 },
         );
@@ -175,7 +176,7 @@ export function syncFolderNow(interactive = false): Promise<void> {
       const msg = (e as Error).message;
       const perm2 = dir ? await handlePermission(dir, false) : 'denied';
       useFolder.setState({ status: perm2 === 'granted' ? 'error' : 'needs-permission', error: msg });
-      if (interactive) toast(`Abgleich fehlgeschlagen: ${msg}`, 'error', { ms: 6000 });
+      if (interactive) toast(t("Abgleich fehlgeschlagen: {0}", [msg]), 'error', { ms: 6000 });
     }
   };
   running = run().finally(() => (running = null));
@@ -236,7 +237,7 @@ export async function linkWebDav(cfg: WebDavConfig): Promise<boolean> {
   lastWritten = null;
   useFolder.setState({ linked: true, folderName: handle.name, status: getParticipant() ? 'idle' : 'needs-name', error: null });
   await syncFolderNow(true);
-  toast(`Mit Nextcloud-Ordner „${handle.name}“ verbunden – Abgleich jede Minute`, 'success');
+  toast(t("Mit Nextcloud-Ordner „{0}“ verbunden – Abgleich jede Minute", [handle.name]), 'success');
   return true;
 }
 
@@ -245,7 +246,7 @@ export async function linkFolder(): Promise<boolean> {
   const project = useStore.getState().project;
   if (!project) return false;
   if (!getParticipant()) {
-    toast('Bitte zuerst Ihren Namen eintragen – er wird den anderen angezeigt.', 'error');
+    toast(t("Bitte zuerst Ihren Namen eintragen – er wird den anderen angezeigt."), 'error');
     return false;
   }
   try {
@@ -256,10 +257,10 @@ export async function linkFolder(): Promise<boolean> {
     lastWritten = null;
     useFolder.setState({ linked: true, folderName: handle.name, status: 'idle', error: null });
     await syncFolderNow(true);
-    toast(`Mit Ordner „${handle.name}“ verbunden – Abgleich jede Minute`, 'success');
+    toast(t("Mit Ordner „{0}“ verbunden – Abgleich jede Minute", [handle.name]), 'success');
     return true;
   } catch (e) {
-    toast(`Ordner konnte nicht verbunden werden: ${(e as Error).message}`, 'error', { ms: 6000 });
+    toast(t("Ordner konnte nicht verbunden werden: {0}", [(e as Error).message]), 'error', { ms: 6000 });
     return false;
   }
 }
@@ -273,7 +274,7 @@ export async function unlinkFolder() {
   setDir(null, null);
   lastWritten = null;
   useFolder.setState({ linked: false, folderName: null, status: 'off', peers: [], conflicts: [], notes: [], error: null });
-  toast('Verbindung zum Ordner getrennt (Ihre Datei im Ordner bleibt erhalten)');
+  toast(t("Verbindung zum Ordner getrennt (Ihre Datei im Ordner bleibt erhalten)"));
 }
 
 /** Ordner wählen und darin liegende Projekte auflisten (zum Öffnen). */
@@ -326,5 +327,5 @@ export async function openFolderProject(handle: DirLike, fp: FolderProject): Pro
   openProject(project);
   useFolder.setState({ linked: true, folderName: handle.name, status: getParticipant() ? 'idle' : 'needs-name' });
   await syncFolderNow(true);
-  toast(`„${project.name}“ aus dem Ordner „${handle.name}“ geöffnet`, 'success');
+  toast(t("„{0}“ aus dem Ordner „{1}“ geöffnet", [project.name, handle.name]), 'success');
 }

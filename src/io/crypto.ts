@@ -1,5 +1,6 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { KdfParams, ProjectEncryption } from '../model/types';
+import { t } from '../i18n';
 
 /**
  * Verschlüsselung von Projektdateien mit einem Passwort.
@@ -125,7 +126,7 @@ export async function encryptText(keys: Keys, kdf: KdfParams, plaintext: string)
 }
 
 export async function decryptEnvelope(env: Envelope, keys: Keys): Promise<string> {
-  if (env.keyId !== keys.keyId) throw new DecryptError('Die Datei wurde mit einem anderen Passwort verschlüsselt.');
+  if (env.keyId !== keys.keyId) throw new DecryptError(t("Die Datei wurde mit einem anderen Passwort verschlüsselt."));
   let plain: ArrayBuffer;
   try {
     plain = await subtle().decrypt(

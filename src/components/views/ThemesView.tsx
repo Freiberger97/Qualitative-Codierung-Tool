@@ -16,6 +16,7 @@ import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { WeightBadge } from '../common/WeightInput';
 import { CoderBadge } from '../collab/CoderMenu';
+import { t } from '../../i18n';
 
 interface ThemePrefs {
   /** gewählte Kategorien (null = alle Hauptkategorien) */
@@ -113,15 +114,15 @@ export function ThemesView() {
       el,
       [
         {
-          label: 'Als Tabelle (CSV/Excel)',
+          label: t("Als Tabelle (CSV/Excel)"),
           onClick: () => downloadText(summaryTableCsv(project, exportOpts(true)), `${fileBase}.csv`, 'text/csv;charset=utf-8'),
         },
         {
-          label: 'Als Word-Dokument (.doc, Querformat)',
+          label: t("Als Word-Dokument (.doc, Querformat)"),
           onClick: () => downloadText(summaryTableHtml(project, exportOpts(false)), `${fileBase}.doc`, 'application/msword'),
         },
         {
-          label: 'Als HTML',
+          label: t("Als HTML"),
           onClick: () => downloadText(summaryTableHtml(project, exportOpts(false)), `${fileBase}.html`, 'text/html;charset=utf-8'),
         },
       ],
@@ -130,7 +131,7 @@ export function ThemesView() {
 
   const columnMenu = (el: HTMLElement) =>
     openMenuAt(el, [
-      { header: 'Spalten der Themenmatrix' },
+      { header: t("Spalten der Themenmatrix") },
       {
         custom: () => (
           <ColumnChooser
@@ -151,16 +152,16 @@ export function ThemesView() {
         <div className="toolbar-title">
           <Table2 size={18} className="accent" />
           <div>
-            <h2>Themenmatrix</h2>
+            <h2>{t("Themenmatrix")}</h2>
             <span className="muted small">
-              {docs.length} Fälle × {columns.length} Kategorien · {written} Zusammenfassung{written === 1 ? '' : 'en'} geschrieben
+              {docs.length} {t("Fälle ×")}{' '} {columns.length} {t("Kategorien ·")}{' '} {written} {t("Zusammenfassung")}{written === 1 ? '' : 'en'} {t("geschrieben")}
             </span>
           </div>
         </div>
         <div className="toolbar-group">
           {groups.length > 0 && (
-            <select value={prefs.groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label="Fälle">
-              <option value="">Alle Fälle</option>
+            <select value={prefs.groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label={t("Fälle")}>
+              <option value="">{t("Alle Fälle")}</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -169,18 +170,18 @@ export function ThemesView() {
             </select>
           )}
           <button className="small" onClick={(e) => columnMenu(e.currentTarget)}>
-            <Columns3 size={14} /> Kategorien …
+            <Columns3 size={14} /> {t("Kategorien …")}
           </button>
           <label className="check small">
             <input type="checkbox" checked={prefs.includeSubcodes} onChange={(e) => setPrefs({ includeSubcodes: e.target.checked })} />
-            <span>Subcodes einbeziehen</span>
+            <span>{t("Subcodes einbeziehen")}</span>
           </label>
           <label className="check small">
             <input type="checkbox" checked={prefs.withCase} onChange={(e) => setPrefs({ withCase: e.target.checked })} />
-            <span>Spalte „Fall gesamt“</span>
+            <span>{t("Spalte „Fall gesamt“")}</span>
           </label>
           <button className="small primary" disabled={!docs.length} onClick={(e) => exportMenu(e.currentTarget)}>
-            <Download size={14} /> Export
+            <Download size={14} /> {t("Export")}
           </button>
         </div>
       </div>
@@ -188,20 +189,19 @@ export function ThemesView() {
       {docs.length === 0 || columns.length === 0 ? (
         <div className="view-empty">
           <Table2 size={32} />
-          <h2>{docs.length === 0 ? 'Noch keine Dokumente' : 'Noch keine Kategorien'}</h2>
+          <h2>{docs.length === 0 ? t("Noch keine Dokumente") : t("Noch keine Kategorien")}</h2>
           <p className="muted">
-            Die Themenmatrix ordnet die codierten Stellen nach Fällen (Zeilen) und Kategorien (Spalten). Zu jeder Zelle schreiben Sie eine
-            kurze thematische Zusammenfassung – die Grundlage für fallübergreifende Vergleiche und Typenbildung.
+            {t("Die Themenmatrix ordnet die codierten Stellen nach Fällen (Zeilen) und Kategorien (Spalten). Zu jeder Zelle schreiben Sie eine kurze thematische Zusammenfassung – die Grundlage für fallübergreifende Vergleiche und Typenbildung.")}
           </p>
         </div>
       ) : (
         <PanelGroup direction="vertical" autoSaveId="qc-themes" className="themes-split">
           <Panel id="grid" order={1} defaultSize={cell ? 52 : 100} minSize={20}>
-            <div className="theme-grid-wrap" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} aria-label="Themenmatrix">
+            <div className="theme-grid-wrap" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} aria-label={t("Themenmatrix")}>
               <table className="theme-grid">
                 <thead>
                   <tr>
-                    <th className="corner">Fall</th>
+                    <th className="corner">{t("Fall")}</th>
                     {columns.map((id) => {
                       const c = project.codes[id];
                       return (
@@ -212,14 +212,14 @@ export function ThemesView() {
                         </th>
                       );
                     })}
-                    {prefs.withCase && <th className="case-col">Fall gesamt</th>}
+                    {prefs.withCase && <th className="case-col">{t("Fall gesamt")}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {docs.map((d) => (
                     <tr key={d.id}>
                       <th className="row-head">
-                        <button className="link plain" onClick={() => select({ kind: 'document', id: d.id })} title="Dokument im Detailbereich zeigen">
+                        <button className="link plain" onClick={() => select({ kind: 'document', id: d.id })} title={t("Dokument im Detailbereich zeigen")}>
                           <FileText size={13} /> {d.name}
                         </button>
                       </th>
@@ -235,8 +235,8 @@ export function ThemesView() {
                             className={`theme-cell ${active ? 'active' : ''} ${col === CASE ? 'case-col' : ''} ${!n && !text.trim() && col !== CASE ? 'empty' : ''}`}
                             onClick={() => setCell({ doc: d.id, col })}
                           >
-                            {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">Zusammenfassung schreiben …</div> : null}
-                            {n > 0 && <span className="cell-count">{n} Segm.</span>}
+                            {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">{t("Zusammenfassung schreiben …")}</div> : null}
+                            {n > 0 && <span className="cell-count">{n} {t("Segm.")}</span>}
                           </td>
                         );
                       })}
@@ -288,10 +288,10 @@ function ColumnChooser({
     <div className="column-chooser" onClick={(e) => e.stopPropagation()}>
       <div className="row-gap-sm">
         <button className="link small" onClick={() => apply(rows.filter((r) => r.depth === 0).map((r) => r.id))}>
-          Hauptkategorien
+          {t("Hauptkategorien")}
         </button>
         <button className="link small" onClick={() => apply(rows.filter((r) => r.depth === 1).map((r) => r.id))}>
-          Ebene 2
+          {t("Ebene 2")}
         </button>
       </div>
       <div className="column-list">
@@ -350,14 +350,14 @@ function CellDetail({
               <span className="swatch" style={{ background: code.color }} /> {getPath(project.codes, code.id)}
             </span>
           ) : (
-            <span>Fall gesamt</span>
+            <span>{t("Fall gesamt")}</span>
           )}
         </div>
         <span className="row-gap-sm">
-          <button className="icon-btn small" disabled={!onPrev} onClick={onPrev} title="Vorheriger Fall (↑)" aria-label="Vorheriger Fall">
+          <button className="icon-btn small" disabled={!onPrev} onClick={onPrev} title={t("Vorheriger Fall (↑)")} aria-label={t("Vorheriger Fall")}>
             <ChevronUp size={15} />
           </button>
-          <button className="icon-btn small" disabled={!onNext} onClick={onNext} title="Nächster Fall (↓)" aria-label="Nächster Fall">
+          <button className="icon-btn small" disabled={!onNext} onClick={onNext} title={t("Nächster Fall (↓)")} aria-label={t("Nächster Fall")}>
             <ChevronDown size={15} />
           </button>
         </span>
@@ -366,7 +366,7 @@ function CellDetail({
         <section className="theme-sources">
           {code ? (
             segments.length === 0 ? (
-              <p className="muted small">Keine codierten Stellen in diesem Fall.</p>
+              <p className="muted small">{t("Keine codierten Stellen in diesem Fall.")}</p>
             ) : (
               segments.map((s) => (
                 <article key={s.id} className="seg-card compact" style={{ borderLeftColor: project.codes[s.codeId]?.color }}>
@@ -376,7 +376,7 @@ function CellDetail({
                     {multiCoder && <CoderBadge project={project} id={s.coderId} />}
                     <WeightBadge weight={s.weight} />
                     <span className="seg-actions">
-                      <button className="icon-btn small" title="Im Dokument zeigen" aria-label="Im Dokument zeigen" onClick={() => showSegment(s.id)}>
+                      <button className="icon-btn small" title={t("Im Dokument zeigen")} aria-label={t("Im Dokument zeigen")} onClick={() => showSegment(s.id)}>
                         <Crosshair size={13} />
                       </button>
                     </span>
@@ -387,13 +387,13 @@ function CellDetail({
             )
           ) : (
             <div className="case-overview">
-              <p className="muted small">Zusammenfassungen dieses Falls:</p>
+              <p className="muted small">{t("Zusammenfassungen dieses Falls:")}</p>
               {rowSummaries.map((r) => (
                 <div key={r.codeId} className="case-line">
                   <span className="swatch" style={{ background: project.codes[r.codeId]?.color }} />
                   <div>
                     <strong>{project.codes[r.codeId]?.name}</strong>
-                    <div className={r.text.trim() ? '' : 'muted small'}>{r.text.trim() || '– noch keine Zusammenfassung –'}</div>
+                    <div className={r.text.trim() ? '' : 'muted small'}>{r.text.trim() || t("– noch keine Zusammenfassung –")}</div>
                   </div>
                 </div>
               ))}
@@ -401,7 +401,7 @@ function CellDetail({
           )}
         </section>
         <section className="theme-summary">
-          <label className="field-label">{code ? 'Thematische Zusammenfassung' : 'Fallzusammenfassung'}</label>
+          <label className="field-label">{code ? t("Thematische Zusammenfassung") : t("Fallzusammenfassung")}</label>
           <AutoTextarea
             value={summary}
             onChange={(v) => A.setCaseSummary(docId, codeId, v)}
@@ -409,13 +409,13 @@ function CellDetail({
             ariaLabel="Zusammenfassung"
             placeholder={
               code
-                ? `Was sagt dieser Fall zu „${code.name}“? In eigenen Worten, knapp und am Material – Fundstellen in Klammern.`
-                : 'Charakteristik des Falls: zentrale Themen, Besonderheiten, mögliche Typzugehörigkeit.'
+                ? t("Was sagt dieser Fall zu „{0}“? In eigenen Worten, knapp und am Material – Fundstellen in Klammern.", [code.name])
+                : t("Charakteristik des Falls: zentrale Themen, Besonderheiten, mögliche Typzugehörigkeit.")
             }
           />
           {code && segments.length > 0 && (
-            <button className="link small" onClick={appendRefs} title="Absatzangaben der codierten Stellen anhängen">
-              <ListPlus size={13} /> Fundstellen anhängen
+            <button className="link small" onClick={appendRefs} title={t("Absatzangaben der codierten Stellen anhängen")}>
+              <ListPlus size={13} /> {t("Fundstellen anhängen")}
             </button>
           )}
         </section>

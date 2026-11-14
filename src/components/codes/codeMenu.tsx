@@ -28,28 +28,29 @@ import { openColorMenu } from './ColorMenu';
 import { openOutlineImport } from './OutlineImport';
 import { toOutlineText } from '../../model/outline';
 import { copyToClipboard } from '../../io/download';
+import { t } from '../../i18n';
 
 /** Menü für mehrere ausgewählte Codes */
 export function openMultiCodeMenu(ids: ID[], x: number, y: number) {
   const n = ids.length;
   const items: MenuItem[] = [
-    { header: `${n} Codes ausgewählt` },
-    { label: 'Verschieben nach …', icon: <FolderInput size={15} />, onClick: () => A.moveCodesInteractive(ids) },
-    { label: 'Zusammenführen in …', icon: <GitMerge size={15} />, shortcut: 'Strg+M', onClick: () => A.mergeCodesInteractive(ids) },
-    { label: 'Farbe …', icon: <Palette size={15} />, onClick: () => openColorMenu(ids, x, y) },
+    { header: t("{0} Codes ausgewählt", [n]) },
+    { label: t("Verschieben nach …"), icon: <FolderInput size={15} />, onClick: () => A.moveCodesInteractive(ids) },
+    { label: t("Zusammenführen in …"), icon: <GitMerge size={15} />, shortcut: 'Strg+M', onClick: () => A.mergeCodesInteractive(ids) },
+    { label: t("Farbe …"), icon: <Palette size={15} />, onClick: () => openColorMenu(ids, x, y) },
     { divider: true },
-    { label: 'Codierte Segmente anzeigen', icon: <ListChecks size={15} />, onClick: () => A.showCodesSegments(ids) },
+    { label: t("Codierte Segmente anzeigen"), icon: <ListChecks size={15} />, onClick: () => A.showCodesSegments(ids) },
     {
-      label: 'Als Gliederung kopieren',
+      label: t("Als Gliederung kopieren"),
       icon: <ClipboardCopy size={15} />,
       onClick: async () => {
         const ok = await copyToClipboard(toOutlineText(A.subtreesOutline(ids)));
-        toast(ok ? 'Gliederung in die Zwischenablage kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+        toast(ok ? t("Gliederung in die Zwischenablage kopiert") : t("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
       },
     },
-    { label: 'Auswahl aufheben', icon: <X size={15} />, shortcut: 'Esc', onClick: () => setCodeMulti([]) },
+    { label: t("Auswahl aufheben"), icon: <X size={15} />, shortcut: 'Esc', onClick: () => setCodeMulti([]) },
     { divider: true },
-    { label: `${n} Codes löschen …`, icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, onClick: () => A.deleteCodesInteractive(ids) },
+    { label: t("{0} Codes löschen …", [n]), icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, onClick: () => A.deleteCodesInteractive(ids) },
   ];
   openMenu({ x, y }, items);
 }
@@ -64,14 +65,14 @@ export function openCodeMenu(id: ID, x: number, y: number) {
   const desc = getDescendantIds(p.codes, id);
   const items: MenuItem[] = [
     { header: code.name },
-    { label: 'Neuer Subcode', icon: <CornerDownRight size={15} />, shortcut: 'Strg+Enter', onClick: () => A.createChild(id) },
-    { label: 'Neuer Code darunter', icon: <Plus size={15} />, shortcut: 'Enter', onClick: () => A.createSiblingAfter(id) },
-    { label: 'Subcodes aus Gliederung …', icon: <ListTree size={15} />, onClick: () => openOutlineImport(id) },
+    { label: t("Neuer Subcode"), icon: <CornerDownRight size={15} />, shortcut: 'Strg+Enter', onClick: () => A.createChild(id) },
+    { label: t("Neuer Code darunter"), icon: <Plus size={15} />, shortcut: 'Enter', onClick: () => A.createSiblingAfter(id) },
+    { label: t("Subcodes aus Gliederung …"), icon: <ListTree size={15} />, onClick: () => openOutlineImport(id) },
     { divider: true },
-    { label: 'Umbenennen', icon: <Pencil size={15} />, shortcut: 'F2', onClick: () => useStore.setState({ editingCodeId: id }) },
-    { label: 'Farbe …', icon: <Palette size={15} />, onClick: () => openColorMenu(id, x, y) },
+    { label: t("Umbenennen"), icon: <Pencil size={15} />, shortcut: 'F2', onClick: () => useStore.setState({ editingCodeId: id }) },
+    { label: t("Farbe …"), icon: <Palette size={15} />, onClick: () => openColorMenu(id, x, y) },
     {
-      label: 'Definition bearbeiten',
+      label: t("Definition bearbeiten"),
       icon: <BookOpen size={15} />,
       onClick: () => {
         select({ kind: 'code', id });
@@ -79,33 +80,33 @@ export function openCodeMenu(id: ID, x: number, y: number) {
       },
     },
     { divider: true },
-    { label: 'Einrücken (Subcode des vorherigen)', icon: <IndentIncrease size={15} />, shortcut: 'Tab', onClick: () => A.indentCode(id) },
-    { label: 'Ausrücken (eine Ebene höher)', icon: <IndentDecrease size={15} />, shortcut: '⇧Tab', disabled: !code.parentId, onClick: () => A.outdentCode(id) },
-    { label: 'Verschieben nach …', icon: <FolderInput size={15} />, onClick: () => A.moveCodeInteractive(id) },
-    { label: 'Zusammenführen mit …', icon: <GitMerge size={15} />, shortcut: 'Strg+M', onClick: () => A.mergeCodeInteractive(id) },
-    { label: 'Duplizieren', icon: <Copy size={15} />, shortcut: 'Strg+D', onClick: () => A.duplicateCode(id) },
+    { label: t("Einrücken (Subcode des vorherigen)"), icon: <IndentIncrease size={15} />, shortcut: 'Tab', onClick: () => A.indentCode(id) },
+    { label: t("Ausrücken (eine Ebene höher)"), icon: <IndentDecrease size={15} />, shortcut: '⇧Tab', disabled: !code.parentId, onClick: () => A.outdentCode(id) },
+    { label: t("Verschieben nach …"), icon: <FolderInput size={15} />, onClick: () => A.moveCodeInteractive(id) },
+    { label: t("Zusammenführen mit …"), icon: <GitMerge size={15} />, shortcut: 'Strg+M', onClick: () => A.mergeCodeInteractive(id) },
+    { label: t("Duplizieren"), icon: <Copy size={15} />, shortcut: 'Strg+D', onClick: () => A.duplicateCode(id) },
     ...(hasChildren
       ? ([
           { divider: true },
-          { label: 'Subcodes alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(id, false) },
-          { label: 'Alle Subcodes aufklappen', icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll([id, ...desc], false) },
-          { label: 'Alle Subcodes einklappen', icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(desc, true) },
+          { label: t("Subcodes alphabetisch sortieren"), icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(id, false) },
+          { label: t("Alle Subcodes aufklappen"), icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll([id, ...desc], false) },
+          { label: t("Alle Subcodes einklappen"), icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(desc, true) },
         ] as MenuItem[])
       : []),
     { divider: true },
-    { label: 'Codierte Segmente anzeigen', icon: <ListChecks size={15} />, onClick: () => A.showCodeSegments(id) },
-    { label: 'Mehrere auswählen …', icon: <CheckSquare size={15} />, onClick: () => setCodeSelectMode(true, id) },
+    { label: t("Codierte Segmente anzeigen"), icon: <ListChecks size={15} />, onClick: () => A.showCodeSegments(id) },
+    { label: t("Mehrere auswählen …"), icon: <CheckSquare size={15} />, onClick: () => setCodeSelectMode(true, id) },
     {
-      label: 'Als Gliederung kopieren',
+      label: t("Als Gliederung kopieren"),
       icon: <ClipboardCopy size={15} />,
       onClick: async () => {
         const ok = await copyToClipboard(toOutlineText(A.subtreeOutline(id)));
-        toast(ok ? 'Gliederung in die Zwischenablage kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+        toast(ok ? t("Gliederung in die Zwischenablage kopiert") : t("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
       },
     },
-    { label: 'Im Codebuch anzeigen', icon: <BookOpen size={15} />, onClick: () => { select({ kind: 'code', id }); setView('codebook'); } },
+    { label: t("Im Codebuch anzeigen"), icon: <BookOpen size={15} />, onClick: () => { select({ kind: 'code', id }); setView('codebook'); } },
     { divider: true },
-    { label: 'Löschen …', icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, onClick: () => A.deleteCodeInteractive(id) },
+    { label: t("Löschen …"), icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, onClick: () => A.deleteCodeInteractive(id) },
   ];
   openMenu({ x, y }, items);
 }

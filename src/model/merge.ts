@@ -1,6 +1,7 @@
 import type { Code, ID, Project, Segment } from './types';
 import { adjustSegmentsForEdit, normalizeSegments } from './segments';
 import { sanitizeProject } from './projectOps';
+import { t } from '../i18n';
 
 /**
  * Drei-Wege-Zusammenführung zweier Projektstände (lokal / entfernt) auf Basis
@@ -132,8 +133,8 @@ function mergeCollection<T extends Entity & { id: ID }>(
         id,
         label: label(kept),
         message: l
-          ? 'wurde in der gemeinsamen Version gelöscht, hier aber geändert – bleibt erhalten'
-          : 'wurde hier gelöscht, in der gemeinsamen Version aber geändert – bleibt erhalten',
+          ? t("wurde in der gemeinsamen Version gelöscht, hier aber geändert – bleibt erhalten")
+          : t("wurde hier gelöscht, in der gemeinsamen Version aber geändert – bleibt erhalten"),
       });
       continue;
     }
@@ -161,34 +162,34 @@ function mergeCollection<T extends Entity & { id: ID }>(
         kind,
         id,
         label: label(l),
-        message: `${clashing.map(fieldLabel).join(', ')} auf beiden Seiten geändert – ${winner === 'local' ? 'lokale' : 'entfernte'} (neuere) Fassung übernommen`,
+        message: t("{0} auf beiden Seiten geändert – {1} (neuere) Fassung übernommen", [clashing.map(fieldLabel).join(', '), winner === 'local' ? 'lokale' : 'entfernte']),
       });
   }
   return { items, origin, remoteChanges, localChanges };
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  name: 'Name',
-  description: 'Definition',
-  anchorExamples: 'Ankerbeispiele',
-  codingRules: 'Kodierregeln',
-  memo: 'Memo',
-  color: 'Farbe',
-  parentId: 'Position',
-  order: 'Reihenfolge',
-  text: 'Text',
-  comment: 'Kommentar',
-  start: 'Grenzen',
-  end: 'Grenzen',
-  codeId: 'Code',
-  groupId: 'Gruppe',
-  variables: 'Variablen',
-  weight: 'Gewicht',
-  paraphrase: 'Paraphrase',
-  generalization: 'Generalisierung',
-  reduction: 'Reduktion',
-  date: 'Datum',
-  category: 'Kategorie',
+  name: t("Name"),
+  description: t("Definition"),
+  anchorExamples: t("Ankerbeispiele"),
+  codingRules: t("Kodierregeln"),
+  memo: t("Memo"),
+  color: t("Farbe"),
+  parentId: t("Position"),
+  order: t("Reihenfolge"),
+  text: t("Text"),
+  comment: t("Kommentar"),
+  start: t("Grenzen"),
+  end: t("Grenzen"),
+  codeId: t("Code"),
+  groupId: t("Gruppe"),
+  variables: t("Variablen"),
+  weight: t("Gewicht"),
+  paraphrase: t("Paraphrase"),
+  generalization: t("Generalisierung"),
+  reduction: t("Reduktion"),
+  date: t("Datum"),
+  category: t("Kategorie"),
 };
 
 function fieldLabel(f: string): string {
@@ -199,7 +200,7 @@ function mergeScalar<T>(field: string, b: T, l: T, r: T, conflicts: MergeConflic
   if (stableEqual(l, r)) return l;
   if (stableEqual(l, b)) return r;
   if (stableEqual(r, b)) return l;
-  conflicts.push({ kind: 'project', label: 'Projekt', message: `${field} auf beiden Seiten geändert – ${preferLocal ? 'lokale' : 'entfernte'} Fassung übernommen` });
+  conflicts.push({ kind: 'project', label: t("Projekt"), message: t("{0} auf beiden Seiten geändert – {1} Fassung übernommen", [field, preferLocal ? 'lokale' : 'entfernte']) });
   return preferLocal ? l : r;
 }
 
@@ -217,7 +218,7 @@ function mergeEncryption(
   if (stableEqual(l, b)) return r;
   if (stableEqual(r, b)) return l;
   const pick = !l ? r : !r ? l : (l.since ?? '') >= (r.since ?? '') ? l : r;
-  conflicts.push({ kind: 'project', label: 'Verschlüsselung', message: 'auf beiden Seiten geändert – die zuletzt gesetzte Verschlüsselung gilt' });
+  conflicts.push({ kind: 'project', label: t("Verschlüsselung"), message: t("auf beiden Seiten geändert – die zuletzt gesetzte Verschlüsselung gilt") });
   return pick;
 }
 
@@ -337,14 +338,14 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   if (resurrected)
     conflicts.push({
       kind: 'code',
-      label: `${resurrected} Code(s)`,
-      message: 'waren auf einer Seite gelöscht, wurden auf der anderen aber noch verwendet – bleiben erhalten',
+      label: t("{0} Code(s)", [resurrected]),
+      message: t("waren auf einer Seite gelöscht, wurden auf der anderen aber noch verwendet – bleiben erhalten"),
     });
   if (droppedForDocs)
     conflicts.push({
       kind: 'segment',
-      label: `${droppedForDocs} Codierung(en)`,
-      message: 'gehörten zu einem auf der anderen Seite gelöschten Dokument und entfallen',
+      label: t("{0} Codierung(en)", [droppedForDocs]),
+      message: t("gehörten zu einem auf der anderen Seite gelöschten Dokument und entfallen"),
     });
   merged.segments = segItems;
 

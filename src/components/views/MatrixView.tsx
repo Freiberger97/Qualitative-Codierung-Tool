@@ -8,6 +8,7 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, safeFilename } from '../../io/download';
 import { withAlpha } from '../../model/colors';
+import { t as tr } from '../../i18n';
 
 type ColMode = 'document' | 'group' | `var:${string}`;
 type ValueMode = 'count' | 'rowPct' | 'colPct' | 'binary';
@@ -21,12 +22,12 @@ interface Column {
 export function LevelSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <label className="inline-field">
-      Ebenen
+      {tr("Ebenen")}
       <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
-        <option value={1}>nur Hauptkategorien</option>
-        <option value={2}>bis Ebene 2</option>
-        <option value={3}>bis Ebene 3</option>
-        <option value={99}>alle</option>
+        <option value={1}>{tr("nur Hauptkategorien")}</option>
+        <option value={2}>{tr("bis Ebene 2")}</option>
+        <option value={3}>{tr("bis Ebene 3")}</option>
+        <option value={99}>{tr("alle")}</option>
       </select>
     </label>
   );
@@ -48,7 +49,7 @@ export function MatrixView() {
     if (colMode === 'group') {
       const cols: Column[] = sortedGroups(project).map((g) => ({ key: g.id, label: g.name, docIds: sortedDocuments(project, g.id).map((d) => d.id) }));
       const ungrouped = sortedDocuments(project, null);
-      if (ungrouped.length) cols.unshift({ key: '__none__', label: 'Ohne Gruppe', docIds: ungrouped.map((d) => d.id) });
+      if (ungrouped.length) cols.unshift({ key: '__none__', label: tr("Ohne Gruppe"), docIds: ungrouped.map((d) => d.id) });
       return cols;
     }
     const varName = colMode.slice(4);
@@ -114,52 +115,52 @@ export function MatrixView() {
         <div className="toolbar-title">
           <Grid3x3 size={18} className="accent" />
           <div>
-            <h2>Code-Matrix</h2>
-            <span className="muted small">Wie häufig kommen Codes in welchen Dokumenten vor?</span>
+            <h2>{tr("Code-Matrix")}</h2>
+            <span className="muted small">{tr("Wie häufig kommen Codes in welchen Dokumenten vor?")}</span>
           </div>
         </div>
         <div className="toolbar-group">
           <LevelSelect value={level} onChange={setLevel} />
           <label className="inline-field">
-            Spalten
+            {tr("Spalten")}
             <select value={colMode} onChange={(e) => setColMode(e.target.value as ColMode)}>
-              <option value="document">Dokumente</option>
-              <option value="group">Dokumentgruppen</option>
+              <option value="document">{tr("Dokumente")}</option>
+              <option value="group">{tr("Dokumentgruppen")}</option>
               {project.variableNames.map((v) => (
                 <option key={v} value={`var:${v}`}>
-                  Variable: {v}
+                  {tr("Variable:")}{' '} {v}
                 </option>
               ))}
             </select>
           </label>
           <label className="inline-field">
-            Werte
+            {tr("Werte")}
             <select value={valueMode} onChange={(e) => setValueMode(e.target.value as ValueMode)}>
-              <option value="count">Anzahl Segmente</option>
-              <option value="rowPct">Zeilenprozent</option>
-              <option value="colPct">Spaltenprozent</option>
-              <option value="binary">vorhanden ja/nein</option>
+              <option value="count">{tr("Anzahl Segmente")}</option>
+              <option value="rowPct">{tr("Zeilenprozent")}</option>
+              <option value="colPct">{tr("Spaltenprozent")}</option>
+              <option value="binary">{tr("vorhanden ja/nein")}</option>
             </select>
           </label>
           <label className="check small">
             <input type="checkbox" checked={includeSub} onChange={(e) => setIncludeSub(e.target.checked)} />
-            <span>Subcodes einbeziehen</span>
+            <span>{tr("Subcodes einbeziehen")}</span>
           </label>
           <button className="small" onClick={exportCsv}>
-            <Download size={14} /> CSV
+            <Download size={14} /> {tr("CSV")}
           </button>
         </div>
       </div>
       <div className="view-scroll pad-view">
         {columns.length === 0 || rows.length === 0 ? (
           <div className="view-empty">
-            <p className="muted">Für die Matrix werden Codes und Dokumente benötigt.</p>
+            <p className="muted">{tr("Für die Matrix werden Codes und Dokumente benötigt.")}</p>
           </div>
         ) : (
           <table className="matrix">
             <thead>
               <tr>
-                <th className="corner">Codesystem</th>
+                <th className="corner">{tr("Codesystem")}</th>
                 {columns.map((c) => (
                   <th key={c.key} className="col-head" title={c.label}>
                     <span>{c.label}</span>
@@ -185,7 +186,7 @@ export function MatrixView() {
                       <td
                         key={c.key}
                         className={v ? 'has' : ''}
-                        title={`${r.code.name} × ${c.label}: ${raw[i][j]} Segment(e)`}
+                        title={tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]])}
                         onClick={() => raw[i][j] && openCell(r.code.id, c.docIds)}
                       >
                         <span className="cell">

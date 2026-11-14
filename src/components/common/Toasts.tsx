@@ -1,5 +1,6 @@
 import { useStore, dismissToast, undo } from '../../store/store';
 import { CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
+import { t as tr } from '../../i18n';
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
@@ -28,10 +29,10 @@ export function Toasts() {
                 dismissToast(t.id);
               }}
             >
-              Rückgängig
+              {tr("Rückgängig")}
             </button>
           )}
-          <button className="icon-btn small" onClick={() => dismissToast(t.id)} aria-label="Schließen">
+          <button className="icon-btn small" onClick={() => dismissToast(t.id)} aria-label={tr("Schließen")}>
             <X size={14} />
           </button>
         </div>

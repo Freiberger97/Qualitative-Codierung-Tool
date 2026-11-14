@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 /**
  * Import von Textdokumenten (TXT, Markdown, DOCX, RTF, HTML, PDF) als Klartext.
  * Jeder Absatz wird zu einer Zeile, damit Absatznummern stimmen.
@@ -230,7 +231,7 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
       const { pdfToText } = await import('./pdf');
       text = (await pdfToText(buf)).text;
       if (!text.trim())
-        throw new Error('Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln.');
+        throw new Error(tr("Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln."));
       break;
     }
     default:

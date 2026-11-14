@@ -4,6 +4,7 @@ import { buildIndex, numberMap, type TreeIndex, preorder, type FlatCode } from '
 import { codeFrequencies, segmentsByDocument, type CodeFrequency } from '../model/stats';
 import { useStore } from './store';
 import { segmentCoderKey } from '../model/coders';
+import { t } from '../i18n';
 
 /**
  * Abgeleitete Daten werden über die Objektidentität gecacht. Dank Immer
@@ -50,7 +51,7 @@ export function segmentsOfDocuments(segments: Project['segments']): Map<ID, Segm
 
 export function useProject(): Project {
   const p = useStore((s) => s.project);
-  if (!p) throw new Error('Kein Projekt geöffnet');
+  if (!p) throw new Error(t("Kein Projekt geöffnet"));
   return p;
 }
 

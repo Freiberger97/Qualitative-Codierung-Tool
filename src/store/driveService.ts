@@ -14,6 +14,7 @@ import { withUnlock } from '../components/security/unlock';
 import { getBase, getLink, removeSync, setBase, setLink } from '../io/google/syncStore';
 import { uid } from '../model/ids';
 import { loadScript } from '../io/google/loadScript';
+import { t } from '../i18n';
 
 /**
  * Google-Drive-Anbindung: Speichern, Öffnen, Teilen und minütliche
@@ -141,7 +142,7 @@ export async function syncNow(interactive = false): Promise<void> {
           // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
           applyExternalProject(next, current === project ? project : undefined);
           const who = out.link.lastModifiedBy ? ` von ${out.link.lastModifiedBy}` : '';
-          toast(`Änderungen${who} aus Google Drive übernommen`, 'info', { ms: 4000 });
+          toast(t("Änderungen{0} aus Google Drive übernommen", [who]), 'info', { ms: 4000 });
         }
       }
       useDrive.setState({
@@ -152,14 +153,14 @@ export async function syncNow(interactive = false): Promise<void> {
       });
       if (out.conflicts.length) toast(describeConflicts(out.conflicts), 'info', { ms: 8000 });
       if (out.status === 'readonly-local-changes')
-        useDrive.setState({ error: 'Nur Lesezugriff: Ihre Änderungen bleiben lokal und werden nicht in Drive gespeichert.' });
+        useDrive.setState({ error: t("Nur Lesezugriff: Ihre Änderungen bleiben lokal und werden nicht in Drive gespeichert.") });
     } catch (e) {
       if (e instanceof AuthRequiredError) useDrive.setState({ status: 'auth', signedIn: false, error: null });
       else if (e instanceof LockedError) useDrive.setState({ status: 'locked', error: null });
       else {
         const msg = (e as Error).message;
         useDrive.setState({ status: 'error', error: msg });
-        if (interactive) toast(`Synchronisation fehlgeschlagen: ${msg}`, 'error', { ms: 6000 });
+        if (interactive) toast(t("Synchronisation fehlgeschlagen: {0}", [msg]), 'error', { ms: 6000 });
       }
     }
   };
@@ -228,11 +229,11 @@ export async function saveToDrive(): Promise<boolean> {
     await setLink(link);
     await setBase(project.id, project);
     setStatusFromLink(link);
-    toast(`In Google Drive gespeichert: „${link.fileName}“`, 'success');
+    toast(t("In Google Drive gespeichert: „{0}“", [link.fileName]), 'success');
     return true;
   } catch (e) {
     useDrive.setState({ status: 'error', error: (e as Error).message });
-    toast(`Speichern in Google Drive fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    toast(t("Speichern in Google Drive fehlgeschlagen: {0}", [(e as Error).message]), 'error', { ms: 6000 });
     return false;
   }
 }
@@ -242,7 +243,7 @@ export async function unlinkDrive() {
   if (!project) return;
   await removeSync(project.id);
   setStatusFromLink(null);
-  toast('Verknüpfung mit Google Drive aufgehoben (die Datei in Drive bleibt erhalten)');
+  toast(t("Verknüpfung mit Google Drive aufgehoben (die Datei in Drive bleibt erhalten)"));
 }
 
 /**
@@ -289,11 +290,11 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
     await setBase(project.id, project);
     openProject(project);
     await syncNow(true);
-    toast(`„${project.name}“ aus Google Drive geöffnet${link.canEdit ? '' : ' (nur Lesezugriff)'}`, 'success');
+    toast(t("„{0}“ aus Google Drive geöffnet{1}", [project.name, link.canEdit ? '' : ' (nur Lesezugriff)']), 'success');
     return true;
   } catch (e) {
     if (e instanceof DriveError && (e.status === 404 || e.status === 403)) throw e;
-    toast(`Öffnen fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    toast(t("Öffnen fehlgeschlagen: {0}", [(e as Error).message]), 'error', { ms: 6000 });
     return false;
   }
 }
@@ -330,10 +331,10 @@ export async function shareProject(email: string, role: ShareRole, note: string)
     .join('\n\n');
   try {
     await new RestDrive(true).share(link.fileId, email.trim(), role, message);
-    toast(`Freigegeben für ${email.trim()} (${role === 'writer' ? 'Bearbeiten' : 'Lesen'})`, 'success');
+    toast(t("Freigegeben für {0} ({1})", [email.trim(), role === 'writer' ? 'Bearbeiten' : 'Lesen']), 'success');
     return true;
   } catch (e) {
-    toast(`Freigabe fehlgeschlagen: ${(e as Error).message}`, 'error', { ms: 6000 });
+    toast(t("Freigabe fehlgeschlagen: {0}", [(e as Error).message]), 'error', { ms: 6000 });
     return false;
   }
 }
@@ -345,7 +346,7 @@ export async function removePermission(permissionId: string): Promise<boolean> {
     await new RestDrive(true).unshare(link.fileId, permissionId);
     return true;
   } catch (e) {
-    toast(`Entfernen fehlgeschlagen: ${(e as Error).message}`, 'error');
+    toast(t("Entfernen fehlgeschlagen: {0}", [(e as Error).message]), 'error');
     return false;
   }
 }

@@ -14,6 +14,7 @@ import { downloadText, safeFilename, copyToClipboard } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightBadge } from '../common/WeightInput';
+import { t as tr } from '../../i18n';
 
 type GroupBy = 'code' | 'document' | 'weight';
 
@@ -107,15 +108,15 @@ export function RetrievalView() {
       el,
       [
         {
-          label: 'Als Tabelle (CSV/Excel)',
+          label: tr("Als Tabelle (CSV/Excel)"),
           onClick: () => downloadText(segmentsCsv(project, results), `${safeFilename(title)}.csv`, 'text/csv;charset=utf-8'),
         },
         {
-          label: 'Als HTML / Word',
+          label: tr("Als HTML / Word"),
           onClick: () => downloadText(segmentsHtml(project, results, title), `${safeFilename(title)}.html`, 'text/html;charset=utf-8'),
         },
         {
-          label: 'Als Text kopieren',
+          label: tr("Als Text kopieren"),
           icon: <Copy size={15} />,
           onClick: async () => {
             const text = results
@@ -125,7 +126,7 @@ export function RetrievalView() {
               })
               .join('\n\n');
             const ok = await copyToClipboard(text);
-            toast(ok ? `${results.length} Segmente kopiert` : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+            toast(ok ? tr("{0} Segmente kopiert", [results.length]) : tr("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
           },
         },
       ],
@@ -144,23 +145,23 @@ export function RetrievalView() {
       <aside className="filter-pane">
         <div className="filter-section">
           <div className="row-between">
-            <h3>Codes</h3>
+            <h3>{tr("Codes")}</h3>
             <span className="row-gap-sm">
               <button className="link small" onClick={() => setRetrieval({ codeIds: codeRows.filter((r) => r.depth === 0).map((r) => r.code.id) })}>
-                alle
+                {tr("alle")}
               </button>
               <button className="link small" onClick={() => setRetrieval({ codeIds: [] })}>
-                keine
+                {tr("keine")}
               </button>
             </span>
           </div>
           <label className="check small">
             <input type="checkbox" checked={filter.includeSubcodes} onChange={(e) => setRetrieval({ includeSubcodes: e.target.checked })} />
-            <span>Subcodes einbeziehen</span>
+            <span>{tr("Subcodes einbeziehen")}</span>
           </label>
           <div className="search-box inline full">
             <Search size={13} />
-            <input value={codeQuery} onChange={(e) => setCodeQuery(e.target.value)} placeholder="Code suchen …" />
+            <input value={codeQuery} onChange={(e) => setCodeQuery(e.target.value)} placeholder={tr("Code suchen …")} />
           </div>
           <div className="check-tree">
             {filteredCodeRows.map((r) => {
@@ -179,13 +180,13 @@ export function RetrievalView() {
         </div>
         <div className="filter-section">
           <div className="row-between">
-            <h3>Dokumente</h3>
+            <h3>{tr("Dokumente")}</h3>
             <span className="row-gap-sm">
               <button className="link small" onClick={() => setRetrieval({ documentIds: null })}>
-                alle
+                {tr("alle")}
               </button>
               <button className="link small" onClick={() => setRetrieval({ documentIds: [] })}>
-                keine
+                {tr("keine")}
               </button>
             </span>
           </div>
@@ -230,27 +231,27 @@ export function RetrievalView() {
           </div>
         </div>
         <div className="filter-section">
-          <h3>Gewicht</h3>
-          <select value={filter.minWeight} onChange={(e) => setRetrieval({ minWeight: Number(e.target.value) })} aria-label="Mindestgewicht">
-            <option value={0}>alle Segmente</option>
-            <option value={1}>nur gewichtete (≥ 1)</option>
-            <option value={25}>Gewicht ≥ 25</option>
-            <option value={50}>Gewicht ≥ 50</option>
-            <option value={75}>Gewicht ≥ 75</option>
-            <option value={100}>Gewicht = 100</option>
+          <h3>{tr("Gewicht")}</h3>
+          <select value={filter.minWeight} onChange={(e) => setRetrieval({ minWeight: Number(e.target.value) })} aria-label={tr("Mindestgewicht")}>
+            <option value={0}>{tr("alle Segmente")}</option>
+            <option value={1}>{tr("nur gewichtete (≥ 1)")}</option>
+            <option value={25}>{tr("Gewicht ≥ 25")}</option>
+            <option value={50}>{tr("Gewicht ≥ 50")}</option>
+            <option value={75}>{tr("Gewicht ≥ 75")}</option>
+            <option value={100}>{tr("Gewicht = 100")}</option>
           </select>
         </div>
         <div className="filter-section">
-          <h3>Verknüpfung der Codes</h3>
-          <select value={filter.mode} onChange={(e) => setRetrieval({ mode: e.target.value as QueryMode })} aria-label="Verknüpfung">
+          <h3>{tr("Verknüpfung der Codes")}</h3>
+          <select value={filter.mode} onChange={(e) => setRetrieval({ mode: e.target.value as QueryMode })} aria-label={tr("Verknüpfung")}>
             {(Object.keys(MODE_LABELS) as QueryMode[]).map((m) => (
               <option key={m} value={m}>
                 {MODE_LABELS[m]}
               </option>
             ))}
           </select>
-          {filter.mode !== 'any' && filter.codeIds.length < 2 && <p className="muted small">Wählen Sie mindestens zwei Codes.</p>}
-          <h3 className="sub">Ausschließen (NICHT)</h3>
+          {filter.mode !== 'any' && filter.codeIds.length < 2 && <p className="muted small">{tr("Wählen Sie mindestens zwei Codes.")}</p>}
+          <h3 className="sub">{tr("Ausschließen (NICHT)")}</h3>
           <div className="chip-list">
             {filter.excludeCodeIds.map((id) => (
               <span key={id} className="chip">
@@ -258,7 +259,7 @@ export function RetrievalView() {
                 {project.codes[id]?.name}
                 <button
                   className="icon-btn small"
-                  aria-label={`${project.codes[id]?.name} nicht mehr ausschließen`}
+                  aria-label={tr("{0} nicht mehr ausschließen", [project.codes[id]?.name])}
                   onClick={() => setRetrieval({ excludeCodeIds: filter.excludeCodeIds.filter((x) => x !== id) })}
                 >
                   <X size={11} />
@@ -269,21 +270,21 @@ export function RetrievalView() {
               className="link small"
               onClick={async () => {
                 const id = await pickCode({
-                  title: 'Code ausschließen',
-                  hint: 'Segmente, die mit diesem Code (inkl. Subcodes, falls gewählt) zusammenfallen, werden ausgeblendet.',
+                  title: tr("Code ausschließen"),
+                  hint: tr("Segmente, die mit diesem Code (inkl. Subcodes, falls gewählt) zusammenfallen, werden ausgeblendet."),
                   excludeIds: filter.excludeCodeIds,
-                  confirmLabel: 'Ausschließen',
+                  confirmLabel: tr("Ausschließen"),
                 });
                 if (id && id !== ROOT_CHOICE) setRetrieval({ excludeCodeIds: [...filter.excludeCodeIds, id] });
               }}
             >
-              <Plus size={12} /> Code ausschließen
+              <Plus size={12} /> {tr("Code ausschließen")}
             </button>
           </div>
         </div>
         {project.variableNames.length > 0 && (
           <div className="filter-section">
-            <h3>Fälle nach Variablen</h3>
+            <h3>{tr("Fälle nach Variablen")}</h3>
             {filter.variables.map((v, i) => {
               const setVar = (patch: Partial<VarCondition>) =>
                 setRetrieval({ variables: filter.variables.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -292,21 +293,21 @@ export function RetrievalView() {
                 .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
               return (
                 <div key={i} className="var-cond">
-                  <select value={v.name} onChange={(e) => setVar({ name: e.target.value })} aria-label="Variable">
+                  <select value={v.name} onChange={(e) => setVar({ name: e.target.value })} aria-label={tr("Variable")}>
                     {project.variableNames.map((n) => (
                       <option key={n} value={n}>
                         {n}
                       </option>
                     ))}
                   </select>
-                  <select value={v.op} onChange={(e) => setVar({ op: e.target.value as VarOp })} aria-label="Vergleich">
+                  <select value={v.op} onChange={(e) => setVar({ op: e.target.value as VarOp })} aria-label={tr("Vergleich")}>
                     {(['=', '≠', 'enthält', '<', '>'] as VarOp[]).map((o) => (
                       <option key={o} value={o}>
                         {o}
                       </option>
                     ))}
                   </select>
-                  <input list={`var-values-${i}`} value={v.value} onChange={(e) => setVar({ value: e.target.value })} aria-label="Wert" placeholder="Wert" />
+                  <input list={`var-values-${i}`} value={v.value} onChange={(e) => setVar({ value: e.target.value })} aria-label={tr("Wert")} placeholder={tr("Wert")} />
                   <datalist id={`var-values-${i}`}>
                     {values.map((x) => (
                       <option key={x} value={x} />
@@ -314,7 +315,7 @@ export function RetrievalView() {
                   </datalist>
                   <button
                     className="icon-btn small"
-                    aria-label="Bedingung entfernen"
+                    aria-label={tr("Bedingung entfernen")}
                     onClick={() => setRetrieval({ variables: filter.variables.filter((_, j) => j !== i) })}
                   >
                     <X size={12} />
@@ -326,7 +327,7 @@ export function RetrievalView() {
               className="link small"
               onClick={() => setRetrieval({ variables: [...filter.variables, { name: project.variableNames[0], op: '=', value: '' }] })}
             >
-              <Plus size={12} /> Bedingung
+              <Plus size={12} /> {tr("Bedingung")}
             </button>
           </div>
         )}
@@ -338,7 +339,7 @@ export function RetrievalView() {
             <div>
               <h2>{title}</h2>
               <span className="muted small">
-                {results.length} Segmente in {new Set(results.map((s) => s.documentId)).size} Dokumenten
+                {results.length} {tr("Segmente in")}{' '} {new Set(results.map((s) => s.documentId)).size} {tr("Dokumenten")}
                 {subtitleExtra && ` · ${subtitleExtra}`}
               </span>
             </div>
@@ -346,26 +347,26 @@ export function RetrievalView() {
           <div className="toolbar-group">
             <div className="search-box inline">
               <Search size={14} />
-              <input value={filter.text} onChange={(e) => setRetrieval({ text: e.target.value })} placeholder="In Segmenten suchen …" />
+              <input value={filter.text} onChange={(e) => setRetrieval({ text: e.target.value })} placeholder={tr("In Segmenten suchen …")} />
               {filter.text && (
-                <button className="icon-btn small" onClick={() => setRetrieval({ text: '' })} aria-label="Suche löschen">
+                <button className="icon-btn small" onClick={() => setRetrieval({ text: '' })} aria-label={tr("Suche löschen")}>
                   <X size={12} />
                 </button>
               )}
             </div>
             <div className="segmented">
               <button className={groupBy === 'code' ? 'active' : ''} onClick={() => setGroupBy('code')}>
-                nach Code
+                {tr("nach Code")}
               </button>
               <button className={groupBy === 'document' ? 'active' : ''} onClick={() => setGroupBy('document')}>
-                nach Dokument
+                {tr("nach Dokument")}
               </button>
-              <button className={groupBy === 'weight' ? 'active' : ''} onClick={() => setGroupBy('weight')} title="Höchstes Gewicht zuerst">
-                nach Gewicht
+              <button className={groupBy === 'weight' ? 'active' : ''} onClick={() => setGroupBy('weight')} title={tr("Höchstes Gewicht zuerst")}>
+                {tr("nach Gewicht")}
               </button>
             </div>
             <button className="small primary" disabled={!results.length} onClick={(e) => exportMenu(e.currentTarget)}>
-              <Download size={14} /> Export
+              <Download size={14} /> {tr("Export")}
             </button>
           </div>
         </div>
@@ -373,15 +374,14 @@ export function RetrievalView() {
           {filter.codeIds.length === 0 ? (
             <div className="view-empty">
               <ListChecks size={32} />
-              <h2>Codes auswählen</h2>
+              <h2>{tr("Codes auswählen")}</h2>
               <p className="muted">
-                Wählen Sie links Codes (und ggf. Dokumente) aus, um alle damit codierten Textstellen gesammelt anzuzeigen – z. B. für
-                die kategorienbasierte Auswertung entlang der Hauptkategorien.
+                {tr("Wählen Sie links Codes (und ggf. Dokumente) aus, um alle damit codierten Textstellen gesammelt anzuzeigen – z. B. für die kategorienbasierte Auswertung entlang der Hauptkategorien.")}
               </p>
             </div>
           ) : results.length === 0 ? (
             <div className="view-empty">
-              <p className="muted">Keine Segmente für diese Auswahl.</p>
+              <p className="muted">{tr("Keine Segmente für diese Auswahl.")}</p>
             </div>
           ) : (
             <div className="seg-list">
@@ -397,7 +397,7 @@ export function RetrievalView() {
                           <span className="swatch" style={{ background: c.color }} /> {getPath(project.codes, c.id)}
                         </>
                       ) : groupBy === 'weight' ? (
-                        <>{s.weight === undefined ? 'Ohne Gewicht' : `Gewicht ${s.weight}`}</>
+                        <>{s.weight === undefined ? tr("Ohne Gewicht") : tr("Gewicht {0}", [s.weight])}</>
                       ) : (
                         <>
                           <FileText size={14} /> {d.name}
@@ -429,7 +429,7 @@ export function RetrievalView() {
                         <span className="seg-actions">
                           <button
                             className="icon-btn small"
-                            title="Im Dokument zeigen"
+                            title={tr("Im Dokument zeigen")}
                             onClick={(e) => {
                               e.stopPropagation();
                               showSegment(s.id);
@@ -439,7 +439,7 @@ export function RetrievalView() {
                           </button>
                           <button
                             className="icon-btn small"
-                            title="Codierung entfernen"
+                            title={tr("Codierung entfernen")}
                             onClick={(e) => {
                               e.stopPropagation();
                               A.removeSegment(s.id);

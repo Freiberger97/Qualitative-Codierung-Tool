@@ -7,6 +7,7 @@ import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { CoderBadge } from '../collab/CoderMenu';
 import { downloadText, safeFilename } from '../../io/download';
+import { t } from '../../i18n';
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -55,11 +56,11 @@ export function LogbookPanel() {
             setFocusId(id);
           }}
         >
-          <Plus size={14} /> Neuer Eintrag
+          <Plus size={14} /> {t("Neuer Eintrag")}
         </button>
         <div className="toolbar-group">
-          <select value={cat} onChange={(e) => setCat(e.target.value as LogCategory | '')} aria-label="Kategorie filtern">
-            <option value="">Alle Kategorien</option>
+          <select value={cat} onChange={(e) => setCat(e.target.value as LogCategory | '')} aria-label={t("Kategorie filtern")}>
+            <option value="">{t("Alle Kategorien")}</option>
             {LOG_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -68,13 +69,13 @@ export function LogbookPanel() {
           </select>
           <div className="search-box inline">
             <Search size={14} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Logbuch durchsuchen …" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Logbuch durchsuchen …")} />
           </div>
           <button className="small" disabled={!entries.length} onClick={() => downloadText(logMarkdown(project, entries), `Logbuch_${safeFilename(project.name)}.md`, 'text/markdown;charset=utf-8')}>
-            <Download size={14} /> Markdown
+            <Download size={14} /> {t("Markdown")}
           </button>
           <button className="small" disabled={!entries.length} onClick={() => downloadText(logHtml(project, entries), `Logbuch_${safeFilename(project.name)}.doc`, 'application/msword')}>
-            <Download size={14} /> Word
+            <Download size={14} /> {t("Word")}
           </button>
         </div>
       </div>
@@ -82,11 +83,9 @@ export function LogbookPanel() {
         {all.length === 0 ? (
           <div className="view-empty">
             <NotebookPen size={32} />
-            <h2>Projektlogbuch</h2>
+            <h2>{t("Projektlogbuch")}</h2>
             <p className="muted">
-              Halten Sie Entscheidungen im Analyseprozess datiert fest – z. B. warum eine Kategorie geteilt wurde, welche Kodierregel nach
-              der Intercoder-Besprechung gilt oder welches Material ausgeschlossen wurde. Das macht das Vorgehen nachvollziehbar und
-              erleichtert den Methodenteil der Arbeit. Das Logbuch wird mit dem Team geteilt.
+              {t("Halten Sie Entscheidungen im Analyseprozess datiert fest – z. B. warum eine Kategorie geteilt wurde, welche Kodierregel nach der Intercoder-Besprechung gilt oder welches Material ausgeschlossen wurde. Das macht das Vorgehen nachvollziehbar und erleichtert den Methodenteil der Arbeit. Das Logbuch wird mit dem Team geteilt.")}
             </p>
           </div>
         ) : (
@@ -94,8 +93,8 @@ export function LogbookPanel() {
             {entries.map((e) => (
               <article key={e.id} className="log-entry">
                 <div className="log-head">
-                  <input type="date" value={e.date} onChange={(ev) => ev.target.value && A.updateLogEntry(e.id, { date: ev.target.value })} aria-label="Datum" />
-                  <select value={e.category} onChange={(ev) => A.updateLogEntry(e.id, { category: ev.target.value as LogCategory })} aria-label="Kategorie">
+                  <input type="date" value={e.date} onChange={(ev) => ev.target.value && A.updateLogEntry(e.id, { date: ev.target.value })} aria-label={t("Datum")} />
+                  <select value={e.category} onChange={(ev) => A.updateLogEntry(e.id, { category: ev.target.value as LogCategory })} aria-label={t("Kategorie")}>
                     {LOG_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -103,7 +102,7 @@ export function LogbookPanel() {
                     ))}
                   </select>
                   {e.authorId && <CoderBadge project={project} id={e.authorId} withName />}
-                  <button className="icon-btn small" aria-label="Eintrag löschen" title="Eintrag löschen" onClick={() => A.deleteLogEntry(e.id)}>
+                  <button className="icon-btn small" aria-label={t("Eintrag löschen")} title={t("Eintrag löschen")} onClick={() => A.deleteLogEntry(e.id)}>
                     <Trash2 size={13} />
                   </button>
                 </div>
@@ -113,7 +112,7 @@ export function LogbookPanel() {
                   minRows={2}
                   ariaLabel="Eintrag"
                   autoFocus={focusId === e.id}
-                  placeholder="Was wurde entschieden, und warum?"
+                  placeholder={t("Was wurde entschieden, und warum?")}
                 />
               </article>
             ))}

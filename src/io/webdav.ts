@@ -1,4 +1,5 @@
 import type { DirLike, FileLike } from './folderSync';
+import { t } from '../i18n';
 
 /**
  * Gemeinsamer Ordner direkt über WebDAV (z. B. Nextcloud), ohne
@@ -80,19 +81,19 @@ export class WebDavDir implements DirLike {
       });
     } catch {
       throw new WebDavError(
-        'Keine Verbindung zur Nextcloud. Prüfen Sie die Adresse und die Internetverbindung – oder die Nextcloud erlaubt noch keine Anfragen von dieser Seite (CORS-Freigabe durch die Administration nötig).',
+        t("Keine Verbindung zur Nextcloud. Prüfen Sie die Adresse und die Internetverbindung – oder die Nextcloud erlaubt noch keine Anfragen von dieser Seite (CORS-Freigabe durch die Administration nötig)."),
         0,
       );
     }
-    if (res.status === 401) throw new WebDavError('Anmeldung fehlgeschlagen – Benutzername oder App-Passwort prüfen.', 401);
-    if (res.status === 403) throw new WebDavError('Kein Zugriff auf diesen Ordner.', 403);
+    if (res.status === 401) throw new WebDavError(t("Anmeldung fehlgeschlagen – Benutzername oder App-Passwort prüfen."), 401);
+    if (res.status === 403) throw new WebDavError(t("Kein Zugriff auf diesen Ordner."), 403);
     return res;
   }
 
   private async propfind(url: string, depth: 0 | 1): Promise<Map<string, EntryInfo> | null> {
     const res = await this.request('PROPFIND', url, { body: PROPFIND_BODY, headers: { Depth: String(depth), 'Content-Type': 'application/xml; charset=utf-8' } });
     if (res.status === 404) return null;
-    if (res.status !== 207 && !res.ok) throw new WebDavError(`WebDAV-Fehler ${res.status}`, res.status);
+    if (res.status !== 207 && !res.ok) throw new WebDavError(t("WebDAV-Fehler {0}", [res.status]), res.status);
     const xml = new DOMParser().parseFromString(await res.text(), 'application/xml');
     const base = decodeURIComponent(new URL(url).pathname).replace(/\/+$/, '');
     const out = new Map<string, EntryInfo>();
@@ -118,13 +119,13 @@ export class WebDavDir implements DirLike {
   /** Prüft Adresse und Zugangsdaten. */
   async check(): Promise<void> {
     const l = await this.propfind(this.config.url, 0);
-    if (!l) throw new WebDavError('Ordner nicht gefunden – bitte die Adresse prüfen.', 404);
-    if (l.get('')?.kind === 'file') throw new WebDavError('Die Adresse zeigt auf eine Datei, nicht auf einen Ordner.', 400);
+    if (!l) throw new WebDavError(t("Ordner nicht gefunden – bitte die Adresse prüfen."), 404);
+    if (l.get('')?.kind === 'file') throw new WebDavError(t("Die Adresse zeigt auf eine Datei, nicht auf einen Ordner."), 400);
   }
 
   async *entries(): AsyncIterable<[string, { kind: 'file' | 'directory' }]> {
     const l = await this.propfind(this.config.url, 1);
-    if (!l) throw new WebDavError('Ordner nicht gefunden.', 404);
+    if (!l) throw new WebDavError(t("Ordner nicht gefunden."), 404);
     l.delete('');
     this.listing = l;
     for (const [name, info] of l) if (!name.includes('/')) yield [name, { kind: info.kind }];
@@ -147,7 +148,7 @@ export class WebDavDir implements DirLike {
       getFile: async () => {
         const res = await this.request('GET', url);
         if (res.status === 404) throw new DOMException(`${name} fehlt`, 'NotFoundError');
-        if (!res.ok) throw new WebDavError(`Lesen fehlgeschlagen (${res.status})`, res.status);
+        if (!res.ok) throw new WebDavError(t("Lesen fehlgeschlagen ({0})", [res.status]), res.status);
         const text = await res.text();
         const meta = (await this.info(name)) ?? { lastModified: Date.now(), size: text.length, kind: 'file' as const };
         return { text: async () => text, lastModified: meta.lastModified, size: meta.size };
@@ -160,7 +161,7 @@ export class WebDavDir implements DirLike {
           },
           close: async () => {
             const res = await this.request('PUT', url, { body: buf, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-            if (!res.ok) throw new WebDavError(`Speichern fehlgeschlagen (${res.status})`, res.status);
+            if (!res.ok) throw new WebDavError(t("Speichern fehlgeschlagen ({0})", [res.status]), res.status);
             this.listing = null;
           },
         };
@@ -173,7 +174,7 @@ export class WebDavDir implements DirLike {
     if (!info) {
       if (!opts?.create) throw new DOMException(`${name} fehlt`, 'NotFoundError');
       const res = await this.request('MKCOL', this.childUrl(name, true));
-      if (!res.ok && res.status !== 405) throw new WebDavError(`Ordner konnte nicht angelegt werden (${res.status})`, res.status);
+      if (!res.ok && res.status !== 405) throw new WebDavError(t("Ordner konnte nicht angelegt werden ({0})", [res.status]), res.status);
       this.listing = null;
     }
     return new WebDavDir({ ...this.config, url: this.childUrl(name, true) }, this.fetchImpl);
@@ -181,7 +182,7 @@ export class WebDavDir implements DirLike {
 
   async removeEntry(name: string): Promise<void> {
     const res = await this.request('DELETE', this.childUrl(name));
-    if (!res.ok && res.status !== 404) throw new WebDavError(`Löschen fehlgeschlagen (${res.status})`, res.status);
+    if (!res.ok && res.status !== 404) throw new WebDavError(t("Löschen fehlgeschlagen ({0})", [res.status]), res.status);
     this.listing = null;
   }
 

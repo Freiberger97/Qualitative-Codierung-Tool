@@ -38,6 +38,7 @@ import { promptDialog } from '../common/modal';
 import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
+import { t } from '../../i18n';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -119,7 +120,7 @@ function CodeInspector({ id }: { id: ID }) {
   return (
     <div className="inspector-body">
       <div className="inspector-kicker">
-        <Tags size={13} /> Code
+        <Tags size={13} /> {t("Code")}
       </div>
       <div className="crumbs">
         {ancestors.map((a) => (
@@ -135,7 +136,7 @@ function CodeInspector({ id }: { id: ID }) {
         <button
           className="swatch-btn large"
           style={{ background: code.color }}
-          title="Farbe ändern"
+          title={t("Farbe ändern")}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             openColorMenu(id, r.left, r.bottom + 4);
@@ -145,56 +146,56 @@ function CodeInspector({ id }: { id: ID }) {
       </div>
       {code.createdBy && project.coders?.[code.createdBy] && (
         <div className="seg-coder-line">
-          <span className="muted small">angelegt von</span>
+          <span className="muted small">{t("angelegt von")}</span>
           <CoderBadge project={project} id={code.createdBy} withName />
         </div>
       )}
       <div className="stats-row">
         <div>
           <strong>{f?.own ?? 0}</strong>
-          <span>Segmente</span>
+          <span>{t("Segmente")}</span>
         </div>
         {children.length > 0 && (
           <div>
             <strong>{f?.total ?? 0}</strong>
-            <span>inkl. Subcodes</span>
+            <span>{t("inkl. Subcodes")}</span>
           </div>
         )}
         <div>
           <strong>{f?.docsTotal ?? 0}</strong>
-          <span>Dokumente</span>
+          <span>{t("Dokumente")}</span>
         </div>
       </div>
 
-      <Field label="Definition" icon={<BookOpen size={13} />} hint="Was erfasst diese Kategorie? Inhaltliche Beschreibung (Codierleitfaden).">
+      <Field label={t("Definition")} icon={<BookOpen size={13} />} hint={t("Was erfasst diese Kategorie? Inhaltliche Beschreibung (Codierleitfaden).")}>
         <AutoTextarea
           value={code.description}
           onChange={(v) => A.setCodeField(id, 'description', v)}
-          placeholder="Was erfasst diese Kategorie? Wann wird sie vergeben?"
+          placeholder={t("Was erfasst diese Kategorie? Wann wird sie vergeben?")}
         />
       </Field>
-      <Field label="Ankerbeispiele" icon={<Quote size={13} />} hint="Prototypische Textstellen. Tipp: Segment auswählen → „Als Ankerbeispiel übernehmen“.">
+      <Field label={t("Ankerbeispiele")} icon={<Quote size={13} />} hint={t("Prototypische Textstellen. Tipp: Segment auswählen → „Als Ankerbeispiel übernehmen“.")}>
         <AutoTextarea
           className="anchor"
           value={code.anchorExamples}
           onChange={(v) => A.setCodeField(id, 'anchorExamples', v)}
-          placeholder="Typische Textstellen, die diese Kategorie veranschaulichen …"
+          placeholder={t("Typische Textstellen, die diese Kategorie veranschaulichen …")}
         />
       </Field>
-      <Field label="Kodierregeln / Abgrenzung" icon={<Ruler size={13} />} hint="Regeln für Zweifelsfälle und zur Abgrenzung gegenüber anderen Kategorien.">
+      <Field label={t("Kodierregeln / Abgrenzung")} icon={<Ruler size={13} />} hint={t("Regeln für Zweifelsfälle und zur Abgrenzung gegenüber anderen Kategorien.")}>
         <AutoTextarea
           value={code.codingRules}
           onChange={(v) => A.setCodeField(id, 'codingRules', v)}
-          placeholder="Wann wird NICHT codiert? Abgrenzung zu ähnlichen Kategorien …"
+          placeholder={t("Wann wird NICHT codiert? Abgrenzung zu ähnlichen Kategorien …")}
         />
       </Field>
-      <Field label="Memo" icon={<StickyNote size={13} />} hint="Eigene Notizen, Ideen und Überlegungen zum Code.">
-        <AutoTextarea value={code.memo} onChange={(v) => A.setCodeField(id, 'memo', v)} placeholder="Gedanken, Hypothesen, offene Fragen …" />
+      <Field label={t("Memo")} icon={<StickyNote size={13} />} hint={t("Eigene Notizen, Ideen und Überlegungen zum Code.")}>
+        <AutoTextarea value={code.memo} onChange={(v) => A.setCodeField(id, 'memo', v)} placeholder={t("Gedanken, Hypothesen, offene Fragen …")} />
       </Field>
 
       <div className="field">
         <label className="field-label">
-          <CornerDownRight size={13} /> Subcodes ({children.length})
+          <CornerDownRight size={13} /> {t("Subcodes (")}{children.length})
         </label>
         <div className="mini-list">
           {children.map((c) => (
@@ -209,7 +210,7 @@ function CodeInspector({ id }: { id: ID }) {
           <Plus size={14} />
           <input
             value={newSub}
-            placeholder="Subcode hinzufügen (Enter) …"
+            placeholder={t("Subcode hinzufügen (Enter) …")}
             onChange={(e) => setNewSub(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && newSub.trim()) {
@@ -226,10 +227,10 @@ function CodeInspector({ id }: { id: ID }) {
 
       <div className="field">
         <label className="field-label">
-          <ListChecks size={13} /> Codierte Segmente
+          <ListChecks size={13} /> {t("Codierte Segmente")}
         </label>
         {segs.length === 0 ? (
-          <p className="muted small">Noch keine Segmente mit diesem Code.</p>
+          <p className="muted small">{t("Noch keine Segmente mit diesem Code.")}</p>
         ) : (
           <div className="mini-list">
             {segs.slice(0, 6).map((s) => {
@@ -247,20 +248,20 @@ function CodeInspector({ id }: { id: ID }) {
         )}
         {segs.length > 0 && (
           <button className="link small" onClick={() => A.showCodeSegments(id)}>
-            Alle Segmente anzeigen ({f?.total ?? segs.length} inkl. Subcodes) →
+            {t("Alle Segmente anzeigen (")}{f?.total ?? segs.length} {t("inkl. Subcodes) →")}
           </button>
         )}
       </div>
 
       <div className="inspector-actions">
         <button className="small" onClick={() => A.mergeCodeInteractive(id)}>
-          <GitMerge size={14} /> Zusammenführen
+          <GitMerge size={14} /> {t("Zusammenführen")}
         </button>
         <button className="small" onClick={() => A.moveCodeInteractive(id)}>
-          <FolderInput size={14} /> Verschieben
+          <FolderInput size={14} /> {t("Verschieben")}
         </button>
         <button className="small danger-outline" onClick={() => A.deleteCodeInteractive(id)}>
-          <Trash2 size={14} /> Löschen
+          <Trash2 size={14} /> {t("Löschen")}
         </button>
       </div>
     </div>
@@ -281,17 +282,16 @@ function MultiCodeInspector({ ids }: { ids: ID[] }) {
   return (
     <div className="inspector-body">
       <div className="inspector-kicker">
-        <Tags size={13} /> Mehrfachauswahl
+        <Tags size={13} /> {t("Mehrfachauswahl")}
       </div>
-      <h3 className="multi-title">{codes.length} Codes ausgewählt</h3>
+      <h3 className="multi-title">{codes.length} {t("Codes ausgewählt")}</h3>
       <p className="muted small">
-        {own} Codierungen direkt · {withSubs} inkl. Subcodes. Strg/⌘-Klick fügt Codes hinzu oder entfernt sie, Umschalt-Klick wählt einen
-        Bereich, <kbd>Esc</kbd> hebt die Auswahl auf.
+        {own} {t("Codierungen direkt ·")}{' '} {withSubs} {t("inkl. Subcodes. Strg/⌘-Klick fügt Codes hinzu oder entfernt sie, Umschalt-Klick wählt einen Bereich,")}{' '} <kbd>{t("Esc")}</kbd> {t("hebt die Auswahl auf.")}
       </p>
       <ul className="multi-list">
         {codes.map((id) => (
           <li key={id}>
-            <button onClick={() => select({ kind: 'code', id })} title={`${getPath(project.codes, id)}\n\nNur diesen Code auswählen`}>
+            <button onClick={() => select({ kind: 'code', id })} title={t("{0}\n\nNur diesen Code auswählen", [getPath(project.codes, id)])}>
               <span className="swatch" style={{ background: project.codes[id].color }} />
               <span className="path">
                 {project.codes[id].name}
@@ -306,10 +306,10 @@ function MultiCodeInspector({ ids }: { ids: ID[] }) {
       </ul>
       <div className="inspector-actions">
         <button className="small" onClick={() => A.moveCodesInteractive(codes)}>
-          <FolderInput size={14} /> Verschieben
+          <FolderInput size={14} /> {t("Verschieben")}
         </button>
         <button className="small" onClick={() => A.mergeCodesInteractive(codes)}>
-          <GitMerge size={14} /> Zusammenführen
+          <GitMerge size={14} /> {t("Zusammenführen")}
         </button>
         <button
           className="small"
@@ -318,22 +318,22 @@ function MultiCodeInspector({ ids }: { ids: ID[] }) {
             openColorMenu(codes, r.left, r.bottom + 4);
           }}
         >
-          <Palette size={14} /> Farbe
+          <Palette size={14} /> {t("Farbe")}
         </button>
         <button className="small" onClick={() => A.showCodesSegments(codes)}>
-          <ListChecks size={14} /> Segmente
+          <ListChecks size={14} /> {t("Segmente")}
         </button>
         <button
           className="small"
           onClick={async () => {
             const ok = await copyToClipboard(toOutlineText(A.subtreesOutline(codes)));
-            toast(ok ? 'Gliederung kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+            toast(ok ? t("Gliederung kopiert") : t("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
           }}
         >
-          <ClipboardCopy size={14} /> Kopieren
+          <ClipboardCopy size={14} /> {t("Kopieren")}
         </button>
         <button className="small danger-outline" onClick={() => A.deleteCodesInteractive(codes)}>
-          <Trash2 size={14} /> Löschen
+          <Trash2 size={14} /> {t("Löschen")}
         </button>
       </div>
     </div>
@@ -358,9 +358,9 @@ function SegmentInspector({ id }: { id: ID }) {
   return (
     <div className="inspector-body">
       <div className="inspector-kicker">
-        <Quote size={13} /> Codiertes Segment
+        <Quote size={13} /> {t("Codiertes Segment")}
       </div>
-      <button className="code-chip" onClick={() => select({ kind: 'code', id: code.id })} title="Code anzeigen">
+      <button className="code-chip" onClick={() => select({ kind: 'code', id: code.id })} title={t("Code anzeigen")}>
         <span className="swatch" style={{ background: code.color }} />
         <span className="muted">{ancestors.map((a) => `${a.name} › `).join('')}</span>
         <strong>{code.name}</strong>
@@ -375,23 +375,23 @@ function SegmentInspector({ id }: { id: ID }) {
         </span>
       </div>
       <button className="link small" onClick={() => showSegment(id)}>
-        <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} Wörter
+        <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} {t("Wörter")}
       </button>
 
-      <Field label="Kommentar" hint="Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).">
-        <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder="Kommentar zum Segment …" minRows={3} />
+      <Field label={t("Kommentar")} hint={t("Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).")}>
+        <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder={t("Kommentar zum Segment …")} minRows={3} />
       </Field>
 
       <Field
-        label="Gewicht"
-        hint="Wie typisch, relevant oder ausgeprägt ist diese Stelle (0–100)? In der Segmentliste lässt sich nach Gewicht filtern und sortieren."
+        label={t("Gewicht")}
+        hint={t("Wie typisch, relevant oder ausgeprägt ist diese Stelle (0–100)? In der Segmentliste lässt sich nach Gewicht filtern und sortieren.")}
       >
         <WeightInput value={seg.weight} onChange={(w) => A.setSegmentWeight(id, w)} />
       </Field>
 
       {others.length > 0 && (
         <div className="field">
-          <label className="field-label">Weitere Codes an dieser Stelle</label>
+          <label className="field-label">{t("Weitere Codes an dieser Stelle")}</label>
           <div className="mini-list">
             {others.map((o) => (
               <button key={o.id} className="mini-item" onClick={() => select({ kind: 'segment', id: o.id })}>
@@ -405,24 +405,24 @@ function SegmentInspector({ id }: { id: ID }) {
 
       <div className="inspector-actions column">
         <button className="small" onClick={() => showSegment(id)}>
-          <Crosshair size={14} /> Im Dokument zeigen
+          <Crosshair size={14} /> {t("Im Dokument zeigen")}
         </button>
-        <button className="small" onClick={() => A.addAnchorExample(id)} title="Text als Ankerbeispiel in die Codedefinition übernehmen">
-          <Quote size={14} /> Als Ankerbeispiel übernehmen
+        <button className="small" onClick={() => A.addAnchorExample(id)} title={t("Text als Ankerbeispiel in die Codedefinition übernehmen")}>
+          <Quote size={14} /> {t("Als Ankerbeispiel übernehmen")}
         </button>
         <button className="small" onClick={() => A.changeSegmentCode(id)}>
-          <Tags size={14} /> Anderem Code zuordnen …
+          <Tags size={14} /> {t("Anderem Code zuordnen …")}
         </button>
         <button
           className="small"
           disabled={!canAdjust}
           onClick={() => pending && A.setSegmentRange(id, pending.start, pending.end)}
-          title="Zuerst im Dokument den neuen Bereich markieren"
+          title={t("Zuerst im Dokument den neuen Bereich markieren")}
         >
-          <Scissors size={14} /> Grenzen an Markierung anpassen
+          <Scissors size={14} /> {t("Grenzen an Markierung anpassen")}
         </button>
         <button className="small danger-outline" onClick={() => A.removeSegment(id)}>
-          <Trash2 size={14} /> Codierung entfernen
+          <Trash2 size={14} /> {t("Codierung entfernen")}
         </button>
       </div>
     </div>
@@ -446,7 +446,7 @@ function DocumentInspector({ id }: { id: ID }) {
   return (
     <div className="inspector-body">
       <div className="inspector-kicker">
-        <FileText size={13} /> Dokument
+        <FileText size={13} /> {t("Dokument")}
       </div>
       <div className="title-row">
         <NameInput value={doc.name} onCommit={(v) => A.renameDocument(id, v)} />
@@ -454,24 +454,24 @@ function DocumentInspector({ id }: { id: ID }) {
       <div className="stats-row">
         <div>
           <strong>{splitParagraphs(doc.text).length}</strong>
-          <span>Absätze</span>
+          <span>{t("Absätze")}</span>
         </div>
         <div>
           <strong>{wordCount(doc.text).toLocaleString('de-DE')}</strong>
-          <span>Wörter</span>
+          <span>{t("Wörter")}</span>
         </div>
         <div>
           <strong>{segs.length}</strong>
-          <span>Codierungen</span>
+          <span>{t("Codierungen")}</span>
         </div>
       </div>
-      <Field label="Dokument-Memo" icon={<StickyNote size={13} />}>
-        <AutoTextarea value={doc.memo} onChange={(v) => A.setDocumentMemo(id, v)} placeholder="Kontext, Interviewsituation, Auffälligkeiten …" minRows={3} />
+      <Field label={t("Dokument-Memo")} icon={<StickyNote size={13} />}>
+        <AutoTextarea value={doc.memo} onChange={(v) => A.setDocumentMemo(id, v)} placeholder={t("Kontext, Interviewsituation, Auffälligkeiten …")} minRows={3} />
       </Field>
 
       <div className="field">
-        <label className="field-label" title="Fallmerkmale wie Alter, Geschlecht, Gruppe – nützlich für Vergleiche.">
-          Dokumentvariablen
+        <label className="field-label" title={t("Fallmerkmale wie Alter, Geschlecht, Gruppe – nützlich für Vergleiche.")}>
+          {t("Dokumentvariablen")}
         </label>
         <table className="var-table">
           <tbody>
@@ -482,7 +482,7 @@ function DocumentInspector({ id }: { id: ID }) {
                   <VariableInput value={doc.variables[v] ?? ''} onCommit={(val) => A.setDocumentVariable(id, v, val)} />
                 </td>
                 <td>
-                  <button className="icon-btn small" title={`Variable „${v}“ aus dem Projekt entfernen`} onClick={() => A.removeVariable(v)}>
+                  <button className="icon-btn small" title={t("Variable „{0}“ aus dem Projekt entfernen", [v])} onClick={() => A.removeVariable(v)}>
                     <X size={12} />
                   </button>
                 </td>
@@ -493,18 +493,18 @@ function DocumentInspector({ id }: { id: ID }) {
         <button
           className="link small"
           onClick={async () => {
-            const n = await promptDialog({ title: 'Neue Dokumentvariable', label: 'Name (z. B. Alter, Geschlecht, Gruppe)' });
+            const n = await promptDialog({ title: t("Neue Dokumentvariable"), label: t("Name (z. B. Alter, Geschlecht, Gruppe)") });
             if (n) A.addVariable(n);
           }}
         >
-          <Plus size={13} /> Variable hinzufügen
+          <Plus size={13} /> {t("Variable hinzufügen")}
         </button>
       </div>
 
       <div className="field">
-        <label className="field-label">Codes in diesem Dokument</label>
+        <label className="field-label">{t("Codes in diesem Dokument")}</label>
         {top.length === 0 ? (
-          <p className="muted small">Noch nicht codiert.</p>
+          <p className="muted small">{t("Noch nicht codiert.")}</p>
         ) : (
           <div className="mini-list">
             {top.slice(0, 12).map(([cid, n]) => (
@@ -520,13 +520,13 @@ function DocumentInspector({ id }: { id: ID }) {
 
       <div className="inspector-actions">
         <button className="small" onClick={() => openDocument(id)}>
-          <FileText size={14} /> Öffnen
+          <FileText size={14} /> {t("Öffnen")}
         </button>
         <button className="small" onClick={() => editDocumentText(id)}>
-          <FileEdit size={14} /> Text bearbeiten
+          <FileEdit size={14} /> {t("Text bearbeiten")}
         </button>
         <button className="small danger-outline" onClick={() => A.deleteDocumentInteractive(id)}>
-          <Trash2 size={14} /> Löschen
+          <Trash2 size={14} /> {t("Löschen")}
         </button>
       </div>
     </div>
@@ -566,7 +566,7 @@ function ProjectInspector() {
   return (
     <div className="inspector-body">
       <div className="inspector-kicker">
-        <Info size={13} /> Projekt
+        <Info size={13} /> {t("Projekt")}
       </div>
       <div className="title-row">
         <NameInput value={project.name} onCommit={A.renameProject} />
@@ -574,21 +574,21 @@ function ProjectInspector() {
       <div className="stats-row">
         <div>
           <strong>{docs}</strong>
-          <span>Dokumente</span>
+          <span>{t("Dokumente")}</span>
         </div>
         <div>
           <strong>{codes}</strong>
-          <span>Codes</span>
+          <span>{t("Codes")}</span>
         </div>
         <div>
           <strong>{segs}</strong>
-          <span>Segmente</span>
+          <span>{t("Segmente")}</span>
         </div>
       </div>
       {codes > 0 && (
-        <div className="progress-block" title="Anteil der Codes mit ausgefüllter Definition (Codierleitfaden)">
+        <div className="progress-block" title={t("Anteil der Codes mit ausgefüllter Definition (Codierleitfaden)")}>
           <div className="row-between small">
-            <span>Codes mit Definition</span>
+            <span>{t("Codes mit Definition")}</span>
             <span>
               {defined} / {codes}
             </span>
@@ -598,39 +598,37 @@ function ProjectInspector() {
           </div>
           {defined < codes && (
             <button className="link small" onClick={() => setView('codebook')}>
-              Fehlende Definitionen im Codebuch ergänzen →
+              {t("Fehlende Definitionen im Codebuch ergänzen →")}
             </button>
           )}
         </div>
       )}
-      <Field label="Forschungsfrage / Projektmemo" icon={<StickyNote size={13} />}>
-        <AutoTextarea value={project.memo} onChange={A.setProjectMemo} placeholder="Forschungsfrage, Methode, Sampling, Notizen …" minRows={5} />
+      <Field label={t("Forschungsfrage / Projektmemo")} icon={<StickyNote size={13} />}>
+        <AutoTextarea value={project.memo} onChange={A.setProjectMemo} placeholder={t("Forschungsfrage, Methode, Sampling, Notizen …")} minRows={5} />
       </Field>
 
       <div className="help-card">
-        <h3>So geht's</h3>
+        <h3>{t("So geht's")}</h3>
         <ol>
           <li>
-            <strong>Dokumente importieren</strong> – links oben (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.
+            <strong>{t("Dokumente importieren")}</strong> {t("– links oben (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.")}
           </li>
           <li>
-            <strong>Codesystem aufbauen</strong> – <kbd>+</kbd> klicken, Namen tippen, <kbd>Enter</kbd> für den nächsten Code,{' '}
-            <kbd>Tab</kbd> macht ihn zum Subcode. Oder eine fertige Gliederung einfügen.
+            <strong>{t("Codesystem aufbauen")}</strong> – <kbd>+</kbd> {t("klicken, Namen tippen,")}{' '} <kbd>{t("Enter")}</kbd> {t("für den nächsten Code,")}{' '}
+            <kbd>{t("Tab")}</kbd> {t("macht ihn zum Subcode. Oder eine fertige Gliederung einfügen.")}
           </li>
           <li>
-            <strong>Codieren</strong> – Text markieren, im Schnellfenster Code tippen und <kbd>Enter</kbd>; alternativ Code im Baum
-            anklicken oder Markierung auf den Code ziehen.
+            <strong>{t("Codieren")}</strong> {t("– Text markieren, im Schnellfenster Code tippen und")}{' '} <kbd>{t("Enter")}</kbd>{t("; alternativ Code im Baum anklicken oder Markierung auf den Code ziehen.")}
           </li>
           <li>
-            <strong>Codierleitfaden pflegen</strong> – Definition, Ankerbeispiele und Kodierregeln im Detailbereich oder in der
-            Ansicht „Codebuch“.
+            <strong>{t("Codierleitfaden pflegen")}</strong> {t("– Definition, Ankerbeispiele und Kodierregeln im Detailbereich oder in der Ansicht „Codebuch“.")}
           </li>
           <li>
-            <strong>Auswerten</strong> – Segmente, Code-Matrix, Überschneidungen, Landkarte.
+            <strong>{t("Auswerten")}</strong> {t("– Segmente, Code-Matrix, Überschneidungen, Landkarte.")}
           </li>
         </ol>
         <button className="link small" onClick={showShortcuts}>
-          Alle Tastenkürzel anzeigen →
+          {t("Alle Tastenkürzel anzeigen →")}
         </button>
       </div>
     </div>

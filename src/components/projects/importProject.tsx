@@ -6,6 +6,7 @@ import { choiceDialog } from '../common/modal';
 import { uid } from '../../model/ids';
 import { readTaguetteFile } from './TaguetteImport';
 import { withUnlock } from '../security/unlock';
+import { t } from '../../i18n';
 
 export const IMPORT_ACCEPT = `${PROJECT_ACCEPT},.sqlite3,.sqlite,.db`;
 
@@ -24,11 +25,11 @@ export async function importProjectInteractive(file?: File): Promise<boolean> {
     const existing = (await listProjects()).find((m) => m.id === project.id);
     if (existing) {
       const choice = await choiceDialog<'replace' | 'copy'>(
-        'Projekt existiert bereits',
-        `„${existing.name}“ ist bereits in diesem Browser gespeichert (zuletzt geändert ${new Date(existing.updatedAt).toLocaleString('de-DE')}).`,
+        t("Projekt existiert bereits"),
+        t("„{0}“ ist bereits in diesem Browser gespeichert (zuletzt geändert {1}).", [existing.name, new Date(existing.updatedAt).toLocaleString('de-DE')]),
         [
-          { value: 'copy', label: 'Als Kopie importieren', description: 'Beide Versionen bleiben erhalten.' },
-          { value: 'replace', label: 'Gespeicherte Version ersetzen', description: 'Die Version im Browser wird überschrieben.', danger: true },
+          { value: 'copy', label: t("Als Kopie importieren"), description: t("Beide Versionen bleiben erhalten.") },
+          { value: 'replace', label: t("Gespeicherte Version ersetzen"), description: t("Die Version im Browser wird überschrieben."), danger: true },
         ],
       );
       if (!choice) return false;
@@ -43,7 +44,7 @@ export async function importProjectInteractive(file?: File): Promise<boolean> {
     return true;
   } catch (e) {
     console.error(e);
-    toast((e as Error).message || 'Datei konnte nicht gelesen werden.', 'error', { ms: 6000 });
+    toast((e as Error).message || t("Datei konnte nicht gelesen werden."), 'error', { ms: 6000 });
     return false;
   }
 }

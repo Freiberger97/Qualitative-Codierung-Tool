@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { t } from '../../i18n';
 
 /** Einfaches, Promise-basiertes Modal-System. */
 
@@ -89,7 +90,7 @@ export function ModalHeader({ title, onClose }: { title: ReactNode; onClose: () 
   return (
     <div className="modal-header">
       <h2>{title}</h2>
-      <button className="icon-btn" onClick={onClose} title="Schließen (Esc)" aria-label="Schließen">
+      <button className="icon-btn" onClick={onClose} title={t("Schließen (Esc)")} aria-label={t("Schließen")}>
         <X size={18} />
       </button>
     </div>
@@ -114,7 +115,7 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
       <ModalHeader title={opts.title} onClose={() => close(false)} />
       <div className="modal-body">{typeof opts.message === 'string' ? <p>{opts.message}</p> : opts.message}</div>
       <div className="modal-footer">
-        <button onClick={() => close(false)}>{opts.cancelLabel ?? 'Abbrechen'}</button>
+        <button onClick={() => close(false)}>{opts.cancelLabel ?? t("Abbrechen")}</button>
         <button className={opts.danger ? 'danger' : 'primary'} onClick={() => close(true)} data-autofocus>
           {opts.confirmLabel ?? 'OK'}
         </button>
@@ -151,7 +152,7 @@ export function choiceDialog<T extends string>(title: string, message: ReactNode
         </div>
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
       </div>
     </>
   ));
@@ -206,7 +207,7 @@ function PromptBody({ opts, close }: { opts: PromptOptions; close: (v: string | 
         )}
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
         <button className="primary" onClick={submit}>
           {opts.confirmLabel ?? 'OK'}
         </button>

@@ -5,6 +5,7 @@ import { openModal, ModalHeader } from '../common/modal';
 import { useStore } from '../../store/store';
 import { importOutline } from '../../store/actions';
 import { getPath } from '../../model/codeTree';
+import { t } from '../../i18n';
 
 const EXAMPLE = `Arbeitsbedingungen :: Rahmenbedingungen der Erwerbsarbeit
   Arbeitszeit
@@ -42,20 +43,18 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
 
   return (
     <>
-      <ModalHeader title="Codes aus Gliederung anlegen" onClose={() => close(null)} />
+      <ModalHeader title={t("Codes aus Gliederung anlegen")} onClose={() => close(null)} />
       <div className="modal-body outline-import">
         <p className="muted">
-          Fügen Sie eine eingerückte Liste ein – z. B. aus Word, einem Theorie-Kapitel oder einem bestehenden Kategoriensystem.
-          Einrückung (Leerzeichen/Tab), Aufzählungszeichen (–, •, *), Nummerierungen (1.2.3) und Markdown-Überschriften (#, ##)
-          bestimmen die Ebene. Text nach <code>::</code> wird als Definition übernommen.
+          {t("Fügen Sie eine eingerückte Liste ein – z. B. aus Word, einem Theorie-Kapitel oder einem bestehenden Kategoriensystem. Einrückung (Leerzeichen/Tab), Aufzählungszeichen (–, •, *), Nummerierungen (1.2.3) und Markdown-Überschriften (#, ##) bestimmen die Ebene. Text nach")}{' '} <code>::</code> {t("wird als Definition übernommen.")}
         </p>
         <div className="outline-columns">
           <div>
             <div className="row-between">
-              <label className="field-label">Gliederung</label>
+              <label className="field-label">{t("Gliederung")}</label>
               {!text && (
                 <button className="link small" onClick={() => setText(EXAMPLE)}>
-                  Beispiel einfügen
+                  {t("Beispiel einfügen")}
                 </button>
               )}
             </div>
@@ -64,7 +63,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
               className="mono"
               rows={16}
               value={text}
-              placeholder={'Hauptkategorie A\n  Subkategorie A1\n  Subkategorie A2\nHauptkategorie B'}
+              placeholder={t("Hauptkategorie A\n  Subkategorie A1\n  Subkategorie A2\nHauptkategorie B")}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 // Tab im Textfeld einfügen statt Fokuswechsel
@@ -80,23 +79,23 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
             />
             <label className="check">
               <input type="checkbox" checked={colon} onChange={(e) => setColon(e.target.checked)} />
-              <span>„Name: Definition“ – Text nach Doppelpunkt als Definition übernehmen</span>
+              <span>{t("„Name: Definition“ – Text nach Doppelpunkt als Definition übernehmen")}</span>
             </label>
           </div>
           <div>
-            <label className="field-label">Vorschau ({count} Codes)</label>
-            <div className="outline-preview-box">{count ? <Preview nodes={nodes} /> : <p className="muted">Noch keine Einträge.</p>}</div>
+            <label className="field-label">{t("Vorschau (")}{count} {t("Codes)")}</label>
+            <div className="outline-preview-box">{count ? <Preview nodes={nodes} /> : <p className="muted">{t("Noch keine Einträge.")}</p>}</div>
           </div>
         </div>
-        <label className="field-label">Einfügen unter</label>
+        <label className="field-label">{t("Einfügen unter")}</label>
         <select value={target ?? ''} onChange={(e) => setTarget(e.target.value || null)}>
-          <option value="">Oberste Ebene (Hauptkategorien)</option>
+          <option value="">{t("Oberste Ebene (Hauptkategorien)")}</option>
           {parentId && <option value={parentId}>{getPath(codes, parentId)}</option>}
         </select>
-        <p className="muted small">Gleichnamige Codes auf derselben Ebene werden nicht doppelt angelegt, sondern ergänzt.</p>
+        <p className="muted small">{t("Gleichnamige Codes auf derselben Ebene werden nicht doppelt angelegt, sondern ergänzt.")}</p>
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
         <button
           className="primary"
           disabled={!count}
@@ -105,7 +104,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
             close(true);
           }}
         >
-          {count} Codes anlegen
+          {count} {t("Codes anlegen")}
         </button>
       </div>
     </>

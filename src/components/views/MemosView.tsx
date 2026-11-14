@@ -8,6 +8,7 @@ import { select, showSegment } from '../../store/store';
 import { useProject, codePreorder } from '../../store/derived';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { downloadText, safeFilename } from '../../io/download';
+import { t } from '../../i18n';
 
 interface MemoItem {
   key: string;
@@ -20,10 +21,10 @@ interface MemoItem {
 }
 
 const KIND_LABEL: Record<MemoItem['kind'], string> = {
-  project: 'Projekt',
-  code: 'Code-Memos',
-  document: 'Dokument-Memos',
-  segment: 'Segment-Kommentare',
+  project: t("Projekt"),
+  code: t("Code-Memos"),
+  document: t("Dokument-Memos"),
+  segment: t("Segment-Kommentare"),
 };
 
 const KIND_ICON: Record<MemoItem['kind'], ReactNode> = {
@@ -71,7 +72,7 @@ export function MemosView() {
         out.push({
           key: `s${s.id}`,
           kind: 'segment',
-          title: c?.name ?? 'Segment',
+          title: c?.name ?? t("Segment"),
           subtitle: `${d.name}, ${paragraphLabel(paras, s.start, s.end)} – „${clipText(d.text.slice(s.start, s.end), 90)}“`,
           text: s.comment,
           color: c?.color,
@@ -106,10 +107,10 @@ export function MemosView() {
   const switcher = (
     <div className="segmented">
       <button className={tab === 'memos' ? 'active' : ''} onClick={() => setTab('memos')}>
-        Memos & Kommentare
+        {t("Memos & Kommentare")}
       </button>
       <button className={tab === 'log' ? 'active' : ''} onClick={() => setTab('log')}>
-        Logbuch{logCount ? ` (${logCount})` : ''}
+        {t("Logbuch")}{logCount ? ` (${logCount})` : ''}
       </button>
     </div>
   );
@@ -120,8 +121,8 @@ export function MemosView() {
           <div className="toolbar-title">
             <NotebookPen size={18} className="accent" />
             <div>
-              <h2>Projektlogbuch</h2>
-              <span className="muted small">{logCount} Einträge</span>
+              <h2>{t("Projektlogbuch")}</h2>
+              <span className="muted small">{logCount} {t("Einträge")}</span>
             </div>
           </div>
           {switcher}
@@ -135,8 +136,8 @@ export function MemosView() {
         <div className="toolbar-title">
           <StickyNote size={18} className="accent" />
           <div>
-            <h2>Memos & Kommentare</h2>
-            <span className="muted small">{items.length} Einträge</span>
+            <h2>{t("Memos & Kommentare")}</h2>
+            <span className="muted small">{items.length} {t("Einträge")}</span>
           </div>
         </div>
         {switcher}
@@ -149,10 +150,10 @@ export function MemosView() {
           ))}
           <div className="search-box inline">
             <Search size={14} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Memos durchsuchen …" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Memos durchsuchen …")} />
           </div>
           <button className="small" onClick={exportMd} disabled={!visible.length}>
-            <Download size={14} /> Markdown
+            <Download size={14} /> {t("Markdown")}
           </button>
         </div>
       </div>
@@ -160,10 +161,9 @@ export function MemosView() {
         {items.length === 0 ? (
           <div className="view-empty">
             <StickyNote size={32} />
-            <h2>Noch keine Memos</h2>
+            <h2>{t("Noch keine Memos")}</h2>
             <p className="muted">
-              Memos halten Ideen, Interpretationen und Entscheidungen fest. Schreiben Sie sie im Detailbereich zu Projekt, Codes,
-              Dokumenten oder als Kommentar zu einzelnen Segmenten.
+              {t("Memos halten Ideen, Interpretationen und Entscheidungen fest. Schreiben Sie sie im Detailbereich zu Projekt, Codes, Dokumenten oder als Kommentar zu einzelnen Segmenten.")}
             </p>
           </div>
         ) : (

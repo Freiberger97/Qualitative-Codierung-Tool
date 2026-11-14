@@ -6,6 +6,7 @@ import { hashCache, sha256 } from './hash';
 import { DecryptError, encryptText, LockedError, macHex, parseEnvelope, decryptEnvelope } from './crypto';
 import { getKeys } from './keystore';
 import { keysFor, openSealed, sealForProject } from './secure';
+import { t as tr } from '../i18n';
 
 /**
  * Zusammenarbeit über einen gemeinsamen Ordner, den ein Sync-Programm
@@ -132,10 +133,10 @@ export async function parseFolderFile(
   try {
     raw = JSON.parse(plain);
   } catch {
-    throw new Error('Keine gültige Projektdatei (unvollständig übertragen?)');
+    throw new Error(tr("Keine gültige Projektdatei (unvollständig übertragen?)"));
   }
   if (raw?.textRefs && raw.project?.documents) {
-    if (!resolveText) throw new Error('Texte im Unterordner können ohne Ordnerzugriff nicht gelesen werden');
+    if (!resolveText) throw new Error(tr("Texte im Unterordner können ohne Ordnerzugriff nicht gelesen werden"));
     for (const [docId, hash] of Object.entries(raw.textRefs)) {
       const doc = raw.project.documents[docId];
       if (!doc) continue;
@@ -232,7 +233,7 @@ async function ensureTexts(dir: DirLike, project: Project): Promise<{ refs: Reco
     }
   }
   const sub = await textDir(dir, true);
-  if (!sub) throw new Error(`Unterordner „${TEXT_DIR}“ konnte nicht angelegt werden`);
+  if (!sub) throw new Error(tr("Unterordner „{0}“ konnte nicht angelegt werden", [TEXT_DIR]));
   const existing = new Set<string>();
   for await (const [name] of sub.entries()) existing.add(name);
   const ext = keys ? '.enc' : '.txt';

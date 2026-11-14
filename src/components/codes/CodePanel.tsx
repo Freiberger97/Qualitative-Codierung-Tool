@@ -47,6 +47,7 @@ import { CODE_MIME, SELECTION_MIME, dragState } from '../dnd';
 import { copyToClipboard } from '../../io/download';
 import { toOutlineText } from '../../model/outline';
 import type { CodeFrequency } from '../../model/stats';
+import { t } from '../../i18n';
 
 type DropPos = 'before' | 'after' | 'inside' | 'apply';
 
@@ -96,13 +97,13 @@ function NameEditor({ code }: { code: Code }) {
       ref={ref}
       className="name-input"
       value={value}
-      placeholder="Codename eingeben …"
+      placeholder={t("Codename eingeben …")}
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={onKeyDown}
       onBlur={() => finish(value)}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      aria-label="Codename"
+      aria-label={t("Codename")}
     />
   );
 }
@@ -181,7 +182,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
         <button
           className="twisty"
           tabIndex={-1}
-          aria-label={collapsed ? 'Ausklappen' : 'Einklappen'}
+          aria-label={collapsed ? t("Ausklappen") : t("Einklappen")}
           onClick={(e) => {
             e.stopPropagation();
             if (!filtering) toggleCollapsed(c.id);
@@ -196,8 +197,8 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
         className="swatch-btn"
         tabIndex={-1}
         style={{ background: c.color }}
-        aria-label="Farbe ändern"
-        title="Farbe ändern"
+        aria-label={t("Farbe ändern")}
+        title={t("Farbe ändern")}
         onClick={(e) => {
           e.stopPropagation();
           const r = e.currentTarget.getBoundingClientRect();
@@ -207,7 +208,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
       {showNumbers && <span className="code-number">{row.number}</span>}
       {editing ? <NameEditor code={c} /> : <span className="code-name">{c.name}</span>}
       {!editing && c.memo.trim() && (
-        <span className="memo-indicator" title="Hat ein Memo">
+        <span className="memo-indicator" title={t("Hat ein Memo")}>
           <StickyNote size={12} />
         </span>
       )}
@@ -217,8 +218,8 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
             <button
               className="icon-btn small"
               tabIndex={-1}
-              title="Neuer Subcode"
-              aria-label="Neuer Subcode"
+              title={t("Neuer Subcode")}
+              aria-label={t("Neuer Subcode")}
               onClick={(e) => {
                 e.stopPropagation();
                 A.createChild(c.id);
@@ -229,8 +230,8 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
             <button
               className="icon-btn small"
               tabIndex={-1}
-              title="Weitere Aktionen"
-              aria-label="Weitere Aktionen"
+              title={t("Weitere Aktionen")}
+              aria-label={t("Weitere Aktionen")}
               onClick={(e) => {
                 e.stopPropagation();
                 if (!useStore.getState().codeMulti.includes(c.id)) select({ kind: 'code', id: c.id });
@@ -245,8 +246,8 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
             className={`badge ${count === 0 ? 'zero' : ''} ${aggregated ? 'aggregated' : ''}`}
             title={
               freq
-                ? `${freq.own} Segmente direkt · ${freq.total} inkl. Subcodes · in ${freq.docsTotal} Dokument(en)`
-                : 'Keine Segmente'
+                ? t("{0} Segmente direkt · {1} inkl. Subcodes · in {2} Dokument(en)", [freq.own, freq.total, freq.docsTotal])
+                : t("Keine Segmente")
             }
           >
             {aggregated && count > 0 ? `Σ ${count}` : count}
@@ -549,32 +550,32 @@ export function CodePanel() {
 
   const moreMenu = (el: HTMLElement) =>
     openMenuAt(el, [
-      { header: 'Ansicht' },
-      { label: 'Alle aufklappen', icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll(allParentIds(), false) },
-      { label: 'Alle einklappen', icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(allParentIds(), true) },
-      { label: 'Nur Hauptkategorien', icon: <Layers size={15} />, onClick: () => expandToLevel(1) },
-      { label: 'Bis Ebene 2', icon: <Layers size={15} />, onClick: () => expandToLevel(2) },
-      { label: 'Bis Ebene 3', icon: <Layers size={15} />, onClick: () => expandToLevel(3) },
+      { header: t("Ansicht") },
+      { label: t("Alle aufklappen"), icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll(allParentIds(), false) },
+      { label: t("Alle einklappen"), icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(allParentIds(), true) },
+      { label: t("Nur Hauptkategorien"), icon: <Layers size={15} />, onClick: () => expandToLevel(1) },
+      { label: t("Bis Ebene 2"), icon: <Layers size={15} />, onClick: () => expandToLevel(2) },
+      { label: t("Bis Ebene 3"), icon: <Layers size={15} />, onClick: () => expandToLevel(3) },
       {
-        label: showNumbers ? 'Nummerierung ausblenden' : 'Nummerierung einblenden',
+        label: showNumbers ? t("Nummerierung ausblenden") : t("Nummerierung einblenden"),
         icon: <Hash size={15} />,
         onClick: () => setGlobalPref('showNumbers', !showNumbers),
       },
       { divider: true },
-      { header: 'Organisieren' },
+      { header: t("Organisieren") },
       lock
-        ? { label: lockedForMe ? `Sperre aufheben (gesetzt von ${lock.byName}) …` : 'Sperre des Kategoriensystems aufheben', icon: <LockOpen size={15} />, onClick: () => void A.unlockCodebookInteractive() }
-        : { label: 'Kategoriensystem sperren …', icon: <Lock size={15} />, onClick: () => void A.lockCodebookInteractive() },
-      { label: 'Gliederung einfügen …', icon: <ListTree size={15} />, onClick: () => openOutlineImport(selectedId) },
-      { label: 'Hauptkategorien alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, false) },
-      { label: 'Alle Ebenen alphabetisch sortieren', icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, true) },
-      { label: 'REFI-QDA-Codebuch importieren …', icon: <FileUp size={15} />, onClick: importCodebookQdc },
+        ? { label: lockedForMe ? t("Sperre aufheben (gesetzt von {0}) …", [lock.byName]) : t("Sperre des Kategoriensystems aufheben"), icon: <LockOpen size={15} />, onClick: () => void A.unlockCodebookInteractive() }
+        : { label: t("Kategoriensystem sperren …"), icon: <Lock size={15} />, onClick: () => void A.lockCodebookInteractive() },
+      { label: t("Gliederung einfügen …"), icon: <ListTree size={15} />, onClick: () => openOutlineImport(selectedId) },
+      { label: t("Hauptkategorien alphabetisch sortieren"), icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, false) },
+      { label: t("Alle Ebenen alphabetisch sortieren"), icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(null, true) },
+      { label: t("REFI-QDA-Codebuch importieren …"), icon: <FileUp size={15} />, onClick: importCodebookQdc },
       {
-        label: 'Codesystem als Gliederung kopieren',
+        label: t("Codesystem als Gliederung kopieren"),
         icon: <ClipboardCopy size={15} />,
         onClick: async () => {
           const ok = await copyToClipboard(toOutlineText(A.subtreeOutline(null)));
-          toast(ok ? 'Gliederung kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+          toast(ok ? t("Gliederung kopiert") : t("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
         },
       },
     ]);
@@ -585,14 +586,14 @@ export function CodePanel() {
     <section className="panel code-panel">
       <div className="panel-header">
         <h2>
-          Codesystem <span className="count">{total}</span>
+          {t("Codesystem")}{' '} <span className="count">{total}</span>
           {lock && (
             <span
               className={`codebook-lock ${lockedForMe ? 'foreign' : ''}`}
               title={
                 lockedForMe
-                  ? `Gesperrt von ${lock.byName}: Codes können nicht geändert werden – Codieren ist möglich.`
-                  : 'Von Ihnen gesperrt: Nur Sie können das Kategoriensystem ändern.'
+                  ? t("Gesperrt von {0}: Codes können nicht geändert werden – Codieren ist möglich.", [lock.byName])
+                  : t("Von Ihnen gesperrt: Nur Sie können das Kategoriensystem ändern.")
               }
             >
               <Lock size={12} />
@@ -602,8 +603,8 @@ export function CodePanel() {
         <div className="panel-actions">
           <button
             className="icon-btn"
-            title={lockedForMe ? 'Kategoriensystem gesperrt' : 'Neuer Code auf oberster Ebene'}
-            aria-label="Neuer Code"
+            title={lockedForMe ? t("Kategoriensystem gesperrt") : t("Neuer Code auf oberster Ebene")}
+            aria-label={t("Neuer Code")}
             disabled={lockedForMe}
             onClick={() => A.createCode({ parentId: null })}
           >
@@ -611,17 +612,17 @@ export function CodePanel() {
           </button>
           <button
             className="icon-btn"
-            title="Neuer Subcode des ausgewählten Codes (Strg+Enter)"
-            aria-label="Neuer Subcode"
+            title={t("Neuer Subcode des ausgewählten Codes (Strg+Enter)")}
+            aria-label={t("Neuer Subcode")}
             disabled={!selectedId || lockedForMe}
             onClick={() => selectedId && A.createChild(selectedId)}
           >
             <CornerDownRight size={16} />
           </button>
-          <button className="icon-btn" title="Codes aus Gliederung anlegen" aria-label="Gliederung einfügen" onClick={() => openOutlineImport(selectedId)}>
+          <button className="icon-btn" title={t("Codes aus Gliederung anlegen")} aria-label={t("Gliederung einfügen")} onClick={() => openOutlineImport(selectedId)}>
             <ListTree size={16} />
           </button>
-          <button className="icon-btn" title="Weitere Optionen" aria-label="Weitere Optionen" onClick={(e) => moreMenu(e.currentTarget)}>
+          <button className="icon-btn" title={t("Weitere Optionen")} aria-label={t("Weitere Optionen")} onClick={(e) => moreMenu(e.currentTarget)}>
             <MoreHorizontal size={16} />
           </button>
         </div>
@@ -630,7 +631,7 @@ export function CodePanel() {
         <Search size={14} />
         <input
           value={filter}
-          placeholder="Codes filtern …"
+          placeholder={t("Codes filtern …")}
           onChange={(e) => useStore.setState({ codeFilter: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === 'Escape') useStore.setState({ codeFilter: '' });
@@ -642,7 +643,7 @@ export function CodePanel() {
           }}
         />
         {filter && (
-          <button className="icon-btn small" onClick={() => useStore.setState({ codeFilter: '' })} aria-label="Filter löschen">
+          <button className="icon-btn small" onClick={() => useStore.setState({ codeFilter: '' })} aria-label={t("Filter löschen")}>
             <X size={13} />
           </button>
         )}
@@ -651,11 +652,11 @@ export function CodePanel() {
         <div className="apply-banner">
           <Highlighter size={14} />
           <span>
-            Code anklicken, um „{pendingText && pendingText.length > 40 ? `${pendingText.slice(0, 40)}…` : pendingText}“ zu codieren
+            {t("Code anklicken, um „")}{pendingText && pendingText.length > 40 ? `${pendingText.slice(0, 40)}…` : pendingText}{t("“ zu codieren")}
           </span>
           <button
             className="icon-btn small"
-            aria-label="Markierung aufheben"
+            aria-label={t("Markierung aufheben")}
             onClick={() => {
               setPending(null);
               window.getSelection()?.removeAllRanges();
@@ -669,7 +670,7 @@ export function CodePanel() {
         <div className="multi-banner" role="status">
           <span>
             {selectMode && 'Auswahlmodus: '}
-            <strong>{codeMulti.length}</strong> {codeMulti.length === 1 ? 'Code' : 'Codes'} ausgewählt
+            <strong>{codeMulti.length}</strong> {codeMulti.length === 1 ? t("Code") : t("Codes")} {t("ausgewählt")}
           </span>
           <button
             className="small"
@@ -678,14 +679,14 @@ export function CodePanel() {
               openMultiCodeMenu(codeMulti, r.left, r.bottom + 4);
             }}
           >
-            Aktionen <ChevronDown size={13} />
+            {t("Aktionen")}{' '} <ChevronDown size={13} />
           </button>
           {selectMode ? (
             <button className="small" onClick={() => setCodeSelectMode(false)}>
-              Fertig
+              {t("Fertig")}
             </button>
           ) : (
-            <button className="icon-btn small" aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)" onClick={() => setCodeMulti([])}>
+            <button className="icon-btn small" aria-label={t("Auswahl aufheben")} title={t("Auswahl aufheben (Esc)")} onClick={() => setCodeMulti([])}>
               <X size={13} />
             </button>
           )}
@@ -696,7 +697,7 @@ export function CodePanel() {
         ref={treeRef}
         tabIndex={0}
         role="tree"
-        aria-label="Codesystem"
+        aria-label={t("Codesystem")}
         onKeyDown={onKeyDown}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes(CODE_MIME)) {
@@ -712,20 +713,20 @@ export function CodePanel() {
         {total === 0 ? (
           <div className="empty-hint">
             <p>
-              <strong>Noch keine Codes.</strong>
+              <strong>{t("Noch keine Codes.")}</strong>
             </p>
             <p className="muted small">
-              Legen Sie Kategorien deduktiv aus Ihrer Theorie an oder entwickeln Sie sie induktiv beim Lesen des Materials.
+              {t("Legen Sie Kategorien deduktiv aus Ihrer Theorie an oder entwickeln Sie sie induktiv beim Lesen des Materials.")}
             </p>
             <button className="primary small" onClick={() => A.createCode()}>
-              <Plus size={14} /> Ersten Code anlegen
+              <Plus size={14} /> {t("Ersten Code anlegen")}
             </button>
             <button className="small" onClick={() => openOutlineImport(null)}>
-              <ListTree size={14} /> Gliederung einfügen
+              <ListTree size={14} /> {t("Gliederung einfügen")}
             </button>
           </div>
         ) : rows.length === 0 ? (
-          <div className="empty-hint muted">Keine Codes passen zu „{filter}“.</div>
+          <div className="empty-hint muted">{t("Keine Codes passen zu „")}{filter}“.</div>
         ) : (
           rows.map((row) => (
             <CodeRow
@@ -749,7 +750,7 @@ export function CodePanel() {
         {total > 0 && <div className="tree-drop-tail" />}
       </div>
       <div className="panel-footer tree-hint">
-        <kbd>Enter</kbd> neuer Code · <kbd>Tab</kbd> einrücken · <kbd>⇧Tab</kbd> ausrücken · <kbd>F2</kbd> umbenennen · <kbd>Strg</kbd>/<kbd>⇧</kbd>+Klick Mehrfachauswahl
+        <kbd>{t("Enter")}</kbd> {t("neuer Code ·")}{' '} <kbd>{t("Tab")}</kbd> {t("einrücken ·")}{' '} <kbd>{t("⇧Tab")}</kbd> {t("ausrücken ·")}{' '} <kbd>F2</kbd> {t("umbenennen ·")}{' '} <kbd>{t("Strg")}</kbd>/<kbd>⇧</kbd>{t("+Klick Mehrfachauswahl")}
       </div>
     </section>
   );

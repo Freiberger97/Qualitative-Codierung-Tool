@@ -4,6 +4,7 @@ import type { KdfParams } from '../../model/types';
 import { LockedError } from '../../io/crypto';
 import { rememberKeys, unlockWithPassword } from '../../io/keystore';
 import { openModal, ModalHeader } from '../common/modal';
+import { t } from '../../i18n';
 
 /** Laufende Abfragen je Schlüssel (mehrere gleichzeitige Anfragen → ein Dialog). */
 const pending = new Map<string, Promise<boolean>>();
@@ -48,7 +49,7 @@ function UnlockForm({ keyId, kdf, reason, close }: { keyId: string; kdf: KdfPara
     try {
       const keys = await unlockWithPassword(password, kdf, keyId);
       if (!keys) {
-        setError('Das Passwort passt nicht zu diesem Projekt.');
+        setError(t("Das Passwort passt nicht zu diesem Projekt."));
         return;
       }
       await rememberKeys(keys, remember);
@@ -62,7 +63,7 @@ function UnlockForm({ keyId, kdf, reason, close }: { keyId: string; kdf: KdfPara
 
   return (
     <>
-      <ModalHeader title="Verschlüsseltes Projekt entsperren" onClose={() => close(null)} />
+      <ModalHeader title={t("Verschlüsseltes Projekt entsperren")} onClose={() => close(null)} />
       <form
         className="modal-body unlock-form"
         onSubmit={(e) => {
@@ -71,11 +72,10 @@ function UnlockForm({ keyId, kdf, reason, close }: { keyId: string; kdf: KdfPara
         }}
       >
         <p className="muted">
-          <KeyRound size={14} /> {reason ?? 'Die Projektdateien sind mit einem Passwort verschlüsselt.'} Das Passwort erhalten Sie von der
-          Projektleitung.
+          <KeyRound size={14} /> {reason ?? t("Die Projektdateien sind mit einem Passwort verschlüsselt.")} {t("Das Passwort erhalten Sie von der Projektleitung.")}
         </p>
         <label className="field-label" htmlFor="unlock-pw">
-          Passwort
+          {t("Passwort")}
         </label>
         <input
           id="unlock-pw"
@@ -89,14 +89,14 @@ function UnlockForm({ keyId, kdf, reason, close }: { keyId: string; kdf: KdfPara
         {error && <p className="form-error">{error}</p>}
         <label className="check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          <span>Auf diesem Gerät merken (nicht an gemeinsam genutzten Rechnern)</span>
+          <span>{t("Auf diesem Gerät merken (nicht an gemeinsam genutzten Rechnern)")}</span>
         </label>
         <div className="modal-footer inline">
           <button type="button" onClick={() => close(null)}>
-            Abbrechen
+            {t("Abbrechen")}
           </button>
           <button type="submit" className="primary" disabled={!password || busy}>
-            {busy ? 'Prüfe …' : 'Entsperren'}
+            {busy ? t("Prüfe …") : t("Entsperren")}
           </button>
         </div>
       </form>

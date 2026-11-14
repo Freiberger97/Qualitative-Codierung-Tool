@@ -12,6 +12,7 @@ import { handleDriveDeepLink } from './components/drive/DriveDialog';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
 import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
+import { t } from './i18n';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
 function useAutosave() {
@@ -110,7 +111,7 @@ export function App() {
 
   return (
     <>
-      {booting ? <div className="boot">Lade …</div> : hasProject ? <Workspace /> : <ProjectStart />}
+      {booting ? <div className="boot">{t("Lade …")}</div> : hasProject ? <Workspace /> : <ProjectStart />}
       <ModalHost />
       <Toasts />
     </>

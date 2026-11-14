@@ -1,5 +1,6 @@
 import { loadScript } from './loadScript';
 import { getGoogleConfig, googleConfigured } from './config';
+import { t as tr } from '../../i18n';
 
 /**
  * Anmeldung über Google Identity Services (Token-Modell). Es wird nur der
@@ -79,9 +80,9 @@ let pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null
 
 async function ensureClient(): Promise<TokenClient> {
   const cfg = getGoogleConfig();
-  if (!googleConfigured(cfg)) throw new Error('Google Drive ist noch nicht eingerichtet (OAuth-Client-ID fehlt).');
+  if (!googleConfigured(cfg)) throw new Error(tr("Google Drive ist noch nicht eingerichtet (OAuth-Client-ID fehlt)."));
   await loadScript('https://accounts.google.com/gsi/client');
-  if (!window.google?.accounts?.oauth2) throw new Error('Google-Anmeldung nicht verfügbar.');
+  if (!window.google?.accounts?.oauth2) throw new Error(tr("Google-Anmeldung nicht verfügbar."));
   if (!client)
     client = window.google.accounts.oauth2.initTokenClient({
       client_id: cfg.clientId,
@@ -90,11 +91,11 @@ async function ensureClient(): Promise<TokenClient> {
         const p = pending;
         pending = null;
         if (r.error || !r.access_token) {
-          p?.reject(new Error(r.error_description || r.error || 'Anmeldung fehlgeschlagen'));
+          p?.reject(new Error(r.error_description || r.error || tr("Anmeldung fehlgeschlagen")));
           return;
         }
         if (!window.google!.accounts.oauth2.hasGrantedAllScopes(r, DRIVE_SCOPE)) {
-          p?.reject(new Error('Der Zugriff auf Google Drive wurde nicht erlaubt.'));
+          p?.reject(new Error(tr("Der Zugriff auf Google Drive wurde nicht erlaubt.")));
           return;
         }
         current = { token: r.access_token, expires: Date.now() + (r.expires_in - 30) * 1000 };
@@ -108,7 +109,7 @@ async function ensureClient(): Promise<TokenClient> {
       error_callback: (e) => {
         const p = pending;
         pending = null;
-        p?.reject(new Error(e.type === 'popup_closed' ? 'Anmeldefenster geschlossen' : e.message || e.type));
+        p?.reject(new Error(e.type === 'popup_closed' ? tr("Anmeldefenster geschlossen") : e.message || e.type));
       },
     });
   return client;

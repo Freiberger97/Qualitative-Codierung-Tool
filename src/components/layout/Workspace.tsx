@@ -8,6 +8,7 @@ import { CodePanel } from '../codes/CodePanel';
 import { Inspector } from '../inspector/Inspector';
 import { DocumentViewer } from '../viewer/DocumentViewer';
 import { MenuHost } from '../common/Menu';
+import { t } from '../../i18n';
 
 // Auswertungsansichten werden erst beim ersten Öffnen geladen (schnellerer Programmstart)
 const CodebookView = lazy(() => import('../views/CodebookView').then((m) => ({ default: m.CodebookView })));
@@ -23,7 +24,7 @@ const AgreementView = lazy(() => import('../views/AgreementView').then((m) => ({
 
 function MainView() {
   return (
-    <Suspense fallback={<div className="view-empty muted">Lade Ansicht …</div>}>
+    <Suspense fallback={<div className="view-empty muted">{t("Lade Ansicht …")}</div>}>
       <MainViewInner />
     </Suspense>
   );
@@ -99,8 +100,8 @@ export function Workspace() {
         )}
       </PanelGroup>
       {inspectorOpen && narrow && (
-        <div className="inspector-drawer" role="dialog" aria-label="Detailbereich">
-          <button className="icon-btn drawer-close" aria-label="Detailbereich schließen" onClick={() => setGlobalPref('inspectorOpen', false)}>
+        <div className="inspector-drawer" role="dialog" aria-label={t("Detailbereich")}>
+          <button className="icon-btn drawer-close" aria-label={t("Detailbereich schließen")} onClick={() => setGlobalPref('inspectorOpen', false)}>
             <X size={16} />
           </button>
           <Inspector />

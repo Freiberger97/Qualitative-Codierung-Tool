@@ -9,6 +9,7 @@ import { unlockDialog } from './unlock';
 import { syncFolderNow } from '../../store/folderService';
 import { syncNow } from '../../store/driveService';
 import { runBackup } from '../../store/backupService';
+import { t } from '../../i18n';
 
 export const MIN_PASSWORD = 10;
 
@@ -55,9 +56,9 @@ const keysVersion = () => keysVer;
 
 function strength(pw: string): { label: string; ok: boolean } {
   const classes = [/[a-zäöüß]/, /[A-ZÄÖÜ]/, /\d/, /[^\w\säöüßÄÖÜ]/].filter((r) => r.test(pw)).length;
-  if (pw.length < MIN_PASSWORD) return { label: `zu kurz (mindestens ${MIN_PASSWORD} Zeichen)`, ok: false };
+  if (pw.length < MIN_PASSWORD) return { label: t("zu kurz (mindestens {0} Zeichen)", [MIN_PASSWORD]), ok: false };
   if (pw.length >= 16 || (pw.length >= 12 && classes >= 3)) return { label: 'gut', ok: true };
-  return { label: 'ausreichend – länger ist besser (z. B. ein Satz aus mehreren Wörtern)', ok: true };
+  return { label: t("ausreichend – länger ist besser (z. B. ein Satz aus mehreren Wörtern)"), ok: true };
 }
 
 function PasswordForm({ submitLabel, onSubmit, busy }: { submitLabel: string; busy: boolean; onSubmit: (pw: string, remember: boolean) => void }) {
@@ -75,22 +76,22 @@ function PasswordForm({ submitLabel, onSubmit, busy }: { submitLabel: string; bu
       }}
     >
       <label className="field-label" htmlFor="enc-pw">
-        Neues Passwort
+        {t("Neues Passwort")}
       </label>
       <input id="enc-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} data-autofocus />
-      {pw && <p className={`small ${st.ok ? 'muted' : 'form-error'}`}>Stärke: {st.label}</p>}
+      {pw && <p className={`small ${st.ok ? 'muted' : 'form-error'}`}>{t("Stärke:")}{' '} {st.label}</p>}
       <label className="field-label" htmlFor="enc-pw2">
-        Passwort wiederholen
+        {t("Passwort wiederholen")}
       </label>
       <input id="enc-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
-      {pw2 && !match && <p className="small form-error">Die Passwörter stimmen nicht überein.</p>}
+      {pw2 && !match && <p className="small form-error">{t("Die Passwörter stimmen nicht überein.")}</p>}
       <label className="check">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        <span>Auf diesem Gerät merken (nicht an gemeinsam genutzten Rechnern)</span>
+        <span>{t("Auf diesem Gerät merken (nicht an gemeinsam genutzten Rechnern)")}</span>
       </label>
       <div className="modal-footer inline">
         <button type="submit" className="primary" disabled={!st.ok || !match || busy}>
-          {busy ? 'Leite Schlüssel ab …' : submitLabel}
+          {busy ? t("Leite Schlüssel ab …") : submitLabel}
         </button>
       </div>
     </form>
@@ -120,25 +121,20 @@ function EncryptionBody({ close }: { close: () => void }) {
 
   return (
     <>
-      <ModalHeader title="Verschlüsselung" onClose={close} />
+      <ModalHeader title={t("Verschlüsselung")} onClose={close} />
       <div className="modal-body enc-dialog">
         {!enc ? (
           <>
             <p className="enc-status off">
-              <LockOpen size={16} /> Die Projektdateien außerhalb dieses Browsers sind <strong>nicht verschlüsselt</strong>.
+              <LockOpen size={16} /> {t("Die Projektdateien außerhalb dieses Browsers sind")}{' '} <strong>{t("nicht verschlüsselt")}</strong>.
             </p>
             <p className="small">
-              Mit einem Passwort werden alle Dateien verschlüsselt, die den Browser verlassen: die Dateien im gemeinsamen Ordner (Nextcloud
-              …), die Google-Drive-Datei, die Sicherungsdatei auf dem Gerät und exportierte Projektdateien (<code>.qcproj</code>).
-              Verfahren: AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort abgeleitet. Alle Beteiligten brauchen dasselbe Passwort –
-              geben Sie es auf einem anderen Weg weiter (nicht per E-Mail neben der Datei).
+              {t("Mit einem Passwort werden alle Dateien verschlüsselt, die den Browser verlassen: die Dateien im gemeinsamen Ordner (Nextcloud …), die Google-Drive-Datei, die Sicherungsdatei auf dem Gerät und exportierte Projektdateien (")}<code>{t(".qcproj")}</code>{t("). Verfahren: AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort abgeleitet. Alle Beteiligten brauchen dasselbe Passwort – geben Sie es auf einem anderen Weg weiter (nicht per E-Mail neben der Datei).")}
             </p>
             <div className="enc-warning small">
               <AlertTriangle size={15} />
               <div>
-                <strong>Ohne Passwort keine Wiederherstellung.</strong> Geht das Passwort verloren, lassen sich die verschlüsselten Dateien
-                nicht mehr öffnen. Die Fassung in Ihrem Browser bleibt lesbar. Nicht verschlüsselt werden Dateinamen, die Daten im
-                Browser selbst sowie Exporte für andere Programme (REFI-QDA, Taguette, CSV, Word).
+                <strong>{t("Ohne Passwort keine Wiederherstellung.")}</strong> {t("Geht das Passwort verloren, lassen sich die verschlüsselten Dateien nicht mehr öffnen. Die Fassung in Ihrem Browser bleibt lesbar. Nicht verschlüsselt werden Dateinamen, die Daten im Browser selbst sowie Exporte für andere Programme (REFI-QDA, Taguette, CSV, Word).")}
               </div>
             </div>
             <PasswordForm busy={busy} submitLabel="Verschlüsselung einschalten" onSubmit={(pw, r) => void apply(pw, r, 'Verschlüsselung eingeschaltet – Dateien werden neu geschrieben')} />
@@ -146,7 +142,7 @@ function EncryptionBody({ close }: { close: () => void }) {
         ) : (
           <>
             <p className="enc-status on">
-              <ShieldCheck size={16} /> Verschlüsselt seit {new Date(enc.since).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.
+              <ShieldCheck size={16} /> {t("Verschlüsselt seit")}{' '} {new Date(enc.since).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.
             </p>
             <p className="small">
               {keyState === 'remembered' && 'Der Schlüssel ist auf diesem Gerät gespeichert; Abgleich und Sicherungen laufen ohne erneute Eingabe.'}
@@ -157,7 +153,7 @@ function EncryptionBody({ close }: { close: () => void }) {
             {mode === 'change' ? (
               <>
                 <p className="small muted">
-                  Neues Passwort: Alle Dateien werden neu verschlüsselt. Die anderen Beteiligten müssen danach das neue Passwort eingeben.
+                  {t("Neues Passwort: Alle Dateien werden neu verschlüsselt. Die anderen Beteiligten müssen danach das neue Passwort eingeben.")}
                 </p>
                 <PasswordForm busy={busy} submitLabel="Passwort ändern" onSubmit={(pw, r) => void apply(pw, r, 'Passwort geändert – Dateien werden neu verschlüsselt')} />
               </>
@@ -165,45 +161,44 @@ function EncryptionBody({ close }: { close: () => void }) {
               <div className="enc-actions">
                 {keyState === 'missing' && (
                   <button className="primary small" onClick={() => void unlockDialog(enc.keyId, enc.kdf).then((ok) => ok && rewriteOutsideCopies())}>
-                    <KeyRound size={14} /> Passwort eingeben
+                    <KeyRound size={14} /> {t("Passwort eingeben")}
                   </button>
                 )}
                 <button className="small" onClick={() => setMode('change')}>
-                  <KeyRound size={14} /> Passwort ändern …
+                  <KeyRound size={14} /> {t("Passwort ändern …")}
                 </button>
                 {keyState !== 'missing' && (
                   <button
                     className="small"
-                    onClick={() => void forgetKeys(enc.keyId).then(() => toast('Schlüssel auf diesem Gerät vergessen', 'info'))}
-                    title="Für gemeinsam genutzte Rechner: Beim nächsten Abgleich wird das Passwort erneut abgefragt."
+                    onClick={() => void forgetKeys(enc.keyId).then(() => toast(t("Schlüssel auf diesem Gerät vergessen"), 'info'))}
+                    title={t("Für gemeinsam genutzte Rechner: Beim nächsten Abgleich wird das Passwort erneut abgefragt.")}
                   >
-                    <Lock size={14} /> Auf diesem Gerät vergessen
+                    <Lock size={14} /> {t("Auf diesem Gerät vergessen")}
                   </button>
                 )}
                 <button
                   className="small danger-outline"
                   onClick={async () => {
                     const ok = await confirmDialog({
-                      title: 'Verschlüsselung ausschalten?',
+                      title: t("Verschlüsselung ausschalten?"),
                       message:
-                        'Alle Dateien außerhalb des Browsers werden danach wieder unverschlüsselt geschrieben – auch für die anderen Beteiligten.',
-                      confirmLabel: 'Ausschalten',
+                        t("Alle Dateien außerhalb des Browsers werden danach wieder unverschlüsselt geschrieben – auch für die anderen Beteiligten."),
+                      confirmLabel: t("Ausschalten"),
                       danger: true,
                     });
                     if (!ok) return;
                     if (keyState === 'missing' && !(await unlockDialog(enc.keyId, enc.kdf, 'Zum Ausschalten bitte das bisherige Passwort eingeben.')))
                       return;
                     setProjectEncryption(undefined);
-                    toast('Verschlüsselung ausgeschaltet', 'info');
+                    toast(t("Verschlüsselung ausgeschaltet"), 'info');
                   }}
                 >
-                  <LockOpen size={14} /> Ausschalten …
+                  <LockOpen size={14} /> {t("Ausschalten …")}
                 </button>
               </div>
             )}
             <p className="small muted">
-              Hinweis: Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb von Nextcloud bzw. Google Drive
-              liegen. Löschen Sie diese dort bei Bedarf.
+              {t("Hinweis: Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb von Nextcloud bzw. Google Drive liegen. Löschen Sie diese dort bei Bedarf.")}
             </p>
           </>
         )}

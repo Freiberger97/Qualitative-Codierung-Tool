@@ -9,6 +9,7 @@ import { codePreorder } from '../../store/derived';
 import { getPath } from '../../model/codeTree';
 import { expandToParagraph, expandToSentence, trimRange } from '../../model/segments';
 import * as A from '../../store/actions';
+import { t } from '../../i18n';
 
 interface Item {
   kind: 'code' | 'new' | 'newSub';
@@ -63,7 +64,7 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
             kind: 'code',
             id,
             label: c.name,
-            hint: id === selectedCodeId ? 'ausgewählt' : getPath(project.codes, id).split(' › ').slice(0, -1).join(' › '),
+            hint: id === selectedCodeId ? t("ausgewählt") : getPath(project.codes, id).split(' › ').slice(0, -1).join(' › '),
             color: c.color,
             shortcut: String(i + 1),
           });
@@ -86,8 +87,8 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
     const lock = project.codebookLock;
     if (!exact && !(lock && lock.by !== getCoderIdentity().id)) {
       if (selectedCodeId)
-        out.push({ kind: 'newSub', label: `„${query.trim()}“ als Subcode`, hint: `unter ${project.codes[selectedCodeId].name}` });
-      out.push({ kind: 'new', label: `„${query.trim()}“ als neuen Code`, hint: 'oberste Ebene' });
+        out.push({ kind: 'newSub', label: t("„{0}“ als Subcode", [query.trim()]), hint: t("unter {0}", [project.codes[selectedCodeId].name]) });
+      out.push({ kind: 'new', label: t("„{0}“ als neuen Code", [query.trim()]), hint: t("oberste Ebene") });
     }
     return out;
   }, [query, project.codes, recent, selectedCodeId]);
@@ -122,20 +123,20 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
       onMouseDown={(ev) => ev.stopPropagation()}
       onMouseUp={(ev) => ev.stopPropagation()}
       role="dialog"
-      aria-label="Schnell codieren"
+      aria-label={t("Schnell codieren")}
     >
       <div className="qc-head">
         <span className="qc-snippet" title={snippet}>
           „{snippet.length > 60 ? `${snippet.slice(0, 60)}…` : snippet}“
         </span>
-        <button className="icon-btn small" onClick={close} aria-label="Schließen" title="Schließen (Esc)">
+        <button className="icon-btn small" onClick={close} aria-label={t("Schließen")} title={t("Schließen (Esc)")}>
           <X size={14} />
         </button>
       </div>
       <input
         ref={inputRef}
         value={query}
-        placeholder="Code suchen oder neu anlegen …"
+        placeholder={t("Code suchen oder neu anlegen …")}
         onChange={(ev) => setQuery(ev.target.value)}
         onKeyDown={(ev) => {
           if (ev.key === 'ArrowDown') {
@@ -162,10 +163,10 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
       <div className="qc-list">
         {items.length === 0 && (
           <div className="qc-empty muted">
-            Tippen Sie, um einen Code zu suchen oder neu anzulegen – oder klicken Sie links auf einen Code.
+            {t("Tippen Sie, um einen Code zu suchen oder neu anzulegen – oder klicken Sie links auf einen Code.")}
           </div>
         )}
-        {!query && items.length > 0 && <div className="qc-section">{recent.length ? 'Zuletzt verwendet & Vorschläge' : 'Codes'}</div>}
+        {!query && items.length > 0 && <div className="qc-section">{recent.length ? t("Zuletzt verwendet & Vorschläge") : t("Codes")}</div>}
         {items.map((it, i) => (
           <button
             key={`${it.kind}-${it.id ?? i}`}
@@ -187,22 +188,22 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
         ))}
       </div>
       <div className="qc-foot">
-        <button className="small" onClick={() => A.inVivoCode(null)} title="Markierten Text als Codenamen verwenden">
-          <Quote size={13} /> In-Vivo
+        <button className="small" onClick={() => A.inVivoCode(null)} title={t("Markierten Text als Codenamen verwenden")}>
+          <Quote size={13} /> {t("In-Vivo")}
         </button>
         <button
           className="small"
           onClick={() => onExpand(...expandToSentence(doc.text, pending.start, pending.end))}
-          title="Markierung auf ganze Sätze erweitern"
+          title={t("Markierung auf ganze Sätze erweitern")}
         >
-          <Type size={13} /> Satz
+          <Type size={13} /> {t("Satz")}
         </button>
         <button
           className="small"
           onClick={() => onExpand(...expandToParagraph(doc.text, pending.start, pending.end))}
-          title="Markierung auf ganze Absätze erweitern"
+          title={t("Markierung auf ganze Absätze erweitern")}
         >
-          <Pilcrow size={13} /> Absatz
+          <Pilcrow size={13} /> {t("Absatz")}
         </button>
         <button
           className="small"
@@ -211,9 +212,9 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
             setPending(null);
             showAnonymizeDialog(sel);
           }}
-          title="Markierten Namen o. Ä. in allen Dokumenten durch ein Pseudonym ersetzen"
+          title={t("Markierten Namen o. Ä. in allen Dokumenten durch ein Pseudonym ersetzen")}
         >
-          <UserX size={13} /> Pseudonym
+          <UserX size={13} /> {t("Pseudonym")}
         </button>
       </div>
     </div>

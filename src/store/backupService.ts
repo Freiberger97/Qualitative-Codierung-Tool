@@ -14,6 +14,7 @@ import {
 } from '../io/fileBackup';
 import { loadUiPref, saveUiPref, saveProject } from '../io/persistence';
 import { uid } from '../model/ids';
+import { t } from '../i18n';
 
 /**
  * Automatische Sicherung: Im eingestellten Intervall (Standard: jede Minute)
@@ -168,20 +169,20 @@ export function setBackupInterval(min: number) {
 
 export async function backupNow() {
   const info = await runBackup('manual', true);
-  if (info) toast('Sicherungspunkt angelegt', 'success');
+  if (info) toast(t("Sicherungspunkt angelegt"), 'success');
 }
 
 export async function restoreBackup(key: string) {
   const backup = await loadBackup(key);
   if (!backup) {
-    toast('Sicherung nicht gefunden', 'error');
+    toast(t("Sicherung nicht gefunden"), 'error');
     return;
   }
   // aktuellen Stand vorher sichern
   await runBackup('before-restore', true);
   const time = new Date(Number(key.split(':').pop())).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
   replaceProject(`Sicherung vom ${time} wiederhergestellt`, backup);
-  toast(`Sicherung vom ${time} wiederhergestellt`, 'success', { undo: true });
+  toast(t("Sicherung vom {0} wiederhergestellt", [time]), 'success', { undo: true });
 }
 
 export async function openBackupAsCopy(key: string) {
@@ -192,7 +193,7 @@ export async function openBackupAsCopy(key: string) {
   backup.name = `${backup.name} (Sicherung ${time})`;
   await saveProject(backup);
   openProject(backup);
-  toast('Sicherung als eigenes Projekt geöffnet', 'success');
+  toast(t("Sicherung als eigenes Projekt geöffnet"), 'success');
 }
 
 export async function linkBackupFile() {
@@ -204,9 +205,9 @@ export async function linkBackupFile() {
     linked = l;
     useBackup.setState({ fileName: l.name, fileStatus: 'ok', fileError: null });
     await runBackup('manual', true);
-    toast(`Sicherungsdatei „${l.name}“ verknüpft – wird jede Minute aktualisiert`, 'success');
+    toast(t("Sicherungsdatei „{0}“ verknüpft – wird jede Minute aktualisiert", [l.name]), 'success');
   } catch (e) {
-    toast(`Datei konnte nicht verknüpft werden: ${(e as Error).message}`, 'error');
+    toast(t("Datei konnte nicht verknüpft werden: {0}", [(e as Error).message]), 'error');
   }
 }
 

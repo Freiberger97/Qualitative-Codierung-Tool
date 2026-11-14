@@ -9,6 +9,7 @@ import type { ID, Project } from '../model/types';
 import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
+import { t as tr } from '../i18n';
 
 setAutoFreeze(true);
 
@@ -211,7 +212,7 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   // gesperrtes Kategoriensystem: Änderungen an Codes nur durch die sperrende Person
   const lock = project.codebookLock;
   if (lock && !mayEditCodebook(lock, getCoderIdentity().id) && codebookChanged(project.codes, next.codes)) {
-    toast(`Das Kategoriensystem ist gesperrt (von ${lock.byName || 'der Projektleitung'}). Codieren ist weiterhin möglich.`, 'error', { ms: 5000 });
+    toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || 'der Projektleitung']), 'error', { ms: 5000 });
     return false;
   }
   const stamped = produce(next, (d) => {
@@ -331,7 +332,7 @@ export function undo() {
     saveState: 'pending',
   });
   sanitizeUi();
-  toast(`Rückgängig: ${entry.label}`, 'info', { ms: 1800 });
+  toast(tr("Rückgängig: {0}", [entry.label]), 'info', { ms: 1800 });
 }
 
 export function redo() {
@@ -345,7 +346,7 @@ export function redo() {
     saveState: 'pending',
   });
   sanitizeUi();
-  toast(`Wiederhergestellt: ${entry.label}`, 'info', { ms: 1800 });
+  toast(tr("Wiederhergestellt: {0}", [entry.label]), 'info', { ms: 1800 });
 }
 
 export function undoLabel(): string | null {

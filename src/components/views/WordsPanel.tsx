@@ -8,6 +8,7 @@ import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, safeFilename } from '../../io/download';
 import { PALETTE } from '../../model/colors';
+import { t } from '../../i18n';
 
 interface Prefs {
   groupId: ID | '';
@@ -52,8 +53,8 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
     <div className="words-panel">
       <div className="view-toolbar sub words-filters">
         {sortedGroups(project).length > 0 && (
-          <select value={prefs.groupId} onChange={(e) => setPrefs({ groupId: e.target.value })} aria-label="Dokumente">
-            <option value="">Alle Dokumente</option>
+          <select value={prefs.groupId} onChange={(e) => setPrefs({ groupId: e.target.value })} aria-label={t("Dokumente")}>
+            <option value="">{t("Alle Dokumente")}</option>
             {sortedGroups(project).map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -61,39 +62,39 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
             ))}
           </select>
         )}
-        <select value={prefs.codeId} onChange={(e) => setPrefs({ codeId: e.target.value })} aria-label="Bereich">
-          <option value="">ganzer Text</option>
+        <select value={prefs.codeId} onChange={(e) => setPrefs({ codeId: e.target.value })} aria-label={t("Bereich")}>
+          <option value="">{t("ganzer Text")}</option>
           {codePreorder(project.codes).map((r) => (
             <option key={r.code.id} value={r.code.id}>
-              nur codiert mit: {' '.repeat(r.depth)}
+              {t("nur codiert mit:")}{' '} {' '.repeat(r.depth)}
               {r.code.name}
             </option>
           ))}
         </select>
         <label className="check small">
           <input type="checkbox" checked={prefs.skipInterviewer} onChange={(e) => setPrefs({ skipInterviewer: e.target.checked })} />
-          <span>ohne Interviewer-Beiträge</span>
+          <span>{t("ohne Interviewer-Beiträge")}</span>
         </label>
         <label className="check small">
           <input type="checkbox" checked={prefs.stopwords} onChange={(e) => setPrefs({ stopwords: e.target.checked })} />
-          <span>Stoppwörter ausblenden</span>
+          <span>{t("Stoppwörter ausblenden")}</span>
         </label>
         <label className="inline-field small">
-          min. Länge
+          {t("min. Länge")}
           <input type="number" min={1} max={20} value={prefs.minLength} onChange={(e) => setPrefs({ minLength: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 52 }} />
         </label>
         <input
           className="extra-stop"
           value={prefs.extra}
           onChange={(e) => setPrefs({ extra: e.target.value })}
-          placeholder="weitere Stoppwörter, z. B. sagen, Interview"
-          aria-label="Weitere Stoppwörter"
+          placeholder={t("weitere Stoppwörter, z. B. sagen, Interview")}
+          aria-label={t("Weitere Stoppwörter")}
         />
         <div className="segmented">
-          <button className={prefs.cloud ? '' : 'active'} onClick={() => setPrefs({ cloud: false })} title="Liste">
+          <button className={prefs.cloud ? '' : 'active'} onClick={() => setPrefs({ cloud: false })} title={t("Liste")}>
             <List size={14} />
           </button>
-          <button className={prefs.cloud ? 'active' : ''} onClick={() => setPrefs({ cloud: true })} title="Wortwolke">
+          <button className={prefs.cloud ? 'active' : ''} onClick={() => setPrefs({ cloud: true })} title={t("Wortwolke")}>
             <Cloud size={14} />
           </button>
         </div>
@@ -102,23 +103,23 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
           disabled={!words.length}
           onClick={() => downloadText(wordsCsv(project, words, docIds), `Worthaeufigkeiten_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8')}
         >
-          <Download size={14} /> CSV
+          <Download size={14} /> {t("CSV")}
         </button>
       </div>
       <div className="view-scroll">
         <p className="muted small words-summary">
-          {total.toLocaleString('de-DE')} Wörter gezählt · {words.length.toLocaleString('de-DE')} verschiedene · Klick auf ein Wort zeigt alle Stellen
+          {total.toLocaleString('de-DE')} {t("Wörter gezählt ·")}{' '} {words.length.toLocaleString('de-DE')} {t("verschiedene · Klick auf ein Wort zeigt alle Stellen")}
         </p>
         {words.length === 0 ? (
-          <p className="muted words-summary">Keine Wörter für diese Auswahl.</p>
+          <p className="muted words-summary">{t("Keine Wörter für diese Auswahl.")}</p>
         ) : prefs.cloud ? (
-          <div className="word-cloud" aria-label="Wortwolke">
+          <div className="word-cloud" aria-label={t("Wortwolke")}>
             {sortedCloud.map((w, i) => (
               <button
                 key={w.word}
                 className="cloud-word"
                 style={{ fontSize: `${12 + 30 * Math.sqrt(w.count / max)}px`, color: PALETTE[i % PALETTE.length] }}
-                title={`${w.count}× in ${w.documents} Dokument(en)`}
+                title={t("{0}× in {1} Dokument(en)", [w.count, w.documents])}
                 onClick={() => onSearch(w.word)}
               >
                 {w.word}
@@ -130,10 +131,10 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Wort</th>
-                <th className="num">Häufigkeit</th>
+                <th>{t("Wort")}</th>
+                <th className="num">{t("Häufigkeit")}</th>
                 <th className="num">‰</th>
-                <th className="num">Dokumente</th>
+                <th className="num">{t("Dokumente")}</th>
                 <th />
               </tr>
             </thead>
@@ -159,7 +160,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
         )}
         {!prefs.cloud && words.length > limit && (
           <button className="link small words-summary" onClick={() => setLimit(limit + 300)}>
-            weitere {Math.min(300, words.length - limit)} anzeigen …
+            {t("weitere")}{' '} {Math.min(300, words.length - limit)} {t("anzeigen …")}
           </button>
         )}
       </div>

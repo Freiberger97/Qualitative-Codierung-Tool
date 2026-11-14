@@ -10,6 +10,7 @@ import { openDocument, setPending, toast } from '../../store/store';
 import { useProject } from '../../store/derived';
 import * as A from '../../store/actions';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
+import { t as tr } from '../../i18n';
 
 const hitKey = (h: SearchHit) => `${h.documentId}:${h.start}`;
 
@@ -60,9 +61,9 @@ export function SearchView() {
 
   const autocode = async () => {
     const codeId = await pickCode({
-      title: `${selectedHits.length} Treffer codieren mit …`,
-      hint: `Codiert wird jeweils ${scope === 'hit' ? 'das Suchwort' : scope === 'sentence' ? 'der ganze Satz' : 'der ganze Absatz'}. Überlappende Stellen desselben Codes werden zusammengefasst.`,
-      confirmLabel: 'Codieren',
+      title: tr("{0} Treffer codieren mit …", [selectedHits.length]),
+      hint: tr("Codiert wird jeweils {0}. Überlappende Stellen desselben Codes werden zusammengefasst.", [scope === 'hit' ? 'das Suchwort' : scope === 'sentence' ? 'der ganze Satz' : 'der ganze Absatz']),
+      confirmLabel: tr("Codieren"),
     });
     if (!codeId || codeId === ROOT_CHOICE) return;
     const ranges = selectedHits.map((h) => {
@@ -70,7 +71,7 @@ export function SearchView() {
       return { documentId: h.documentId, start, end };
     });
     const n = A.applyCodeToRanges(codeId, ranges);
-    toast(`${n} Stellen mit „${project.codes[codeId]?.name}“ codiert`, 'success', { undo: true });
+    toast(tr("{0} Stellen mit „{1}“ codiert", [n, project.codes[codeId]?.name]), 'success', { undo: true });
   };
 
   let lastDoc: ID | null = null;
@@ -80,10 +81,10 @@ export function SearchView() {
       <div className="view-toolbar mode-bar">
         <div className="segmented">
           <button className={mode === 'search' ? 'active' : ''} onClick={() => setMode('search')}>
-            Textsuche
+            {tr("Textsuche")}
           </button>
           <button className={mode === 'words' ? 'active' : ''} onClick={() => setMode('words')}>
-            Wortliste
+            {tr("Wortliste")}
           </button>
         </div>
       </div>
@@ -106,56 +107,56 @@ export function SearchView() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Suchbegriff(e) – z. B. Kolleg* OR Team"
-              aria-label="Suchbegriff"
+              placeholder={tr("Suchbegriff(e) – z. B. Kolleg* OR Team")}
+              aria-label={tr("Suchbegriff")}
             />
           </div>
           <button type="submit" className="primary small">
-            Suchen
+            {tr("Suchen")}
           </button>
           <label className="check small">
             <input type="checkbox" checked={caseSensitive} onChange={(e) => setCaseSensitive(e.target.checked)} />
-            <span>Groß-/Kleinschreibung</span>
+            <span>{tr("Groß-/Kleinschreibung")}</span>
           </label>
           <label className="check small">
             <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
-            <span>Ganzes Wort</span>
+            <span>{tr("Ganzes Wort")}</span>
           </label>
           <label className="check small">
             <input type="checkbox" checked={regex} onChange={(e) => setRegex(e.target.checked)} />
-            <span>Regulärer Ausdruck</span>
+            <span>{tr("Regulärer Ausdruck")}</span>
           </label>
-          <label className="check small" title="Treffer in Beiträgen mit Interviewer-Kennung (I:, Interviewer:, …) auslassen – Rollen unter Projektmenü → Sprecher">
+          <label className="check small" title={tr("Treffer in Beiträgen mit Interviewer-Kennung (I:, Interviewer:, …) auslassen – Rollen unter Projektmenü → Sprecher")}>
             <input type="checkbox" checked={skipInterviewer} onChange={(e) => setSkipInterviewer(e.target.checked)} />
-            <span>ohne Interviewer-Beiträge</span>
+            <span>{tr("ohne Interviewer-Beiträge")}</span>
           </label>
         </form>
       </div>
       {submitted && (
         <div className="view-toolbar sub">
           <span className="small">
-            <strong>{hits.length}</strong> Treffer in {docCount} Dokument(en)
+            <strong>{hits.length}</strong> {tr("Treffer in")}{' '} {docCount} {tr("Dokument(en)")}
             {hits.length > 0 && ` · ${selectedHits.length} ausgewählt`}
           </span>
           <div className="toolbar-group">
-            <div className="segmented" title="Darstellung der Treffer">
+            <div className="segmented" title={tr("Darstellung der Treffer")}>
               <button className={kwic ? '' : 'active'} onClick={() => setKwic(false)}>
-                Liste
+                {tr("Liste")}
               </button>
-              <button className={kwic ? 'active' : ''} onClick={() => setKwic(true)} title="Stichwort im Kontext: Suchwort mittig, Kontext links und rechts">
-                KWIC
+              <button className={kwic ? 'active' : ''} onClick={() => setKwic(true)} title={tr("Stichwort im Kontext: Suchwort mittig, Kontext links und rechts")}>
+                {tr("KWIC")}
               </button>
             </div>
             <label className="inline-field">
-              Umfang
+              {tr("Umfang")}
               <select value={scope} onChange={(e) => setScope(e.target.value as HitScope)}>
-                <option value="hit">nur Suchbegriff</option>
-                <option value="sentence">ganzer Satz</option>
-                <option value="paragraph">ganzer Absatz</option>
+                <option value="hit">{tr("nur Suchbegriff")}</option>
+                <option value="sentence">{tr("ganzer Satz")}</option>
+                <option value="paragraph">{tr("ganzer Absatz")}</option>
               </select>
             </label>
             <button className="small primary" disabled={!selectedHits.length} onClick={autocode}>
-              <Tags size={14} /> Treffer autocodieren …
+              <Tags size={14} /> {tr("Treffer autocodieren …")}
             </button>
           </div>
         </div>
@@ -164,16 +165,15 @@ export function SearchView() {
         {!submitted ? (
           <div className="view-empty">
             <Search size={32} />
-            <h2>Textsuche</h2>
+            <h2>{tr("Textsuche")}</h2>
             <p className="muted">
-              Durchsuchen Sie alle Dokumente nach Begriffen. <code>*</code> ist Platzhalter, mehrere Begriffe mit <code>OR</code> oder{' '}
-              <code>|</code> verknüpfen. Treffer lassen sich anklicken (öffnet die Stelle markiert zum Codieren) oder gesammelt
-              autocodieren.
+              {tr("Durchsuchen Sie alle Dokumente nach Begriffen.")}{' '} <code>*</code> {tr("ist Platzhalter, mehrere Begriffe mit")}{' '} <code>{tr("OR")}</code> {tr("oder")}{' '}
+              <code>|</code> {tr("verknüpfen. Treffer lassen sich anklicken (öffnet die Stelle markiert zum Codieren) oder gesammelt autocodieren.")}
             </p>
           </div>
         ) : hits.length === 0 ? (
           <div className="view-empty">
-            <p className="muted">Keine Treffer für „{submitted}“.</p>
+            <p className="muted">{tr("Keine Treffer für „")}{submitted}“.</p>
           </div>
         ) : (
           <div className="hit-list">
@@ -202,7 +202,7 @@ export function SearchView() {
                         else next.delete(key);
                         setExcluded(next);
                       }}
-                      aria-label="Treffer auswählen"
+                      aria-label={tr("Treffer auswählen")}
                     />
                     <button
                       className="hit-body"
@@ -211,7 +211,7 @@ export function SearchView() {
                         const [s, e] = expandHit(d.text, h, scope);
                         setPending({ documentId: h.documentId, start: s, end: e });
                       }}
-                      title="Im Dokument öffnen und markieren"
+                      title={tr("Im Dokument öffnen und markieren")}
                     >
                       <span className="hit-ref muted">{paragraphLabel(paras(d.id), h.start, h.end)}</span>
                       {kwic ? (

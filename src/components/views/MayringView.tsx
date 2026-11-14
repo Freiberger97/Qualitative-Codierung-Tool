@@ -12,6 +12,7 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, safeFilename } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
+import { t } from '../../i18n';
 
 interface Prefs {
   codeId: ID | '';
@@ -60,8 +61,8 @@ export function MayringView() {
     openMenuAt(
       el,
       [
-        { label: 'Als Tabelle (CSV/Excel)', onClick: () => downloadText(mayringCsv(project, segments), `${safeFilename(title)}.csv`, 'text/csv;charset=utf-8') },
-        { label: 'Als Word-Dokument (.doc)', onClick: () => downloadText(mayringHtml(project, segments, title), `${safeFilename(title)}.doc`, 'application/msword') },
+        { label: t("Als Tabelle (CSV/Excel)"), onClick: () => downloadText(mayringCsv(project, segments), `${safeFilename(title)}.csv`, 'text/csv;charset=utf-8') },
+        { label: t("Als Word-Dokument (.doc)"), onClick: () => downloadText(mayringHtml(project, segments, title), `${safeFilename(title)}.doc`, 'application/msword') },
       ],
       'right',
     );
@@ -75,13 +76,13 @@ export function MayringView() {
           <div>
             <h2>{title}</h2>
             <span className="muted small">
-              {segments.length} Analyseeinheiten · {done} reduziert · {cats.length} Kategorien
+              {segments.length} {t("Analyseeinheiten ·")}{' '} {done} {t("reduziert ·")}{' '} {cats.length} {t("Kategorien")}
             </span>
           </div>
         </div>
         <div className="toolbar-group">
-          <select value={prefs.codeId} onChange={(e) => setPrefs({ codeId: e.target.value })} aria-label="Material (Code)">
-            <option value="">Code wählen …</option>
+          <select value={prefs.codeId} onChange={(e) => setPrefs({ codeId: e.target.value })} aria-label={t("Material (Code)")}>
+            <option value="">{t("Code wählen …")}</option>
             {codeRows.map((r) => (
               <option key={r.code.id} value={r.code.id}>
                 {' '.repeat(r.depth)}
@@ -91,11 +92,11 @@ export function MayringView() {
           </select>
           <label className="check small">
             <input type="checkbox" checked={prefs.includeSubcodes} onChange={(e) => setPrefs({ includeSubcodes: e.target.checked })} />
-            <span>Subcodes</span>
+            <span>{t("Subcodes")}</span>
           </label>
           {sortedGroups(project).length > 0 && (
-            <select value={prefs.groupId} onChange={(e) => setPrefs({ groupId: e.target.value })} aria-label="Fälle">
-              <option value="">Alle Fälle</option>
+            <select value={prefs.groupId} onChange={(e) => setPrefs({ groupId: e.target.value })} aria-label={t("Fälle")}>
+              <option value="">{t("Alle Fälle")}</option>
               {sortedGroups(project).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -104,45 +105,43 @@ export function MayringView() {
             </select>
           )}
           <button className="small" disabled={!cats.length} onClick={() => void A.reductionToCodesInteractive(segments.map((s) => s.id))}>
-            <Tags size={14} /> Kategorien anlegen …
+            <Tags size={14} /> {t("Kategorien anlegen …")}
           </button>
           <button className="small primary" disabled={!segments.length} onClick={(e) => exportMenu(e.currentTarget)}>
-            <Download size={14} /> Export
+            <Download size={14} /> {t("Export")}
           </button>
         </div>
       </div>
       {!prefs.codeId ? (
         <div className="view-empty">
           <Filter size={32} />
-          <h2>Zusammenfassende Inhaltsanalyse</h2>
+          <h2>{t("Zusammenfassende Inhaltsanalyse")}</h2>
           <p className="muted">
-            Wählen Sie oben einen Code als Material, z. B. eine Hauptkategorie. Jede codierte Stelle wird zur Analyseeinheit: Sie
-            paraphrasieren sie (Z1), generalisieren sie auf das festgelegte Abstraktionsniveau (Z2) und reduzieren gleichbedeutende
-            Aussagen (Z3/Z4). Gleichlautende Reduktionen bilden Kategorien, die Sie per Klick als Codes anlegen und codieren lassen.
+            {t("Wählen Sie oben einen Code als Material, z. B. eine Hauptkategorie. Jede codierte Stelle wird zur Analyseeinheit: Sie paraphrasieren sie (Z1), generalisieren sie auf das festgelegte Abstraktionsniveau (Z2) und reduzieren gleichbedeutende Aussagen (Z3/Z4). Gleichlautende Reduktionen bilden Kategorien, die Sie per Klick als Codes anlegen und codieren lassen.")}
           </p>
         </div>
       ) : (
         <div className="view-scroll mayring-body">
           <label className="mayring-level">
-            <span className="field-label">Abstraktionsniveau</span>
+            <span className="field-label">{t("Abstraktionsniveau")}</span>
             <AutoTextarea
               value={abstraction}
               onChange={(v) => A.setAbstractionLevel(v)}
               minRows={1}
               ariaLabel="Abstraktionsniveau"
-              placeholder="z. B. „Möglichst allgemeine Aussagen über Belastungen im Homeoffice“"
+              placeholder={t("z. B. „Möglichst allgemeine Aussagen über Belastungen im Homeoffice“")}
             />
           </label>
           {segments.length === 0 ? (
-            <p className="muted">Keine codierten Stellen für diese Auswahl.</p>
+            <p className="muted">{t("Keine codierten Stellen für diese Auswahl.")}</p>
           ) : (
             <table className="mayring-table">
               <thead>
                 <tr>
-                  <th className="col-text">Textstelle</th>
-                  <th>Paraphrase (Z1)</th>
-                  <th>Generalisierung (Z2)</th>
-                  <th className="col-red">Reduktion (Z3/Z4)</th>
+                  <th className="col-text">{t("Textstelle")}</th>
+                  <th>{t("Paraphrase (Z1)")}</th>
+                  <th>{t("Generalisierung (Z2)")}</th>
+                  <th className="col-red">{t("Reduktion (Z3/Z4)")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -161,20 +160,20 @@ export function MayringView() {
                         <div className="seg-meta">
                           <span className="muted">{paragraphLabel(parasOf(d.id), s.start, s.end)}</span>
                           {s.codeId !== prefs.codeId && <span className="muted"> · {getPath(project.codes, s.codeId)}</span>}
-                          <button className="icon-btn small" title="Im Dokument zeigen" aria-label="Im Dokument zeigen" onClick={() => showSegment(s.id)}>
+                          <button className="icon-btn small" title={t("Im Dokument zeigen")} aria-label={t("Im Dokument zeigen")} onClick={() => showSegment(s.id)}>
                             <Crosshair size={12} />
                           </button>
                         </div>
                         <div className="seg-text">{d.text.slice(s.start, s.end)}</div>
                       </td>
                       <td>
-                        <AutoTextarea value={s.paraphrase ?? ''} onChange={(v) => A.setSegmentAnalysis(s.id, 'paraphrase', v)} minRows={2} ariaLabel="Paraphrase" placeholder="Inhalt in eigenen, knappen Worten" />
+                        <AutoTextarea value={s.paraphrase ?? ''} onChange={(v) => A.setSegmentAnalysis(s.id, 'paraphrase', v)} minRows={2} ariaLabel="Paraphrase" placeholder={t("Inhalt in eigenen, knappen Worten")} />
                       </td>
                       <td>
-                        <AutoTextarea value={s.generalization ?? ''} onChange={(v) => A.setSegmentAnalysis(s.id, 'generalization', v)} minRows={2} ariaLabel="Generalisierung" placeholder="auf das Abstraktionsniveau gehoben" />
+                        <AutoTextarea value={s.generalization ?? ''} onChange={(v) => A.setSegmentAnalysis(s.id, 'generalization', v)} minRows={2} ariaLabel="Generalisierung" placeholder={t("auf das Abstraktionsniveau gehoben")} />
                         {!s.generalization && s.paraphrase && (
                           <button className="link small" onClick={() => A.setSegmentAnalysis(s.id, 'generalization', s.paraphrase!)}>
-                            <ArrowRight size={12} /> Paraphrase übernehmen
+                            <ArrowRight size={12} /> {t("Paraphrase übernehmen")}
                           </button>
                         )}
                       </td>
@@ -183,8 +182,8 @@ export function MayringView() {
                           list="mayring-reductions"
                           value={s.reduction ?? ''}
                           onChange={(e) => A.setSegmentAnalysis(s.id, 'reduction', e.target.value)}
-                          aria-label="Reduktion"
-                          placeholder="Kategorie"
+                          aria-label={t("Reduktion")}
+                          placeholder={t("Kategorie")}
                         />
                       </td>
                     </tr>,
@@ -200,7 +199,7 @@ export function MayringView() {
           </datalist>
           {cats.length > 0 && (
             <section className="mayring-cats">
-              <h3>Kategorien aus der Reduktion</h3>
+              <h3>{t("Kategorien aus der Reduktion")}</h3>
               <ul>
                 {cats.map((c) => (
                   <li key={c.label}>

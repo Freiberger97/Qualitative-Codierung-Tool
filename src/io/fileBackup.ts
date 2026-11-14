@@ -3,6 +3,7 @@ import type { ID, Project } from '../model/types';
 import { serializeProject } from './projectFile';
 import { sealForProject } from './secure';
 import { safeFilename } from './download';
+import { t } from '../i18n';
 
 /**
  * Sicherungsdatei auf dem Gerät über die File System Access API (Chrome,
@@ -112,7 +113,7 @@ export async function linkFile(project: Project): Promise<LinkedFile | null> {
   try {
     const handle = await window.showSaveFilePicker({
       suggestedName: `${safeFilename(project.name)}.qcproj`,
-      types: [{ description: 'QualiCode-Projekt', accept: { 'application/json': ['.qcproj'] } }],
+      types: [{ description: t("QualiCode-Projekt"), accept: { 'application/json': ['.qcproj'] } }],
     });
     await set(project.id, handle, handles());
     return { handle, name: handle.name };

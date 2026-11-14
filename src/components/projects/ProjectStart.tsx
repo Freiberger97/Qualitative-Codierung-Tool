@@ -12,6 +12,7 @@ import { showDriveDialog } from '../drive/DriveDialog';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { deleteAllBackups } from '../../io/backups';
 import { unlinkFile } from '../../io/fileBackup';
+import { t } from '../../i18n';
 
 function formatDate(iso: string) {
   try {
@@ -30,7 +31,7 @@ export function ProjectStart() {
   }, []);
 
   const createNew = async () => {
-    const name = await promptDialog({ title: 'Neues Projekt', label: 'Projektname', initial: 'Neues Projekt', confirmLabel: 'Anlegen' });
+    const name = await promptDialog({ title: t("Neues Projekt"), label: t("Projektname"), initial: 'Neues Projekt', confirmLabel: t("Anlegen") });
     if (!name?.trim()) return;
     const p = createEmptyProject(name.trim());
     await saveProject(p);
@@ -46,16 +47,16 @@ export function ProjectStart() {
   const open = async (id: string) => {
     const p = await loadProject(id);
     if (p) openProject(p);
-    else toast('Projekt konnte nicht geladen werden.', 'error');
+    else toast(t("Projekt konnte nicht geladen werden."), 'error');
   };
 
   const importFile = () => importProjectInteractive();
 
   const remove = async (m: ProjectMeta) => {
     const ok = await confirmDialog({
-      title: `„${m.name}“ löschen?`,
-      message: 'Das Projekt wird dauerhaft aus diesem Browser entfernt. Exportieren Sie es vorher als Datei, wenn Sie es behalten möchten.',
-      confirmLabel: 'Endgültig löschen',
+      title: t("„{0}“ löschen?", [m.name]),
+      message: t("Das Projekt wird dauerhaft aus diesem Browser entfernt. Exportieren Sie es vorher als Datei, wenn Sie es behalten möchten."),
+      confirmLabel: t("Endgültig löschen"),
       danger: true,
     });
     if (!ok) return;
@@ -73,12 +74,12 @@ export function ProjectStart() {
         <header className="start-header">
           <img src="./favicon.svg" alt="" width={44} height={44} />
           <div>
-            <h1>QualiCode</h1>
-            <p>Qualitative Inhaltsanalyse mit übersichtlichen, hierarchischen Codesystemen</p>
+            <h1>{t("QualiCode")}</h1>
+            <p>{t("Qualitative Inhaltsanalyse mit übersichtlichen, hierarchischen Codesystemen")}</p>
           </div>
           {canInstall && (
-            <button className="install-btn" onClick={() => void installApp()} title="QualiCode als eigenes Programm installieren – startet dann auch ohne Internet">
-              <Download size={15} /> Als App installieren
+            <button className="install-btn" onClick={() => void installApp()} title={t("QualiCode als eigenes Programm installieren – startet dann auch ohne Internet")}>
+              <Download size={15} /> {t("Als App installieren")}
             </button>
           )}
         </header>
@@ -86,37 +87,37 @@ export function ProjectStart() {
         <div className="start-actions">
           <button className="start-card primary" onClick={createNew}>
             <Plus size={22} />
-            <strong>Neues Projekt</strong>
-            <span>Leeres Projekt anlegen</span>
+            <strong>{t("Neues Projekt")}</strong>
+            <span>{t("Leeres Projekt anlegen")}</span>
           </button>
           <button className="start-card" onClick={openSample}>
             <Sparkles size={22} />
-            <strong>Beispielprojekt</strong>
-            <span>3 Interviews mit fertigem Kategoriensystem</span>
+            <strong>{t("Beispielprojekt")}</strong>
+            <span>{t("3 Interviews mit fertigem Kategoriensystem")}</span>
           </button>
           <button className="start-card" onClick={() => void openFromFolderInteractive()}>
             <FolderSync size={22} />
-            <strong>Gemeinsamer Ordner</strong>
-            <span>Projekt aus Nextcloud-/Sync-Ordner öffnen</span>
+            <strong>{t("Gemeinsamer Ordner")}</strong>
+            <span>{t("Projekt aus Nextcloud-/Sync-Ordner öffnen")}</span>
           </button>
           <button className="start-card" onClick={showDriveDialog}>
             <Cloud size={22} />
-            <strong>Google Drive</strong>
-            <span>Gemeinsame Projekte öffnen und synchronisieren</span>
+            <strong>{t("Google Drive")}</strong>
+            <span>{t("Gemeinsame Projekte öffnen und synchronisieren")}</span>
           </button>
           <button className="start-card" onClick={importFile}>
             <FolderOpen size={22} />
-            <strong>Datei öffnen</strong>
-            <span>QualiCode (.qcproj), REFI-QDA (.qdpx) oder Taguette (.sqlite3)</span>
+            <strong>{t("Datei öffnen")}</strong>
+            <span>{t("QualiCode (.qcproj), REFI-QDA (.qdpx) oder Taguette (.sqlite3)")}</span>
           </button>
         </div>
 
         <section className="start-list">
-          <h2>Gespeicherte Projekte</h2>
+          <h2>{t("Gespeicherte Projekte")}</h2>
           {projects === null ? (
-            <p className="muted">Lade …</p>
+            <p className="muted">{t("Lade …")}</p>
           ) : projects.length === 0 ? (
-            <p className="muted">Noch keine Projekte. Legen Sie ein neues Projekt an oder öffnen Sie das Beispielprojekt.</p>
+            <p className="muted">{t("Noch keine Projekte. Legen Sie ein neues Projekt an oder öffnen Sie das Beispielprojekt.")}</p>
           ) : (
             <ul>
               {projects.map((m) => (
@@ -124,10 +125,10 @@ export function ProjectStart() {
                   <button className="project-row" onClick={() => open(m.id)}>
                     <strong>{m.name}</strong>
                     <span className="muted">
-                      {m.documentCount} Dokumente · {m.codeCount} Codes · {m.segmentCount} Segmente · {formatDate(m.updatedAt)}
+                      {m.documentCount} {t("Dokumente ·")}{' '} {m.codeCount} {t("Codes ·")}{' '} {m.segmentCount} {t("Segmente ·")}{' '} {formatDate(m.updatedAt)}
                     </span>
                   </button>
-                  <button className="icon-btn" title="Projekt löschen" aria-label="Projekt löschen" onClick={() => remove(m)}>
+                  <button className="icon-btn" title={t("Projekt löschen")} aria-label={t("Projekt löschen")} onClick={() => remove(m)}>
                     <Trash2 size={16} />
                   </button>
                 </li>
@@ -140,43 +141,43 @@ export function ProjectStart() {
           <div>
             <ListTree size={18} />
             <div>
-              <strong>Hierarchische Codesysteme</strong>
-              <span>Codes wie in einem Outliner anlegen: Enter, Tab, Shift+Tab – oder ganze Gliederungen einfügen.</span>
+              <strong>{t("Hierarchische Codesysteme")}</strong>
+              <span>{t("Codes wie in einem Outliner anlegen: Enter, Tab, Shift+Tab – oder ganze Gliederungen einfügen.")}</span>
             </div>
           </div>
           <div>
             <Highlighter size={18} />
             <div>
-              <strong>Schnell codieren</strong>
-              <span>Text markieren, Code tippen, Enter. Codierstreifen zeigen alle Codierungen am Rand.</span>
+              <strong>{t("Schnell codieren")}</strong>
+              <span>{t("Text markieren, Code tippen, Enter. Codierstreifen zeigen alle Codierungen am Rand.")}</span>
             </div>
           </div>
           <div>
             <Tags size={18} />
             <div>
-              <strong>Codierleitfaden</strong>
-              <span>Definitionen, Ankerbeispiele und Kodierregeln (Mayring/Kuckartz) direkt pflegen und exportieren.</span>
+              <strong>{t("Codierleitfaden")}</strong>
+              <span>{t("Definitionen, Ankerbeispiele und Kodierregeln (Mayring/Kuckartz) direkt pflegen und exportieren.")}</span>
             </div>
           </div>
           <div>
             <Network size={18} />
             <div>
-              <strong>Analyse & Austausch</strong>
-              <span>Code-Matrix, Überschneidungen, Code-Landkarte; REFI-QDA-Export für MAXQDA, ATLAS.ti, f4analyse.</span>
+              <strong>{t("Analyse & Austausch")}</strong>
+              <span>{t("Code-Matrix, Überschneidungen, Code-Landkarte; REFI-QDA-Export für MAXQDA, ATLAS.ti, f4analyse.")}</span>
             </div>
           </div>
           <div>
             <ShieldCheck size={18} />
             <div>
-              <strong>Daten bleiben lokal</strong>
-              <span>Alles wird nur in Ihrem Browser gespeichert – kein Server, keine Cloud. Läuft nach dem ersten Besuch auch offline.</span>
+              <strong>{t("Daten bleiben lokal")}</strong>
+              <span>{t("Alles wird nur in Ihrem Browser gespeichert – kein Server, keine Cloud. Läuft nach dem ersten Besuch auch offline.")}</span>
             </div>
           </div>
           <div>
             <FileText size={18} />
             <div>
-              <strong>Viele Formate</strong>
-              <span>Import von DOCX, PDF, RTF (z. B. f4transkript), TXT, Markdown und HTML.</span>
+              <strong>{t("Viele Formate")}</strong>
+              <span>{t("Import von DOCX, PDF, RTF (z. B. f4transkript), TXT, Markdown und HTML.")}</span>
             </div>
           </div>
         </section>

@@ -7,6 +7,7 @@ import { nowIso, uid } from '../model/ids';
 import { addSegment } from '../model/segments';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 import { ensureCoder } from '../model/coders';
+import { t as tr } from '../i18n';
 
 /**
  * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
@@ -188,7 +189,7 @@ function textOf(el: Element | undefined): string {
 
 function parseXml(xml: string): Document {
   const doc = new DOMParser().parseFromString(xml.replace(/^﻿/, ''), 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('Die XML-Datei ist fehlerhaft.');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(tr("Die XML-Datei ist fehlerhaft."));
   return doc;
 }
 
@@ -238,7 +239,7 @@ export function importQdc(xml: string): QdcImport {
   const doc = parseXml(xml);
   const root = doc.documentElement;
   const codes = root.localName === 'CodeBook' ? child(root, 'Codes') : child(child(root, 'CodeBook') ?? root, 'Codes');
-  if (!codes) throw new Error('Kein Codebuch (<Codes>) in der Datei gefunden.');
+  if (!codes) throw new Error(tr("Kein Codebuch (<Codes>) in der Datei gefunden."));
   const p = createEmptyProject('Codebuch');
   const map = readCodes(p, codes, new Map());
   return { project: p, count: map.size };
@@ -248,10 +249,10 @@ export function importQdc(xml: string): QdcImport {
 export function importQdpx(data: Uint8Array): { project: Project; warnings: string[] } {
   const files = unzipSync(data);
   const qdeName = Object.keys(files).find((n) => n.toLowerCase().endsWith('.qde'));
-  if (!qdeName) throw new Error('Die QDPX-Datei enthält keine project.qde.');
+  if (!qdeName) throw new Error(tr("Die QDPX-Datei enthält keine project.qde."));
   const doc = parseXml(strFromU8(files[qdeName]));
   const root = doc.documentElement;
-  if (root.localName !== 'Project') throw new Error('Unbekanntes Format (kein <Project>).');
+  if (root.localName !== 'Project') throw new Error(tr("Unbekanntes Format (kein <Project>)."));
   const warnings: string[] = [];
   const project = createEmptyProject(root.getAttribute('name') || 'Importiertes Projekt');
 
@@ -307,7 +308,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
         if (f) text = strFromU8(f).replace(/^﻿/, '');
       }
       if (!text) {
-        warnings.push(`Quelle „${src.getAttribute('name')}“ ohne lesbaren Text übersprungen.`);
+        warnings.push(tr("Quelle „{0}“ ohne lesbaren Text übersprungen.", [src.getAttribute('name')]));
         continue;
       }
       // Positionen beziehen sich auf den Originaltext → Zeilenumbrüche erst nach Umrechnung normalisieren
@@ -343,7 +344,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       }
     }
   }
-  if (skipped) warnings.push(`${skipped} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.`);
+  if (skipped) warnings.push(tr("{0} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.", [skipped]));
   const projDesc = textOf(child(root, 'Description'));
   if (projDesc) project.memo = projDesc;
   return { project: sanitizeProject(project), warnings };

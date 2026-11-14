@@ -11,13 +11,14 @@ import { exportCodebook, printCodebook } from '../../store/exportActions';
 import { openOutlineImport } from '../codes/OutlineImport';
 import { openCodeMenu } from '../codes/codeMenu';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
+import { t } from '../../i18n';
 
 type Col = 'description' | 'anchorExamples' | 'codingRules' | 'memo';
 const COLS: { key: Col; label: string; placeholder: string }[] = [
-  { key: 'description', label: 'Definition', placeholder: 'Definition fehlt' },
-  { key: 'anchorExamples', label: 'Ankerbeispiel(e)', placeholder: '—' },
-  { key: 'codingRules', label: 'Kodierregeln / Abgrenzung', placeholder: '—' },
-  { key: 'memo', label: 'Memo', placeholder: '—' },
+  { key: 'description', label: t("Definition"), placeholder: t("Definition fehlt") },
+  { key: 'anchorExamples', label: t("Ankerbeispiel(e)"), placeholder: '—' },
+  { key: 'codingRules', label: t("Kodierregeln / Abgrenzung"), placeholder: '—' },
+  { key: 'memo', label: t("Memo"), placeholder: '—' },
 ];
 
 /** Codierleitfaden: das gesamte Kategoriensystem als bearbeitbare Tabelle. */
@@ -59,15 +60,15 @@ export function CodebookView() {
     openMenuAt(
       el,
       [
-        { header: 'Codierleitfaden exportieren' },
-        { label: 'Word-Dokument (.doc)', onClick: () => exportCodebook('word') },
+        { header: t("Codierleitfaden exportieren") },
+        { label: t("Word-Dokument (.doc)"), onClick: () => exportCodebook('word') },
         { label: 'HTML', onClick: () => exportCodebook('html') },
-        { label: 'Markdown', onClick: () => exportCodebook('md') },
-        { label: 'Tabelle (CSV/Excel)', onClick: () => exportCodebook('csv') },
-        { label: 'Gliederung (TXT)', onClick: () => exportCodebook('txt') },
-        { label: 'REFI-QDA-Codebuch (.qdc)', onClick: () => exportCodebook('qdc') },
+        { label: t("Markdown"), onClick: () => exportCodebook('md') },
+        { label: t("Tabelle (CSV/Excel)"), onClick: () => exportCodebook('csv') },
+        { label: t("Gliederung (TXT)"), onClick: () => exportCodebook('txt') },
+        { label: t("REFI-QDA-Codebuch (.qdc)"), onClick: () => exportCodebook('qdc') },
         { divider: true },
-        { label: 'Drucken / als PDF speichern …', icon: <Printer size={15} />, onClick: printCodebook },
+        { label: t("Drucken / als PDF speichern …"), icon: <Printer size={15} />, onClick: printCodebook },
       ],
       'right',
     );
@@ -76,7 +77,7 @@ export function CodebookView() {
     openMenuAt(
       el,
       [
-        { header: 'Spalten' },
+        { header: t("Spalten") },
         ...COLS.map((c) => ({
           label: `${cols[c.key] ? '✓ ' : '   '}${c.label}`,
           onClick: () => toggleCol(c.key),
@@ -91,45 +92,45 @@ export function CodebookView() {
         <div className="toolbar-title">
           <BookOpen size={18} className="accent" />
           <div>
-            <h2>Codierleitfaden</h2>
+            <h2>{t("Codierleitfaden")}</h2>
             <span className="muted small">
-              {all.length} Kategorien · {defined} mit Definition · {withAnchor} mit Ankerbeispiel
+              {all.length} {t("Kategorien ·")}{' '} {defined} {t("mit Definition ·")}{' '} {withAnchor} {t("mit Ankerbeispiel")}
             </span>
           </div>
         </div>
         <div className="toolbar-group">
           <div className="search-box inline">
             <Search size={14} />
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Kategorien filtern …" />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Kategorien filtern …")} />
           </div>
           <button
             className={`small ${onlyMissing ? 'toggled-btn' : ''}`}
             onClick={() => setOnlyMissing(!onlyMissing)}
-            title="Nur Kategorien ohne Definition anzeigen"
+            title={t("Nur Kategorien ohne Definition anzeigen")}
           >
-            <AlertCircle size={14} /> Ohne Definition ({all.length - defined})
+            <AlertCircle size={14} /> {t("Ohne Definition (")}{all.length - defined})
           </button>
           <button className="small" onClick={(e) => colMenu(e.currentTarget)}>
-            <Columns3 size={14} /> Spalten
+            <Columns3 size={14} /> {t("Spalten")}
           </button>
           <button className="small" onClick={() => openOutlineImport(selectedId)}>
-            <ListTree size={14} /> Gliederung einfügen
+            <ListTree size={14} /> {t("Gliederung einfügen")}
           </button>
           <button className="small primary" onClick={(e) => exportMenu(e.currentTarget)}>
-            <Download size={14} /> Export
+            <Download size={14} /> {t("Export")}
           </button>
         </div>
       </div>
       <div className="view-scroll">
         <div className="codebook-table" style={{ gridTemplateColumns: gridTemplate, minWidth }} role="table">
           <div className="cb-head" role="row">
-            <div role="columnheader">Kategorie</div>
+            <div role="columnheader">{t("Kategorie")}</div>
             {activeCols.map((c) => (
               <div key={c.key} role="columnheader">
                 {c.label}
               </div>
             ))}
-            <div role="columnheader" className="num" title="Codierte Segmente (inkl. Subcodes)">
+            <div role="columnheader" className="num" title={t("Codierte Segmente (inkl. Subcodes)")}>
               n
             </div>
           </div>
@@ -156,7 +157,7 @@ export function CodebookView() {
                         e.stopPropagation();
                         toggleCollapsed(c.id);
                       }}
-                      aria-label={isCollapsed ? 'Ausklappen' : 'Einklappen'}
+                      aria-label={isCollapsed ? t("Ausklappen") : t("Einklappen")}
                     >
                       {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                     </button>
@@ -179,7 +180,7 @@ export function CodebookView() {
                     />
                   </div>
                 ))}
-                <div className="num" role="cell" title={`${f?.own ?? 0} direkt, ${f?.total ?? 0} inkl. Subcodes`}>
+                <div className="num" role="cell" title={t("{0} direkt, {1} inkl. Subcodes", [f?.own ?? 0, f?.total ?? 0])}>
                   {r.hasChildren ? (
                     <>
                       {f?.own ?? 0}
@@ -196,7 +197,7 @@ export function CodebookView() {
             <Plus size={14} />
             <input
               value={newRoot}
-              placeholder="Neue Hauptkategorie … (Enter)"
+              placeholder={t("Neue Hauptkategorie … (Enter)")}
               onChange={(e) => setNewRoot(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && newRoot.trim()) {
@@ -207,7 +208,7 @@ export function CodebookView() {
             />
           </div>
         </div>
-        {rows.length === 0 && all.length > 0 && <p className="muted pad center">Keine passenden Kategorien.</p>}
+        {rows.length === 0 && all.length > 0 && <p className="muted pad center">{t("Keine passenden Kategorien.")}</p>}
       </div>
     </div>
   );
@@ -259,7 +260,7 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
           (e.target as HTMLTextAreaElement).blur();
         }
       }}
-      aria-label="Kategoriename"
+      aria-label={t("Kategoriename")}
     />
   );
 }

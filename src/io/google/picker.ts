@@ -1,6 +1,7 @@
 import { loadScript } from './loadScript';
 import { getGoogleConfig, pickerConfigured } from './config';
 import { getToken } from './auth';
+import { t } from '../../i18n';
 
 /**
  * Google-Dateiauswahl (Picker). Wird benötigt, um für QualiCode Dateien zu
@@ -13,7 +14,7 @@ type Gapi = { load(name: string, cb: () => void): void };
 
 export async function pickDriveFile(opts: { fileId?: string; title?: string } = {}): Promise<{ id: string; name: string } | null> {
   const cfg = getGoogleConfig();
-  if (!pickerConfigured(cfg)) throw new Error('Für die Google-Dateiauswahl werden API-Schlüssel und Projektnummer benötigt (Einstellungen).');
+  if (!pickerConfigured(cfg)) throw new Error(t("Für die Google-Dateiauswahl werden API-Schlüssel und Projektnummer benötigt (Einstellungen)."));
   const token = await getToken(true);
   await loadScript('https://apis.google.com/js/api.js');
   const gapi = (window as unknown as { gapi: Gapi }).gapi;

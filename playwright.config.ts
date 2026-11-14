@@ -16,8 +16,10 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     trace: 'off',
     viewport: { width: 1440, height: 900 },
+    // Oberfläche wird nach Browsersprache gewählt – die Tests prüfen die deutsche Fassung
+    locale: 'de-DE',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, locale: 'de-DE' } }],
   webServer: [
     {
       command: 'npm run dev -- --port 5173 --strictPort',

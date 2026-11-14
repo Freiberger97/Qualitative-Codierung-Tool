@@ -6,6 +6,7 @@ import { nextRootColor } from '../model/colors';
 import { addSegment, trimRange } from '../model/segments';
 import { nowIso, uid } from '../model/ids';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
+import { t as tr } from '../i18n';
 
 /**
  * Kompatibilität mit Taguette (https://www.taguette.org), Schema-Version
@@ -187,7 +188,7 @@ function openDb(SQL: SqlJsStatic, bytes: Uint8Array): Database {
     db = new SQL.Database(bytes);
     db.exec('PRAGMA trusted_schema=OFF');
   } catch {
-    throw new Error('Die Datei ist keine gültige SQLite-Datenbank.');
+    throw new Error(tr("Die Datei ist keine gültige SQLite-Datenbank."));
   }
   const tables = new Set(
     (db.exec("SELECT name FROM sqlite_master WHERE type='table'")[0]?.values ?? []).map((r) => String(r[0])),
@@ -256,9 +257,9 @@ export function importTaguette(
   try {
     const separator = options.separator === undefined ? '.' : options.separator;
     const projects = rows(db, 'SELECT id, name, description, created FROM projects ORDER BY id');
-    if (!projects.length) throw new Error('Die Taguette-Datei enthält kein Projekt.');
+    if (!projects.length) throw new Error(tr("Die Taguette-Datei enthält kein Projekt."));
     const src = options.projectId !== undefined ? projects.find((p) => Number(p.id) === options.projectId) : projects[0];
-    if (!src) throw new Error('Projekt nicht gefunden.');
+    if (!src) throw new Error(tr("Projekt nicht gefunden."));
     const pid = Number(src.id);
 
     const project = createEmptyProject(String(src.name || 'Taguette-Projekt'));
@@ -366,10 +367,10 @@ export function importTaguette(
       }
       for (const c of codes) addSegment(project.segments, doc.id, c, s, e);
     }
-    if (untagged) warnings.push(`${untagged} Markierung(en) ohne Tag wurden dem Code „(ohne Tag)“ zugeordnet.`);
-    if (skipped) warnings.push(`${skipped} leere Markierung(en) wurden übersprungen.`);
+    if (untagged) warnings.push(tr("{0} Markierung(en) ohne Tag wurden dem Code „(ohne Tag)“ zugeordnet.", [untagged]));
+    if (skipped) warnings.push(tr("{0} leere Markierung(en) wurden übersprungen.", [skipped]));
     if (projects.length > 1 && options.projectId === undefined)
-      warnings.push(`Die Datei enthält ${projects.length} Projekte; importiert wurde „${project.name}“.`);
+      warnings.push(tr("Die Datei enthält {0} Projekte; importiert wurde „{1}“.", [projects.length, project.name]));
     return { project: sanitizeProject(project), warnings };
   } finally {
     db.close();
@@ -528,7 +529,7 @@ export function exportTaguette(SQL: SqlJsStatic, project: Project, separator = '
       tagIds.set(r.code.id, ++tagId);
       db.run('INSERT INTO tags (id, project_id, path, description) VALUES (?, 1, ?, ?)', [tagId, path, description]);
     }
-    if (Object.values(project.codes).some((c) => c.color)) lost.add('Codefarben');
+    if (Object.values(project.codes).some((c) => c.color)) lost.add(tr("Codefarben"));
 
     /* ---- Dokumente & Markierungen ---- */
     let docId = 0;
@@ -542,14 +543,14 @@ export function exportTaguette(SQL: SqlJsStatic, project: Project, separator = '
          VALUES (?, ?, ?, ?, ?, 1, 'LEFT_TO_RIGHT', ?)`,
         [docId, name, d.memo, filename, sqlDate(d.createdAt), textToTaguetteHtml(d.text)],
       );
-      if (Object.values(d.variables).some((v) => v)) lost.add('Dokumentvariablen');
-      if (d.groupId) lost.add('Dokumentgruppen');
+      if (Object.values(d.variables).some((v) => v)) lost.add(tr("Dokumentvariablen"));
+      if (d.groupId) lost.add(tr("Dokumentgruppen"));
 
       // Segmente mit identischem Bereich werden zu einer Markierung mit mehreren Tags
       const groups = new Map<string, { start: number; end: number; codes: Set<ID> }>();
       for (const s of Object.values(project.segments)) {
         if (s.documentId !== d.id || !tagIds.has(s.codeId)) continue;
-        if (s.comment.trim()) lost.add('Segment-Kommentare');
+        if (s.comment.trim()) lost.add(tr("Segment-Kommentare"));
         const key = `${s.start}:${s.end}`;
         const g = groups.get(key) ?? { start: s.start, end: s.end, codes: new Set<ID>() };
         g.codes.add(s.codeId);
@@ -570,10 +571,10 @@ export function exportTaguette(SQL: SqlJsStatic, project: Project, separator = '
         for (const c of g.codes) db.run('INSERT INTO highlight_tags (highlight_id, tag_id) VALUES (?, ?)', [hlId, tagIds.get(c)!]);
       }
     }
-    if (project.documentGroups && Object.keys(project.documentGroups).length) lost.add('Dokumentgruppen');
-    if (new Set(Object.values(project.segments).map((x) => x.coderId ?? '')).size > 1) lost.add('Zuordnung zu codierenden Personen');
-    if (Object.values(project.segments).some((x) => x.weight !== undefined)) lost.add('Gewichtungen');
-    if (Object.keys(project.summaries ?? {}).length) lost.add('Fallzusammenfassungen (Themenmatrix)');
+    if (project.documentGroups && Object.keys(project.documentGroups).length) lost.add(tr("Dokumentgruppen"));
+    if (new Set(Object.values(project.segments).map((x) => x.coderId ?? '')).size > 1) lost.add(tr("Zuordnung zu codierenden Personen"));
+    if (Object.values(project.segments).some((x) => x.weight !== undefined)) lost.add(tr("Gewichtungen"));
+    if (Object.keys(project.summaries ?? {}).length) lost.add(tr("Fallzusammenfassungen (Themenmatrix)"));
     return { bytes: db.export(), lost: Array.from(lost) };
   } finally {
     db.close();

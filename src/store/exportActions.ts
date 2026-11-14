@@ -12,6 +12,7 @@ import type { Code, ID } from '../model/types';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { choiceDialog } from '../components/common/modal';
 import { uid } from '../model/ids';
+import { t } from '../i18n';
 
 const project = () => useStore.getState().project!;
 const base = () => `${safeFilename(project().name)}_${dateStamp()}`;
@@ -21,7 +22,7 @@ export async function exportProjectFile() {
   const content = await withUnlock(() => sealForProject(p, serializeProject(p)));
   if (content === null) return;
   downloadText(content, `${base()}${PROJECT_FILE_EXT}`, 'application/json');
-  toast(p.encryption ? 'Projektdatei verschlüsselt gespeichert' : 'Projektdatei gespeichert', 'success');
+  toast(p.encryption ? t("Projektdatei verschlüsselt gespeichert") : t("Projektdatei gespeichert"), 'success');
 }
 
 /** REFI-QDA-Modul (inkl. ZIP) erst bei Bedarf laden */
@@ -30,7 +31,7 @@ const refi = () => import('../io/refi');
 export async function exportProjectQdpx() {
   const data = (await refi()).exportQdpx(project());
   downloadBlob(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${base()}.qdpx`);
-  toast('REFI-QDA-Projekt (.qdpx) exportiert', 'success');
+  toast(t("REFI-QDA-Projekt (.qdpx) exportiert"), 'success');
 }
 
 export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
@@ -63,7 +64,7 @@ export async function exportCodebook(format: CodebookFormat) {
 export function printCodebook() {
   const w = window.open('', '_blank');
   if (!w) {
-    toast('Pop-up wurde blockiert. Bitte als HTML exportieren und drucken.', 'error');
+    toast(t("Pop-up wurde blockiert. Bitte als HTML exportieren und drucken."), 'error');
     return;
   }
   w.document.write(codebookHtml(project()));
@@ -83,11 +84,11 @@ export async function importCodebookQdc() {
     return;
   }
   const target = await pickCode({
-    title: `${imported.count} Codes importieren unter …`,
-    hint: 'Gleichnamige Codes auf derselben Ebene werden zusammengeführt.',
+    title: t("{0} Codes importieren unter …", [imported.count]),
+    hint: t("Gleichnamige Codes auf derselben Ebene werden zusammengeführt."),
     allowRoot: true,
-    rootLabel: 'Oberste Ebene',
-    confirmLabel: 'Importieren',
+    rootLabel: t("Oberste Ebene"),
+    confirmLabel: t("Importieren"),
   });
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
@@ -107,7 +108,7 @@ export async function importCodebookQdc() {
     };
     walk(null, parentId);
   });
-  toast(`${created} Codes importiert`, 'success', { undo: true });
+  toast(t("{0} Codes importiert", [created]), 'success', { undo: true });
 }
 
 export async function closeProjectSafely() {
@@ -116,8 +117,8 @@ export async function closeProjectSafely() {
     try {
       await saveProject(s.project);
     } catch {
-      const c = await choiceDialog<'close'>('Speichern fehlgeschlagen', 'Das Projekt konnte nicht gespeichert werden.', [
-        { value: 'close', label: 'Trotzdem schließen', danger: true },
+      const c = await choiceDialog<'close'>(t("Speichern fehlgeschlagen"), t("Das Projekt konnte nicht gespeichert werden."), [
+        { value: 'close', label: t("Trotzdem schließen"), danger: true },
       ]);
       if (!c) return;
     }

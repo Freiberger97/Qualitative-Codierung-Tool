@@ -5,6 +5,7 @@ import { useStore } from '../../store/store';
 import { codePreorder, treeIndex } from '../../store/derived';
 import { openModal, ModalHeader } from './modal';
 import { CornerDownRight } from 'lucide-react';
+import { t } from '../../i18n';
 
 export interface PickCodeOptions {
   title: string;
@@ -65,7 +66,7 @@ function CodePickerBody({ opts, close }: { opts: PickCodeOptions; close: (v: ID 
         {opts.hint && <p className="muted">{opts.hint}</p>}
         <input
           data-autofocus
-          placeholder="Code suchen…"
+          placeholder={t("Code suchen…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -81,7 +82,7 @@ function CodePickerBody({ opts, close }: { opts: PickCodeOptions; close: (v: ID 
           }}
         />
         <div className="picker-list" ref={listRef}>
-          {rows.length === 0 && <div className="muted pad">Keine passenden Codes.</div>}
+          {rows.length === 0 && <div className="muted pad">{t("Keine passenden Codes.")}</div>}
           {rows.map((r, i) => (
             <div
               key={r.id}
@@ -101,9 +102,9 @@ function CodePickerBody({ opts, close }: { opts: PickCodeOptions; close: (v: ID 
         </div>
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
         <button className="primary" disabled={!rows[active]} onClick={() => rows[active] && close(rows[active].id)}>
-          {opts.confirmLabel ?? 'Auswählen'}
+          {opts.confirmLabel ?? t("Auswählen")}
         </button>
       </div>
     </>

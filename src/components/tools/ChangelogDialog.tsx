@@ -5,6 +5,7 @@ import { coderName } from '../../model/coders';
 import { useStore } from '../../store/store';
 import { openModal, ModalHeader } from '../common/modal';
 import { CoderBadge } from '../collab/CoderMenu';
+import { t } from '../../i18n';
 
 function ChangelogBody({ close }: { close: () => void }) {
   const project = useStore((s) => s.project)!;
@@ -17,11 +18,11 @@ function ChangelogBody({ close }: { close: () => void }) {
   let lastDay = '';
   return (
     <>
-      <ModalHeader title="Änderungsverlauf" onClose={close} />
+      <ModalHeader title={t("Änderungsverlauf")} onClose={close} />
       <div className="modal-body changelog" style={{ width: 'min(720px, 92vw)' }}>
         <div className="row-gap-sm changelog-filters">
-          <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
-            <option value="">Alle Personen</option>
+          <select value={who} onChange={(e) => setWho(e.target.value)} aria-label={t("Person")}>
+            <option value="">{t("Alle Personen")}</option>
             {people.map((id) => (
               <option key={id} value={id}>
                 {coderName(project, id)}
@@ -30,11 +31,11 @@ function ChangelogBody({ close }: { close: () => void }) {
           </select>
           <div className="search-box inline">
             <Search size={14} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Änderungen durchsuchen …" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Änderungen durchsuchen …")} />
           </div>
         </div>
         {list.length === 0 ? (
-          <p className="muted">Noch keine Änderungen aufgezeichnet.</p>
+          <p className="muted">{t("Noch keine Änderungen aufgezeichnet.")}</p>
         ) : (
           <ol className="changelog-list">
             {list.map((e) => {
@@ -57,8 +58,7 @@ function ChangelogBody({ close }: { close: () => void }) {
           </ol>
         )}
         <p className="small muted">
-          Aufgezeichnet werden die letzten 500 Änderungen aller Beteiligten (gleichartige Änderungen innerhalb von zwei Minuten
-          zusammengefasst). Frühere Stände stellen Sie über „Sicherungen“ wieder her.
+          {t("Aufgezeichnet werden die letzten 500 Änderungen aller Beteiligten (gleichartige Änderungen innerhalb von zwei Minuten zusammengefasst). Frühere Stände stellen Sie über „Sicherungen“ wieder her.")}
         </p>
       </div>
     </>

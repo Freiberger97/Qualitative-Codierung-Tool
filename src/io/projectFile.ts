@@ -1,6 +1,7 @@
 import type { Project } from '../model/types';
 import { sanitizeProject } from '../model/projectOps';
 import { uid } from '../model/ids';
+import { t } from '../i18n';
 
 /** Natives Projektformat (.qcproj): JSON mit Kennung und Version. */
 
@@ -32,12 +33,12 @@ export function parseProjectFile(text: string, newId = false): Project {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Die Datei ist keine gültige Projektdatei (kein JSON).');
+    throw new Error(t("Die Datei ist keine gültige Projektdatei (kein JSON)."));
   }
   const obj = data as Partial<ProjectFile> & Partial<Project>;
   const project = (obj.format === 'qualicode-project' ? obj.project : obj) as Project | undefined;
   if (!project || typeof project !== 'object' || !('codes' in project) || !('documents' in project)) {
-    throw new Error('Die Datei enthält kein QualiCode-Projekt.');
+    throw new Error(t("Die Datei enthält kein QualiCode-Projekt."));
   }
   const p = sanitizeProject(structuredClone(project));
   if (newId || !p.id) p.id = uid();

@@ -7,6 +7,7 @@ import { childrenOf } from '../../model/codeTree';
 import { contrastText } from '../../model/colors';
 import { downloadText, safeFilename } from '../../io/download';
 import { openCodeMenu } from '../codes/codeMenu';
+import { t } from '../../i18n';
 
 interface Node {
   id: ID;
@@ -122,32 +123,32 @@ export function CodeMapView() {
         <div className="toolbar-title">
           <Network size={18} className="accent" />
           <div>
-            <h2>Code-Landkarte</h2>
-            <span className="muted small">Klick: auswählen · Doppelklick: ein-/ausklappen · Rechtsklick: Aktionen</span>
+            <h2>{t("Code-Landkarte")}</h2>
+            <span className="muted small">{t("Klick: auswählen · Doppelklick: ein-/ausklappen · Rechtsklick: Aktionen")}</span>
           </div>
         </div>
         <div className="toolbar-group">
           <label className="check small">
             <input type="checkbox" checked={showCounts} onChange={(e) => setShowCounts(e.target.checked)} />
-            <span>Häufigkeiten</span>
+            <span>{t("Häufigkeiten")}</span>
           </label>
-          <button className="icon-btn" title="Alle aufklappen" onClick={() => setCollapsedAll(allParents(), false)}>
+          <button className="icon-btn" title={t("Alle aufklappen")} onClick={() => setCollapsedAll(allParents(), false)}>
             <ChevronsUpDown size={16} />
           </button>
           <span className="sep" />
-          <button className="icon-btn" title="Verkleinern" onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}>
+          <button className="icon-btn" title={t("Verkleinern")} onClick={() => setZoom((z) => Math.max(0.3, z - 0.1))}>
             <ZoomOut size={16} />
           </button>
           <span className="small muted zoom-label">{Math.round(zoom * 100)} %</span>
-          <button className="icon-btn" title="Vergrößern" onClick={() => setZoom((z) => Math.min(2.5, z + 0.1))}>
+          <button className="icon-btn" title={t("Vergrößern")} onClick={() => setZoom((z) => Math.min(2.5, z + 0.1))}>
             <ZoomIn size={16} />
           </button>
-          <button className="icon-btn" title="Zurücksetzen" onClick={() => setZoom(1)}>
+          <button className="icon-btn" title={t("Zurücksetzen")} onClick={() => setZoom(1)}>
             <Maximize size={16} />
           </button>
           <span className="sep" />
           <button className="small" onClick={exportSvg} disabled={!nodes.length}>
-            <Download size={14} /> SVG
+            <Download size={14} /> {t("SVG")}
           </button>
         </div>
       </div>
@@ -163,7 +164,7 @@ export function CodeMapView() {
         {nodes.length === 0 ? (
           <div className="view-empty">
             <Network size={32} />
-            <p className="muted">Noch keine Codes vorhanden.</p>
+            <p className="muted">{t("Noch keine Codes vorhanden.")}</p>
           </div>
         ) : (
           <svg
@@ -173,7 +174,7 @@ export function CodeMapView() {
             height={height * zoom}
             viewBox={`0 0 ${width} ${height}`}
             role="img"
-            aria-label="Code-Landkarte"
+            aria-label={t("Code-Landkarte")}
           >
             {nodes
               .filter((n) => n.parent)
@@ -203,7 +204,7 @@ export function CodeMapView() {
                     openCodeMenu(n.id, e.clientX, e.clientY);
                   }}
                 >
-                  <title>{`${n.name} – ${n.total} Segmente (inkl. Subcodes)`}</title>
+                  <title>{t("{0} – {1} Segmente (inkl. Subcodes)", [n.name, n.total])}</title>
                   <rect
                     className="node-bg"
                     width={n.w}

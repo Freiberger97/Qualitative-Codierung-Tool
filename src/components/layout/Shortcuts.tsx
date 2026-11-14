@@ -1,8 +1,9 @@
 import { openModal, ModalHeader } from '../common/modal';
+import { t } from '../../i18n';
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
-    title: 'Codesystem (Baum fokussiert)',
+    title: t("Codesystem (Baum fokussiert)"),
     items: [
       ['Enter', 'Neuer Code auf gleicher Ebene darunter'],
       ['Strg+Enter / Einfg', 'Neuer Subcode'],
@@ -17,7 +18,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
-    title: 'Beim Umbenennen (Schnelleingabe wie in einem Outliner)',
+    title: t("Beim Umbenennen (Schnelleingabe wie in einem Outliner)"),
     items: [
       ['Enter', 'Speichern und nächsten Code anlegen'],
       ['Tab / Umschalt+Tab', 'Während der Eingabe ein- bzw. ausrücken'],
@@ -26,7 +27,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
-    title: 'Codieren',
+    title: t("Codieren"),
     items: [
       ['Text markieren', 'Schnellcodier-Fenster öffnet sich'],
       ['Tippen + Enter', 'Code suchen bzw. neu anlegen und zuweisen'],
@@ -38,7 +39,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
-    title: 'Allgemein',
+    title: t("Allgemein"),
     items: [
       ['Strg+Z', 'Rückgängig'],
       ['Strg+Y / Strg+Umschalt+Z', 'Wiederholen'],
@@ -49,7 +50,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
 export function showShortcuts() {
   void openModal<void>((close) => (
     <>
-      <ModalHeader title="Tastenkürzel" onClose={() => close(null)} />
+      <ModalHeader title={t("Tastenkürzel")} onClose={() => close(null)} />
       <div className="modal-body shortcuts">
         {GROUPS.map((g) => (
           <section key={g.title}>

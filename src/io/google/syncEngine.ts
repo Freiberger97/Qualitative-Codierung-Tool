@@ -4,6 +4,7 @@ import { parseProjectFile, serializeProject } from '../projectFile';
 import type { DriveApi, DriveFileMeta } from './drive';
 import { DriveError } from './drive';
 import { openSealed, sealForProject } from '../secure';
+import { t } from '../../i18n';
 
 /**
  * Synchronisation eines Projekts mit einer Datei in Google Drive.
@@ -71,7 +72,7 @@ export async function remoteContent(project: Project): Promise<string> {
 export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, base: Project | null, maxAttempts = 3): Promise<SyncOutcome> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const meta = await api.getMeta(link.fileId);
-    if (meta.trashed) throw new DriveError('Die Datei liegt im Papierkorb von Google Drive.', 410);
+    if (meta.trashed) throw new DriveError(t("Die Datei liegt im Papierkorb von Google Drive."), 410);
     const fp = fingerprint(meta);
     const remoteChanged = fp !== link.remoteFingerprint;
     const localChanged = !base || !sameContent(local, base);
@@ -128,7 +129,7 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
       remoteChanges,
     };
   }
-  throw new DriveError('Die Datei wird gerade gleichzeitig von jemand anderem gespeichert. Bitte gleich noch einmal versuchen.', 409);
+  throw new DriveError(t("Die Datei wird gerade gleichzeitig von jemand anderem gespeichert. Bitte gleich noch einmal versuchen."), 409);
 }
 
 /** Legt eine neue Projektdatei in Drive an. */

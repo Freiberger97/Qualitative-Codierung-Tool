@@ -69,19 +69,20 @@ import { promptDialog } from '../common/modal';
 import { showShortcuts } from './Shortcuts';
 import { exportTaguetteFile } from '../projects/TaguetteImport';
 import { importProjectInteractive } from '../projects/importProject';
+import { t as tr } from '../../i18n';
 
 const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
-  { id: 'document', label: 'Codieren', icon: <Highlighter size={15} />, title: 'Dokumente lesen und codieren' },
-  { id: 'codebook', label: 'Codebuch', icon: <BookOpen size={15} />, title: 'Codierleitfaden: Definitionen, Ankerbeispiele, Kodierregeln' },
-  { id: 'retrieval', label: 'Segmente', icon: <ListChecks size={15} />, title: 'Liste der codierten Segmente' },
-  { id: 'matrix', label: 'Matrix', icon: <Grid3x3 size={15} />, title: 'Code-Matrix: Codes × Dokumente' },
-  { id: 'mayring', label: 'Zusammenfassen', icon: <Filter size={15} />, title: 'Zusammenfassende Inhaltsanalyse nach Mayring: Paraphrase → Generalisierung → Reduktion' },
-  { id: 'themes', label: 'Themen', icon: <Table2 size={15} />, title: 'Themenmatrix: Fälle × Kategorien mit Fallzusammenfassungen (Kuckartz)' },
-  { id: 'cooccurrence', label: 'Überschneidungen', icon: <GitMerge size={15} />, title: 'Code-Relationen / Überschneidungen' },
-  { id: 'map', label: 'Landkarte', icon: <Network size={15} />, title: 'Grafische Darstellung des Codesystems' },
-  { id: 'search', label: 'Suche', icon: <Search size={15} />, title: 'Textsuche und Autocodierung' },
-  { id: 'memos', label: 'Memos', icon: <StickyNote size={15} />, title: 'Alle Memos und Kommentare' },
-  { id: 'agreement', label: 'Intercoder', icon: <Scale size={15} />, title: 'Intercoder-Übereinstimmung zweier codierender Personen' },
+  { id: 'document', label: tr("Codieren"), icon: <Highlighter size={15} />, title: tr("Dokumente lesen und codieren") },
+  { id: 'codebook', label: tr("Codebuch"), icon: <BookOpen size={15} />, title: tr("Codierleitfaden: Definitionen, Ankerbeispiele, Kodierregeln") },
+  { id: 'retrieval', label: tr("Segmente"), icon: <ListChecks size={15} />, title: tr("Liste der codierten Segmente") },
+  { id: 'matrix', label: tr("Matrix"), icon: <Grid3x3 size={15} />, title: tr("Code-Matrix: Codes × Dokumente") },
+  { id: 'mayring', label: tr("Zusammenfassen"), icon: <Filter size={15} />, title: tr("Zusammenfassende Inhaltsanalyse nach Mayring: Paraphrase → Generalisierung → Reduktion") },
+  { id: 'themes', label: tr("Themen"), icon: <Table2 size={15} />, title: tr("Themenmatrix: Fälle × Kategorien mit Fallzusammenfassungen (Kuckartz)") },
+  { id: 'cooccurrence', label: tr("Überschneidungen"), icon: <GitMerge size={15} />, title: tr("Code-Relationen / Überschneidungen") },
+  { id: 'map', label: tr("Landkarte"), icon: <Network size={15} />, title: tr("Grafische Darstellung des Codesystems") },
+  { id: 'search', label: tr("Suche"), icon: <Search size={15} />, title: tr("Textsuche und Autocodierung") },
+  { id: 'memos', label: tr("Memos"), icon: <StickyNote size={15} />, title: tr("Alle Memos und Kommentare") },
+  { id: 'agreement', label: tr("Intercoder"), icon: <Scale size={15} />, title: tr("Intercoder-Übereinstimmung zweier codierender Personen") },
 ];
 
 function DriveIndicator() {
@@ -137,7 +138,7 @@ function DriveIndicator() {
       className={`icon-btn drive-indicator ${cls}`}
       onClick={() => (st.status === 'locked' ? void syncNow(true) : showDriveDialog())}
       title={title}
-      aria-label="Google Drive"
+      aria-label={tr("Google Drive")}
     >
       {icon}
       {(st.status === 'error' || st.status === 'auth' || st.status === 'locked') && st.link && <span className="warn-dot" />}
@@ -155,11 +156,11 @@ function EncryptionIndicator() {
     <button
       className={`icon-btn project-lock ${missing ? 'missing' : ''}`}
       onClick={showEncryptionDialog}
-      aria-label="Verschlüsselung"
+      aria-label={tr("Verschlüsselung")}
       title={
         missing
-          ? 'Verschlüsselt – auf diesem Gerät fehlt das Passwort. Klicken zum Eingeben.'
-          : 'Verschlüsselt: Dateien im gemeinsamen Ordner, in Drive, Sicherungsdatei und Export sind mit Passwort geschützt'
+          ? tr("Verschlüsselt – auf diesem Gerät fehlt das Passwort. Klicken zum Eingeben.")
+          : tr("Verschlüsselt: Dateien im gemeinsamen Ordner, in Drive, Sicherungsdatei und Export sind mit Passwort geschützt")
       }
     >
       <Lock size={15} />
@@ -195,7 +196,7 @@ function FolderIndicator() {
       className={`icon-btn drive-indicator ${cls}`}
       onClick={() => (st.status === 'locked' ? void syncFolderNow(true) : showFolderDialog())}
       title={title}
-      aria-label="Gemeinsamer Ordner"
+      aria-label={tr("Gemeinsamer Ordner")}
     >
       {icon}
       {cls === 'warn-icon' && <span className="warn-dot" />}
@@ -213,13 +214,13 @@ function CollabIndicator() {
   return (
     <button
       className="icon-btn muted"
-      title="Zusammenarbeiten: gemeinsamer Ordner (Nextcloud …) oder Google Drive"
-      aria-label="Zusammenarbeiten"
+      title={tr("Zusammenarbeiten: gemeinsamer Ordner (Nextcloud …) oder Google Drive")}
+      aria-label={tr("Zusammenarbeiten")}
       onClick={(e) =>
         openMenuAt(e.currentTarget, [
-          { header: 'Zusammenarbeiten' },
-          { label: 'Gemeinsamer Ordner (Nextcloud, Seafile …)', icon: <FolderSync size={15} />, onClick: showFolderDialog },
-          { label: 'Google Drive', icon: <Cloud size={15} />, onClick: showDriveDialog },
+          { header: tr("Zusammenarbeiten") },
+          { label: tr("Gemeinsamer Ordner (Nextcloud, Seafile …)"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
+          { label: tr("Google Drive"), icon: <Cloud size={15} />, onClick: showDriveDialog },
         ])
       }
     >
@@ -253,19 +254,19 @@ function SaveIndicator() {
   if (state === 'error')
     content = (
       <>
-        <AlertTriangle size={14} /> <span>Nicht gespeichert</span>
+        <AlertTriangle size={14} /> <span>{tr("Nicht gespeichert")}</span>
       </>
     );
   else if (state === 'saving' || state === 'pending')
     content = (
       <>
-        <Loader2 size={14} className="spin" /> <span>Speichert …</span>
+        <Loader2 size={14} className="spin" /> <span>{tr("Speichert …")}</span>
       </>
     );
   else
     content = (
       <>
-        <Check size={14} /> <span>Gespeichert</span>
+        <Check size={14} /> <span>{tr("Gespeichert")}</span>
       </>
     );
   return (
@@ -322,45 +323,45 @@ export function TopBar() {
   const projectMenu = (el: HTMLElement) => {
     const encrypted = !!useStore.getState().project?.encryption;
     const items: MenuItem[] = [
-      { header: 'Projekt' },
-      { label: 'Projektinformationen', icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
+      { header: tr("Projekt") },
+      { label: tr("Projektinformationen"), icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
       {
-        label: 'Umbenennen …',
+        label: tr("Umbenennen …"),
         icon: <FileUp size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: 'Projekt umbenennen', initial: name });
+          const n = await promptDialog({ title: tr("Projekt umbenennen"), initial: name });
           if (n) renameProject(n);
         },
       },
-      { label: 'Als Projektdatei sichern (.qcproj)', icon: <Save size={15} />, onClick: exportProjectFile },
-      { label: 'Sicherungen & Wiederherstellung …', icon: <History size={15} />, onClick: showBackups },
-      { label: 'Änderungsverlauf …', icon: <ListChecks size={15} />, onClick: showChangelog },
-      { label: encrypted ? 'Verschlüsselung (eingeschaltet) …' : 'Verschlüsselung …', icon: <Lock size={15} />, onClick: showEncryptionDialog },
-      { label: 'Anonymisieren …', icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
-      { label: 'Sprecher …', icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
-      { label: 'Gemeinsamer Ordner (Nextcloud …) …', icon: <FolderSync size={15} />, onClick: showFolderDialog },
-      { label: 'Google Drive: speichern, teilen, synchronisieren …', icon: <Cloud size={15} />, onClick: showDriveDialog },
-      { label: 'REFI-QDA-Export (.qdpx)', icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
-      { label: 'Als Taguette-Projekt exportieren (.sqlite3)', icon: <Database size={15} />, onClick: exportTaguetteFile },
+      { label: tr("Als Projektdatei sichern (.qcproj)"), icon: <Save size={15} />, onClick: exportProjectFile },
+      { label: tr("Sicherungen & Wiederherstellung …"), icon: <History size={15} />, onClick: showBackups },
+      { label: tr("Änderungsverlauf …"), icon: <ListChecks size={15} />, onClick: showChangelog },
+      { label: encrypted ? tr("Verschlüsselung (eingeschaltet) …") : tr("Verschlüsselung …"), icon: <Lock size={15} />, onClick: showEncryptionDialog },
+      { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
+      { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
+      { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
+      { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
+      { label: tr("REFI-QDA-Export (.qdpx)"), icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
+      { label: tr("Als Taguette-Projekt exportieren (.sqlite3)"), icon: <Database size={15} />, onClick: exportTaguetteFile },
       {
-        label: 'Projekt importieren (QualiCode, REFI-QDA, Taguette) …',
+        label: tr("Projekt importieren (QualiCode, REFI-QDA, Taguette) …"),
         icon: <FolderOpen size={15} />,
         onClick: () => void importProjectInteractive(),
       },
       { divider: true },
-      { header: 'Codebuch / Codierleitfaden' },
-      { label: 'Als Word-Dokument (.doc)', icon: <FileDown size={15} />, onClick: () => exportCodebook('word') },
-      { label: 'Als HTML', icon: <FileDown size={15} />, onClick: () => exportCodebook('html') },
-      { label: 'Als Markdown', icon: <FileDown size={15} />, onClick: () => exportCodebook('md') },
-      { label: 'Als Tabelle (CSV/Excel)', icon: <FileDown size={15} />, onClick: () => exportCodebook('csv') },
-      { label: 'Als Gliederung (TXT)', icon: <FileDown size={15} />, onClick: () => exportCodebook('txt') },
-      { label: 'REFI-QDA-Codebuch (.qdc)', icon: <FileDown size={15} />, onClick: () => exportCodebook('qdc') },
-      { label: 'Drucken …', icon: <Printer size={15} />, onClick: printCodebook },
-      { label: 'REFI-QDA-Codebuch importieren …', icon: <FileUp size={15} />, onClick: importCodebookQdc },
+      { header: tr("Codebuch / Codierleitfaden") },
+      { label: tr("Als Word-Dokument (.doc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('word') },
+      { label: tr("Als HTML"), icon: <FileDown size={15} />, onClick: () => exportCodebook('html') },
+      { label: tr("Als Markdown"), icon: <FileDown size={15} />, onClick: () => exportCodebook('md') },
+      { label: tr("Als Tabelle (CSV/Excel)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('csv') },
+      { label: tr("Als Gliederung (TXT)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('txt') },
+      { label: tr("REFI-QDA-Codebuch (.qdc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('qdc') },
+      { label: tr("Drucken …"), icon: <Printer size={15} />, onClick: printCodebook },
+      { label: tr("REFI-QDA-Codebuch importieren …"), icon: <FileUp size={15} />, onClick: importCodebookQdc },
       { divider: true },
-      ...(canInstall() ? [{ label: 'Als App installieren …', icon: <Download size={15} />, onClick: () => void installApp() }] : []),
-      { label: 'Tastenkürzel', icon: <Keyboard size={15} />, onClick: showShortcuts },
-      { label: 'Projekt schließen', icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
+      ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),
+      { label: tr("Tastenkürzel"), icon: <Keyboard size={15} />, onClick: showShortcuts },
+      { label: tr("Projekt schließen"), icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
     ];
     openMenuAt(el, items);
   };
@@ -368,7 +369,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <button className="brand" onClick={(e) => projectMenu(e.currentTarget)} title="Projektmenü">
+        <button className="brand" onClick={(e) => projectMenu(e.currentTarget)} title={tr("Projektmenü")}>
           <img src="./favicon.svg" alt="" width={22} height={22} />
           <span className="project-name">{name}</span>
           <ChevronDown size={14} />
@@ -377,7 +378,7 @@ export function TopBar() {
         <SaveIndicator />
         <CollabIndicator />
       </div>
-      <nav className={`view-tabs ${compact ? `compact-${compact}` : ''}`} aria-label="Ansichten" ref={navRef}>
+      <nav className={`view-tabs ${compact ? `compact-${compact}` : ''}`} aria-label={tr("Ansichten")} ref={navRef}>
         {VIEWS.map((v) => (
           <button key={v.id} className={`view-tab ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} title={v.title}>
             {v.icon}
@@ -391,8 +392,8 @@ export function TopBar() {
           className="icon-btn"
           onClick={undo}
           disabled={!past.length}
-          title={past.length ? `Rückgängig: ${past[past.length - 1].label} (Strg+Z)` : 'Rückgängig (Strg+Z)'}
-          aria-label="Rückgängig"
+          title={past.length ? tr("Rückgängig: {0} (Strg+Z)", [past[past.length - 1].label]) : tr("Rückgängig (Strg+Z)")}
+          aria-label={tr("Rückgängig")}
         >
           <Undo2 size={18} />
         </button>
@@ -400,16 +401,16 @@ export function TopBar() {
           className="icon-btn"
           onClick={redo}
           disabled={!future.length}
-          title={future.length ? `Wiederholen: ${future[future.length - 1].label} (Strg+Y)` : 'Wiederholen (Strg+Y)'}
-          aria-label="Wiederholen"
+          title={future.length ? tr("Wiederholen: {0} (Strg+Y)", [future[future.length - 1].label]) : tr("Wiederholen (Strg+Y)")}
+          aria-label={tr("Wiederholen")}
         >
           <Redo2 size={18} />
         </button>
         <button
           className="icon-btn"
           onClick={() => setGlobalPref('inspectorOpen', !inspectorOpen)}
-          title={inspectorOpen ? 'Detailbereich ausblenden' : 'Detailbereich einblenden'}
-          aria-label="Detailbereich umschalten"
+          title={inspectorOpen ? tr("Detailbereich ausblenden") : tr("Detailbereich einblenden")}
+          aria-label={tr("Detailbereich umschalten")}
         >
           {inspectorOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
         </button>

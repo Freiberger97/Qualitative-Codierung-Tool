@@ -23,6 +23,7 @@ import { promptDialog, openModal, ModalHeader } from '../common/modal';
 import { pickFiles } from '../../io/download';
 import { DOCUMENT_ACCEPT, importDocumentFile } from '../../io/importDocs';
 import { DOC_MIME } from '../dnd';
+import { t } from '../../i18n';
 
 export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null) {
   const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
@@ -31,7 +32,7 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
   for (const f of list) {
     try {
       const d = await importDocumentFile(f);
-      if (!d.text.trim()) toast(`„${f.name}“ enthält keinen Text.`, 'error');
+      if (!d.text.trim()) toast(t("„{0}“ enthält keinen Text.", [f.name]), 'error');
       else docs.push(d);
     } catch (e) {
       toast(`${f.name}: ${(e as Error).message}`, 'error', { ms: 6000 });
@@ -40,7 +41,7 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
   if (!docs.length) return;
   const ids = A.addDocuments(docs, groupId);
   if (ids[0]) openDocument(ids[0]);
-  toast(docs.length === 1 ? `„${docs[0].name}“ importiert` : `${docs.length} Dokumente importiert`, 'success');
+  toast(docs.length === 1 ? t("„{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), 'success');
 }
 
 export function newDocumentFromText() {
@@ -56,17 +57,17 @@ function PasteDocument({ close }: { close: (v: { name: string; text: string } | 
   const [text, setText] = useState('');
   return (
     <>
-      <ModalHeader title="Dokument aus Text erstellen" onClose={() => close(null)} />
+      <ModalHeader title={t("Dokument aus Text erstellen")} onClose={() => close(null)} />
       <div className="modal-body">
-        <label className="field-label">Name</label>
+        <label className="field-label">{t("Name")}</label>
         <input value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="field-label">Text (jede Zeile wird ein Absatz)</label>
-        <textarea data-autofocus rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder="Text hier einfügen …" />
+        <label className="field-label">{t("Text (jede Zeile wird ein Absatz)")}</label>
+        <textarea data-autofocus rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Text hier einfügen …")} />
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
         <button className="primary" disabled={!text.trim()} onClick={() => close({ name, text })}>
-          Erstellen
+          {t("Erstellen")}
         </button>
       </div>
     </>
@@ -86,20 +87,19 @@ function EditText({ doc, segCount, close }: { doc: QDocument; segCount: number; 
   const [text, setText] = useState(doc.text);
   return (
     <>
-      <ModalHeader title={`Text bearbeiten: ${doc.name}`} onClose={() => close(null)} />
+      <ModalHeader title={t("Text bearbeiten: {0}", [doc.name])} onClose={() => close(null)} />
       <div className="modal-body">
         {segCount > 0 && (
           <p className="hint warn">
-            Das Dokument hat {segCount} codierte Segmente. Ihre Positionen werden automatisch angepasst; Codierungen in
-            gelöschten Passagen entfallen.
+            {t("Das Dokument hat")}{' '} {segCount} {t("codierte Segmente. Ihre Positionen werden automatisch angepasst; Codierungen in gelöschten Passagen entfallen.")}
           </p>
         )}
         <textarea data-autofocus className="mono" rows={20} value={text} onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>Abbrechen</button>
+        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
         <button className="primary" onClick={() => close(text)}>
-          Speichern
+          {t("Speichern")}
         </button>
       </div>
     </>
@@ -121,34 +121,34 @@ export function DocumentPanel() {
   const docMenu = (doc: QDocument, x: number, y: number) => {
     const items: MenuItem[] = [
       {
-        label: 'Umbenennen …',
+        label: t("Umbenennen …"),
         icon: <Pencil size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: 'Dokument umbenennen', initial: doc.name });
+          const n = await promptDialog({ title: t("Dokument umbenennen"), initial: doc.name });
           if (n) A.renameDocument(doc.id, n);
         },
       },
-      { label: 'Text bearbeiten …', icon: <FileEdit size={15} />, onClick: () => editDocumentText(doc.id) },
+      { label: t("Text bearbeiten …"), icon: <FileEdit size={15} />, onClick: () => editDocumentText(doc.id) },
       { divider: true },
-      { header: 'Verschieben nach' },
+      { header: t("Verschieben nach") },
       ...(doc.groupId
-        ? [{ label: 'Ohne Gruppe', icon: <FolderInput size={15} />, onClick: () => A.moveDocument(doc.id, null) } as MenuItem]
+        ? [{ label: t("Ohne Gruppe"), icon: <FolderInput size={15} />, onClick: () => A.moveDocument(doc.id, null) } as MenuItem]
         : []),
       ...groups
         .filter((g) => g.id !== doc.groupId)
         .map((g) => ({ label: g.name, icon: <Folder size={15} />, onClick: () => A.moveDocument(doc.id, g.id) }) as MenuItem),
       {
-        label: 'Neue Gruppe …',
+        label: t("Neue Gruppe …"),
         icon: <FolderPlus size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: 'Neue Dokumentgruppe', initial: 'Neue Gruppe' });
+          const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
           if (!n) return;
           const gid = A.addGroup(n);
           if (gid) A.moveDocument(doc.id, gid);
         },
       },
       { divider: true },
-      { label: 'Löschen …', icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteDocumentInteractive(doc.id) },
+      { label: t("Löschen …"), icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteDocumentInteractive(doc.id) },
     ];
     openMenu({ x, y }, items);
   };
@@ -157,19 +157,19 @@ export function DocumentPanel() {
     const g = project.documentGroups[gid];
     openMenu({ x, y }, [
       {
-        label: 'Dokumente importieren …',
+        label: t("Dokumente importieren …"),
         icon: <Upload size={15} />,
         onClick: () => importDocumentsInteractive(undefined, gid),
       },
       {
-        label: 'Umbenennen …',
+        label: t("Umbenennen …"),
         icon: <Pencil size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: 'Gruppe umbenennen', initial: g.name });
+          const n = await promptDialog({ title: t("Gruppe umbenennen"), initial: g.name });
           if (n) A.renameGroup(gid, n);
         },
       },
-      { label: 'Gruppe löschen …', icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteGroupInteractive(gid) },
+      { label: t("Gruppe löschen …"), icon: <Trash2 size={15} />, danger: true, onClick: () => A.deleteGroupInteractive(gid) },
     ]);
   };
 
@@ -224,7 +224,7 @@ export function DocumentPanel() {
         {n > 0 && <span className="badge">{n}</span>}
         <button
           className="icon-btn small row-action"
-          aria-label="Dokumentmenü"
+          aria-label={t("Dokumentmenü")}
           onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
@@ -241,20 +241,20 @@ export function DocumentPanel() {
     <section className="panel doc-panel">
       <div className="panel-header">
         <h2>
-          Dokumente <span className="count">{total}</span>
+          {t("Dokumente")}{' '} <span className="count">{total}</span>
         </h2>
         <div className="panel-actions">
-          <button className="icon-btn" title="Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML)" onClick={() => importDocumentsInteractive()}>
+          <button className="icon-btn" title={t("Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML)")} onClick={() => importDocumentsInteractive()}>
             <Upload size={16} />
           </button>
-          <button className="icon-btn" title="Dokument aus eingefügtem Text erstellen" onClick={newDocumentFromText}>
+          <button className="icon-btn" title={t("Dokument aus eingefügtem Text erstellen")} onClick={newDocumentFromText}>
             <ClipboardPaste size={16} />
           </button>
           <button
             className="icon-btn"
-            title="Neue Dokumentgruppe"
+            title={t("Neue Dokumentgruppe")}
             onClick={async () => {
-              const n = await promptDialog({ title: 'Neue Dokumentgruppe', initial: 'Neue Gruppe' });
+              const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
               if (n) A.addGroup(n);
             }}
           >
@@ -270,11 +270,11 @@ export function DocumentPanel() {
       >
         {total === 0 && groups.length === 0 && (
           <div className="empty-hint">
-            <p>Noch keine Dokumente.</p>
+            <p>{t("Noch keine Dokumente.")}</p>
             <button className="primary small" onClick={() => importDocumentsInteractive()}>
-              <Upload size={14} /> Dateien importieren
+              <Upload size={14} /> {t("Dateien importieren")}
             </button>
-            <p className="muted small">oder Dateien hierher ziehen</p>
+            <p className="muted small">{t("oder Dateien hierher ziehen")}</p>
           </div>
         )}
         {ungrouped.map(renderDoc)}
@@ -300,7 +300,7 @@ export function DocumentPanel() {
                 <span className="count">{docs.length}</span>
                 <button
                   className="icon-btn small row-action"
-                  aria-label="Gruppenmenü"
+                  aria-label={t("Gruppenmenü")}
                   onClick={(e) => {
                     e.stopPropagation();
                     const r = e.currentTarget.getBoundingClientRect();

@@ -18,6 +18,7 @@ import { serializeProject } from '../../io/projectFile';
 import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
+import { t as tr } from '../../i18n';
 
 const REASON: Record<BackupInfo['reason'], string> = {
   auto: 'automatisch',
@@ -78,76 +79,75 @@ function BackupBody({ close }: { close: () => void }) {
   let lastDay = '';
   return (
     <>
-      <ModalHeader title="Sicherungen" onClose={close} />
+      <ModalHeader title={tr("Sicherungen")} onClose={close} />
       <div className="modal-body backup-dialog">
         <section className="backup-status">
           <div className="backup-row">
             <History size={18} className="accent" />
             <div>
-              <strong>Sicherungspunkte im Browser</strong>
+              <strong>{tr("Sicherungspunkte im Browser")}</strong>
               <span className="muted small">
-                Bei Änderungen automatisch alle{' '}
-                <select value={st.intervalMin} onChange={(e) => setBackupInterval(Number(e.target.value))} aria-label="Intervall">
-                  <option value={1}>1 Minute</option>
-                  <option value={2}>2 Minuten</option>
-                  <option value={5}>5 Minuten</option>
-                  <option value={10}>10 Minuten</option>
+                {tr("Bei Änderungen automatisch alle")}{' '}
+                <select value={st.intervalMin} onChange={(e) => setBackupInterval(Number(e.target.value))} aria-label={tr("Intervall")}>
+                  <option value={1}>{tr("1 Minute")}</option>
+                  <option value={2}>{tr("2 Minuten")}</option>
+                  <option value={5}>{tr("5 Minuten")}</option>
+                  <option value={10}>{tr("10 Minuten")}</option>
                 </select>{' '}
-                · letzte: {relativeTime(st.lastBackupAt)}
+                {tr("· letzte:")}{' '} {relativeTime(st.lastBackupAt)}
               </span>
             </div>
             <button className="small" onClick={() => void backupNow()}>
-              <Save size={14} /> Jetzt sichern
+              <Save size={14} /> {tr("Jetzt sichern")}
             </button>
           </div>
           <div className="backup-row">
             <HardDrive size={18} className="accent" />
             <div>
-              <strong>Sicherungsdatei auf diesem Gerät</strong>
+              <strong>{tr("Sicherungsdatei auf diesem Gerät")}</strong>
               {st.fileStatus === 'unsupported' && (
                 <span className="muted small">
-                  Ihr Browser erlaubt kein automatisches Schreiben von Dateien (nur Chrome, Edge, Opera). Nutzen Sie die
-                  Sicherungspunkte unten oder „Als Projektdatei sichern“.
+                  {tr("Ihr Browser erlaubt kein automatisches Schreiben von Dateien (nur Chrome, Edge, Opera). Nutzen Sie die Sicherungspunkte unten oder „Als Projektdatei sichern“.")}
                 </span>
               )}
               {st.fileStatus === 'none' && (
-                <span className="muted small">Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.</span>
+                <span className="muted small">{tr("Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.")}</span>
               )}
               {st.fileStatus === 'ok' && (
                 <span className="muted small">
-                  „{st.fileName}“ · aktualisiert {relativeTime(st.lastFileWriteAt)}
+                  „{st.fileName}{tr("“ · aktualisiert")}{' '} {relativeTime(st.lastFileWriteAt)}
                 </span>
               )}
               {st.fileStatus === 'needs-permission' && (
-                <span className="warn-text small">„{st.fileName}“ – Schreibzugriff muss nach dem Browser-Neustart bestätigt werden.</span>
+                <span className="warn-text small">„{st.fileName}{tr("“ – Schreibzugriff muss nach dem Browser-Neustart bestätigt werden.")}</span>
               )}
-              {st.fileStatus === 'error' && <span className="warn-text small">Fehler beim Schreiben: {st.fileError}</span>}
+              {st.fileStatus === 'error' && <span className="warn-text small">{tr("Fehler beim Schreiben:")}{' '} {st.fileError}</span>}
             </div>
             {st.fileStatus === 'none' && (
               <button className="small primary" onClick={() => void linkBackupFile()}>
-                <Link2 size={14} /> Datei wählen …
+                <Link2 size={14} /> {tr("Datei wählen …")}
               </button>
             )}
             {st.fileStatus === 'needs-permission' && (
               <button className="small primary" onClick={() => void resumeFileBackup()}>
-                <Play size={14} /> Fortsetzen
+                <Play size={14} /> {tr("Fortsetzen")}
               </button>
             )}
             {(st.fileStatus === 'ok' || st.fileStatus === 'error' || st.fileStatus === 'needs-permission') && (
-              <button className="small" onClick={() => void unlinkBackupFile()} title="Verknüpfung aufheben (Datei bleibt erhalten)">
-                <Unlink size={14} /> Trennen
+              <button className="small" onClick={() => void unlinkBackupFile()} title={tr("Verknüpfung aufheben (Datei bleibt erhalten)")}>
+                <Unlink size={14} /> {tr("Trennen")}
               </button>
             )}
           </div>
         </section>
 
         <h3 className="backup-list-title">
-          Wiederherstellen <span className="muted small">– alle der letzten Stunde, danach stündlich (2 Tage) und täglich (30 Tage)</span>
+          {tr("Wiederherstellen")}{' '} <span className="muted small">{tr("– alle der letzten Stunde, danach stündlich (2 Tage) und täglich (30 Tage)")}</span>
         </h3>
         {list === null ? (
-          <p className="muted">Lade …</p>
+          <p className="muted">{tr("Lade …")}</p>
         ) : list.length === 0 ? (
-          <p className="muted">Noch keine Sicherungspunkte. Der erste entsteht automatisch nach der nächsten Änderung.</p>
+          <p className="muted">{tr("Noch keine Sicherungspunkte. Der erste entsteht automatisch nach der nächsten Änderung.")}</p>
         ) : (
           <div className="backup-list">
             {list.map((b) => {
@@ -160,17 +160,17 @@ function BackupBody({ close }: { close: () => void }) {
                   <div className="backup-item">
                     <span className="backup-time">{fmtTime(b.time)}</span>
                     <span className="muted small backup-meta">
-                      {REASON[b.reason]} · {b.documents} Dok. · {b.codes} Codes · {b.segments} Segmente
+                      {REASON[b.reason]} · {b.documents} {tr("Dok. ·")}{' '} {b.codes} {tr("Codes ·")}{' '} {b.segments} {tr("Segmente")}
                     </span>
                     <span className="backup-actions">
                       <button
                         className="icon-btn small"
-                        title="Diesen Stand wiederherstellen (rückgängig machbar)"
+                        title={tr("Diesen Stand wiederherstellen (rückgängig machbar)")}
                         onClick={async () => {
                           const ok = await confirmDialog({
-                            title: 'Sicherung wiederherstellen?',
-                            message: `Das Projekt wird auf den Stand von ${dayLabel(b.time)}, ${fmtTime(b.time)} zurückgesetzt. Der aktuelle Stand wird vorher gesichert; der Schritt lässt sich mit Strg+Z rückgängig machen.`,
-                            confirmLabel: 'Wiederherstellen',
+                            title: tr("Sicherung wiederherstellen?"),
+                            message: tr("Das Projekt wird auf den Stand von {0}, {1} zurückgesetzt. Der aktuelle Stand wird vorher gesichert; der Schritt lässt sich mit Strg+Z rückgängig machen.", [dayLabel(b.time), fmtTime(b.time)]),
+                            confirmLabel: tr("Wiederherstellen"),
                           });
                           if (!ok) return;
                           await restoreBackup(b.key);
@@ -181,7 +181,7 @@ function BackupBody({ close }: { close: () => void }) {
                       </button>
                       <button
                         className="icon-btn small"
-                        title="Als eigenes Projekt öffnen (Vergleich)"
+                        title={tr("Als eigenes Projekt öffnen (Vergleich)")}
                         onClick={async () => {
                           await openBackupAsCopy(b.key);
                           close();
@@ -191,7 +191,7 @@ function BackupBody({ close }: { close: () => void }) {
                       </button>
                       <button
                         className="icon-btn small"
-                        title="Als Projektdatei herunterladen"
+                        title={tr("Als Projektdatei herunterladen")}
                         onClick={async () => {
                           const p = await loadBackup(b.key);
                           if (!p) return;
@@ -204,7 +204,7 @@ function BackupBody({ close }: { close: () => void }) {
                       </button>
                       <button
                         className="icon-btn small"
-                        title="Sicherungspunkt löschen"
+                        title={tr("Sicherungspunkt löschen")}
                         onClick={async () => {
                           await deleteBackup(project.id, b.key);
                           setList(await listBackups(project.id));
@@ -221,19 +221,17 @@ function BackupBody({ close }: { close: () => void }) {
         )}
         {persist === 'persisted' && (
           <p className="persist-state ok small">
-            <ShieldCheck size={14} /> Browserspeicher ist dauerhaft geschützt – der Browser löscht diese Daten nicht von sich aus.
+            <ShieldCheck size={14} /> {tr("Browserspeicher ist dauerhaft geschützt – der Browser löscht diese Daten nicht von sich aus.")}
           </p>
         )}
         {persist === 'not-persisted' && (
           <div className="persist-state warn small">
             <ShieldAlert size={15} />
             <div>
-              <strong>Speicher nicht dauerhaft geschützt.</strong> Bei Platzmangel darf der Browser Projekte und Sicherungen löschen. In Chrome und
-              Edge hilft es, QualiCode als App zu installieren; Firefox fragt nach. Sichern Sie zusätzlich eine Projektdatei oder nutzen Sie die
-              Sicherungsdatei auf dem Gerät.
+              <strong>{tr("Speicher nicht dauerhaft geschützt.")}</strong> {tr("Bei Platzmangel darf der Browser Projekte und Sicherungen löschen. In Chrome und Edge hilft es, QualiCode als App zu installieren; Firefox fragt nach. Sichern Sie zusätzlich eine Projektdatei oder nutzen Sie die Sicherungsdatei auf dem Gerät.")}
               <div>
                 <button className="small" onClick={() => void requestPersistentStorage().then(setPersist)}>
-                  Dauerhaften Speicher anfordern
+                  {tr("Dauerhaften Speicher anfordern")}
                 </button>
               </div>
             </div>

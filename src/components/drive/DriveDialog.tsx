@@ -40,6 +40,7 @@ import { DriveError, type DriveFileMeta, type DrivePermission } from '../../io/g
 import { copyToClipboard } from '../../io/download';
 import { relativeTime } from '../layout/BackupDialog';
 import { isFolderLinked, unlinkFolder } from '../../store/folderService';
+import { t as tr } from '../../i18n';
 
 /* ------------------------------------------------------------------ */
 /* Einrichtung                                                         */
@@ -54,36 +55,35 @@ function SetupForm({ onDone }: { onDone: () => void }) {
   return (
     <div className="drive-setup">
       <p>
-        QualiCode läuft ohne eigenen Server. Für Google Drive wird deshalb einmalig eine <strong>OAuth-Client-ID</strong> aus der Google
-        Cloud Console benötigt (kostenlos):
+        {tr("QualiCode läuft ohne eigenen Server. Für Google Drive wird deshalb einmalig eine")}{' '} <strong>{tr("OAuth-Client-ID")}</strong> {tr("aus der Google Cloud Console benötigt (kostenlos):")}
       </p>
       <ol className="small">
         <li>
-          Projekt anlegen unter <code>console.cloud.google.com</code> und die <em>Google Drive API</em> sowie die <em>Google Picker API</em>{' '}
-          aktivieren.
+          {tr("Projekt anlegen unter")}{' '} <code>{tr("console.cloud.google.com")}</code> {tr("und die")}{' '} <em>{tr("Google Drive API")}</em> {tr("sowie die")}{' '} <em>{tr("Google Picker API")}</em>{' '}
+          {tr("aktivieren.")}
         </li>
-        <li>OAuth-Zustimmungsbildschirm einrichten (Typ „Extern“ oder „Intern“ für die Hochschule), Bereich <code>drive.file</code>.</li>
+        <li>{tr("OAuth-Zustimmungsbildschirm einrichten (Typ „Extern“ oder „Intern“ für die Hochschule), Bereich")}{' '} <code>{tr("drive.file")}</code>.</li>
         <li>
-          Anmeldedaten → OAuth-Client-ID → <em>Webanwendung</em>; als autorisierten JavaScript-Ursprung eintragen:{' '}
+          {tr("Anmeldedaten → OAuth-Client-ID →")}{' '} <em>{tr("Webanwendung")}</em>{tr("; als autorisierten JavaScript-Ursprung eintragen:")}{' '}
           <code>{location.origin}</code>
         </li>
-        <li>Für das Öffnen geteilter Projekte zusätzlich einen API-Schlüssel anlegen und die Projektnummer notieren.</li>
+        <li>{tr("Für das Öffnen geteilter Projekte zusätzlich einen API-Schlüssel anlegen und die Projektnummer notieren.")}</li>
       </ol>
-      <label className="field-label">OAuth-Client-ID *</label>
+      <label className="field-label">{tr("OAuth-Client-ID *")}</label>
       <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="123456789-abc.apps.googleusercontent.com" />
       <div className="two-cols">
         <div>
-          <label className="field-label">API-Schlüssel (für Dateiauswahl)</label>
-          <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIza…" />
+          <label className="field-label">{tr("API-Schlüssel (für Dateiauswahl)")}</label>
+          <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={tr("AIza…")} />
         </div>
         <div>
-          <label className="field-label">Projektnummer (App-ID)</label>
+          <label className="field-label">{tr("Projektnummer (App-ID)")}</label>
           <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="123456789" />
         </div>
       </div>
       <p className="muted small">
-        Die Werte werden nur in diesem Browser gespeichert. Administratoren können sie beim Build über <code>VITE_GOOGLE_CLIENT_ID</code>,{' '}
-        <code>VITE_GOOGLE_API_KEY</code> und <code>VITE_GOOGLE_APP_ID</code> vorgeben.
+        {tr("Die Werte werden nur in diesem Browser gespeichert. Administratoren können sie beim Build über")}{' '} <code>{tr("VITE_GOOGLE_CLIENT_ID")}</code>,{' '}
+        <code>{tr("VITE_GOOGLE_API_KEY")}</code> {tr("und")}{' '} <code>{tr("VITE_GOOGLE_APP_ID")}</code> {tr("vorgeben.")}
       </p>
       <div className="row-end">
         <button
@@ -92,11 +92,11 @@ function SetupForm({ onDone }: { onDone: () => void }) {
           onClick={() => {
             saveGoogleConfig({ clientId: clientId.trim(), apiKey: apiKey.trim(), appId: appId.trim() });
             refreshDriveConfig();
-            toast('Google-Einstellungen gespeichert', 'success');
+            toast(tr("Google-Einstellungen gespeichert"), 'success');
             onDone();
           }}
         >
-          Speichern
+          {tr("Speichern")}
         </button>
       </div>
     </div>
@@ -108,12 +108,12 @@ function SetupForm({ onDone }: { onDone: () => void }) {
 /* ------------------------------------------------------------------ */
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: 'Eigentümer',
-  organizer: 'Verwalter',
-  fileOrganizer: 'Verwalter',
-  writer: 'Bearbeiten',
-  commenter: 'Kommentieren',
-  reader: 'Lesen',
+  owner: tr("Eigentümer"),
+  organizer: tr("Verwalter"),
+  fileOrganizer: tr("Verwalter"),
+  writer: tr("Bearbeiten"),
+  commenter: tr("Kommentieren"),
+  reader: tr("Lesen"),
 };
 
 function SharePanel() {
@@ -139,28 +139,28 @@ function SharePanel() {
   return (
     <section className="drive-section">
       <h3>
-        <Share2 size={15} /> Teilen
+        <Share2 size={15} /> {tr("Teilen")}
       </h3>
       {perms === null ? (
-        <p className="muted small">Lade Freigaben …</p>
+        <p className="muted small">{tr("Lade Freigaben …")}</p>
       ) : (
         <ul className="perm-list">
           {perms.map((p) => (
             <li key={p.id}>
               <span className="perm-name">
-                {p.displayName || p.emailAddress || (p.type === 'anyone' ? 'Jeder mit dem Link' : p.type)}
+                {p.displayName || p.emailAddress || (p.type === 'anyone' ? tr("Jeder mit dem Link") : p.type)}
                 {p.emailAddress && p.displayName && <span className="muted small"> · {p.emailAddress}</span>}
               </span>
               <span className="badge">{ROLE_LABEL[p.role] ?? p.role}</span>
               {p.role !== 'owner' && (
                 <button
                   className="icon-btn small"
-                  title="Zugriff entfernen"
+                  title={tr("Zugriff entfernen")}
                   onClick={async () => {
                     const ok = await confirmDialog({
-                      title: 'Zugriff entfernen?',
-                      message: `${p.emailAddress ?? p.displayName} verliert den Zugriff auf die Projektdatei.`,
-                      confirmLabel: 'Entfernen',
+                      title: tr("Zugriff entfernen?"),
+                      message: tr("{0} verliert den Zugriff auf die Projektdatei.", [p.emailAddress ?? p.displayName]),
+                      confirmLabel: tr("Entfernen"),
                       danger: true,
                     });
                     if (ok && (await removePermission(p.id))) void load();
@@ -174,10 +174,10 @@ function SharePanel() {
         </ul>
       )}
       <div className="share-form">
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" />
-        <select value={role} onChange={(e) => setRole(e.target.value as 'writer' | 'reader')} aria-label="Berechtigung">
-          <option value="writer">Bearbeiten</option>
-          <option value="reader">Nur lesen</option>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("E-Mail-Adresse")} aria-label={tr("E-Mail-Adresse")} />
+        <select value={role} onChange={(e) => setRole(e.target.value as 'writer' | 'reader')} aria-label={tr("Berechtigung")}>
+          <option value="writer">{tr("Bearbeiten")}</option>
+          <option value="reader">{tr("Nur lesen")}</option>
         </select>
         <button
           className="primary small"
@@ -192,22 +192,21 @@ function SharePanel() {
             setBusy(false);
           }}
         >
-          <UserPlus size={14} /> Einladen
+          <UserPlus size={14} /> {tr("Einladen")}
         </button>
       </div>
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nachricht (optional)" className="share-note" />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Nachricht (optional)")} className="share-note" />
       <p className="muted small">
-        Eingeladene Personen erhalten eine E-Mail von Google mit einem Link zu QualiCode. Beim ersten Öffnen bestätigen sie die Datei in der
-        Google-Dateiauswahl.
+        {tr("Eingeladene Personen erhalten eine E-Mail von Google mit einem Link zu QualiCode. Beim ersten Öffnen bestätigen sie die Datei in der Google-Dateiauswahl.")}
       </p>
       <button
         className="link small"
         onClick={async () => {
           const ok = await copyToClipboard(projectShareLink(link.fileId));
-          toast(ok ? 'Projektlink kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+          toast(ok ? tr("Projektlink kopiert") : tr("Kopieren fehlgeschlagen"), ok ? 'success' : 'error');
         }}
       >
-        <Copy size={13} /> Projektlink kopieren
+        <Copy size={13} /> {tr("Projektlink kopieren")}
       </button>
     </section>
   );
@@ -230,7 +229,7 @@ function DriveBody({ close }: { close: () => void }) {
   if (setup)
     return (
       <>
-        <ModalHeader title="Google Drive einrichten" onClose={close} />
+        <ModalHeader title={tr("Google Drive einrichten")} onClose={close} />
         <div className="modal-body">
           <SetupForm onDone={() => setSetup(false)} />
         </div>
@@ -240,29 +239,29 @@ function DriveBody({ close }: { close: () => void }) {
   const link = st.link;
   return (
     <>
-      <ModalHeader title="Google Drive" onClose={close} />
+      <ModalHeader title={tr("Google Drive")} onClose={close} />
       <div className="modal-body drive-dialog">
         <section className="drive-account">
           <Cloud size={18} className="accent" />
           {st.signedIn && st.account ? (
             <span>
-              Angemeldet als <strong>{st.account.displayName}</strong> <span className="muted small">{st.account.emailAddress}</span>
+              {tr("Angemeldet als")}{' '} <strong>{st.account.displayName}</strong> <span className="muted small">{st.account.emailAddress}</span>
             </span>
           ) : st.signedIn ? (
-            <span>Angemeldet</span>
+            <span>{tr("Angemeldet")}</span>
           ) : (
-            <span className="muted">Nicht angemeldet</span>
+            <span className="muted">{tr("Nicht angemeldet")}</span>
           )}
           {st.signedIn ? (
             <button className="small" onClick={signOutGoogle}>
-              <LogOut size={14} /> Abmelden
+              <LogOut size={14} /> {tr("Abmelden")}
             </button>
           ) : (
             <button className="small primary" onClick={() => void signInGoogle(true)}>
-              <LogIn size={14} /> Mit Google anmelden
+              <LogIn size={14} /> {tr("Mit Google anmelden")}
             </button>
           )}
-          <button className="icon-btn small" title="Google-Einstellungen" onClick={() => setSetup(true)}>
+          <button className="icon-btn small" title={tr("Google-Einstellungen")} onClick={() => setSetup(true)}>
             <Settings size={15} />
           </button>
         </section>
@@ -270,13 +269,12 @@ function DriveBody({ close }: { close: () => void }) {
         {project && (
           <section className="drive-section">
             <h3>
-              <CloudUpload size={15} /> Dieses Projekt
+              <CloudUpload size={15} /> {tr("Dieses Projekt")}
             </h3>
             {!link ? (
               <>
                 <p className="muted small">
-                  Das Projekt ist noch nicht mit Google Drive verbunden. Nach dem Speichern wird es jede Minute automatisch synchronisiert;
-                  Änderungen mehrerer Personen werden zusammengeführt.
+                  {tr("Das Projekt ist noch nicht mit Google Drive verbunden. Nach dem Speichern wird es jede Minute automatisch synchronisiert; Änderungen mehrerer Personen werden zusammengeführt.")}
                 </p>
                 <div className="row-gap left">
                   <button
@@ -284,10 +282,10 @@ function DriveBody({ close }: { close: () => void }) {
                     onClick={async () => {
                       if (isFolderLinked()) {
                         const ok = await confirmDialog({
-                          title: 'Verbindung zum gemeinsamen Ordner trennen?',
+                          title: tr("Verbindung zum gemeinsamen Ordner trennen?"),
                           message:
-                            'Das Projekt wird bereits über einen gemeinsamen Ordner abgeglichen. Bitte nur einen Weg verwenden – soll die Ordner-Verbindung getrennt werden?',
-                          confirmLabel: 'Trennen und in Drive speichern',
+                            tr("Das Projekt wird bereits über einen gemeinsamen Ordner abgeglichen. Bitte nur einen Weg verwenden – soll die Ordner-Verbindung getrennt werden?"),
+                          confirmLabel: tr("Trennen und in Drive speichern"),
                         });
                         if (!ok) return;
                         await unlinkFolder();
@@ -295,7 +293,7 @@ function DriveBody({ close }: { close: () => void }) {
                       await saveToDrive();
                     }}
                   >
-                    <CloudUpload size={14} /> In Google Drive speichern
+                    <CloudUpload size={14} /> {tr("In Google Drive speichern")}
                   </button>
                 </div>
               </>
@@ -305,50 +303,50 @@ function DriveBody({ close }: { close: () => void }) {
                   <div>
                     <strong>{link.fileName}</strong>
                     <span className="muted small">
-                      {link.owner ? `Eigentümer: ${link.owner} · ` : ''}
-                      {link.canEdit ? 'Bearbeiten' : 'Nur lesen'} · zuletzt synchronisiert {relativeTime(st.lastSyncAt)}
-                      {link.lastModifiedBy ? ` · zuletzt geändert von ${link.lastModifiedBy}` : ''}
+                      {link.owner ? tr("Eigentümer: {0} · ", [link.owner]) : ''}
+                      {link.canEdit ? tr("Bearbeiten") : tr("Nur lesen")} {tr("· zuletzt synchronisiert")}{' '} {relativeTime(st.lastSyncAt)}
+                      {link.lastModifiedBy ? tr(" · zuletzt geändert von {0}", [link.lastModifiedBy]) : ''}
                     </span>
                   </div>
                   {link.webViewLink && (
-                    <a className="icon-btn" href={link.webViewLink} target="_blank" rel="noreferrer" title="In Google Drive öffnen">
+                    <a className="icon-btn" href={link.webViewLink} target="_blank" rel="noreferrer" title={tr("In Google Drive öffnen")}>
                       <ExternalLink size={15} />
                     </a>
                   )}
                 </div>
                 {st.status === 'auth' && (
                   <p className="hint warn">
-                    Die Google-Anmeldung ist abgelaufen – bitte erneut anmelden, damit weiter synchronisiert wird.
+                    {tr("Die Google-Anmeldung ist abgelaufen – bitte erneut anmelden, damit weiter synchronisiert wird.")}
                   </p>
                 )}
                 {st.status === 'readonly' && (
                   <p className="hint">
-                    <Eye size={13} /> Sie haben nur Lesezugriff. Änderungen anderer werden übernommen, eigene Änderungen bleiben lokal.
+                    <Eye size={13} /> {tr("Sie haben nur Lesezugriff. Änderungen anderer werden übernommen, eigene Änderungen bleiben lokal.")}
                   </p>
                 )}
                 {st.error && <p className="hint warn">{st.error}</p>}
                 <div className="row-gap left">
                   <button className="small primary" disabled={st.status === 'syncing'} onClick={() => void syncNow(true)}>
-                    <RefreshCw size={14} className={st.status === 'syncing' ? 'spin' : ''} /> Jetzt synchronisieren
+                    <RefreshCw size={14} className={st.status === 'syncing' ? 'spin' : ''} /> {tr("Jetzt synchronisieren")}
                   </button>
                   <button
                     className="small"
                     onClick={async () => {
                       const ok = await confirmDialog({
-                        title: 'Verknüpfung aufheben?',
-                        message: 'Das Projekt wird nicht mehr mit Google Drive synchronisiert. Die Datei in Drive und das lokale Projekt bleiben erhalten.',
-                        confirmLabel: 'Aufheben',
+                        title: tr("Verknüpfung aufheben?"),
+                        message: tr("Das Projekt wird nicht mehr mit Google Drive synchronisiert. Die Datei in Drive und das lokale Projekt bleiben erhalten."),
+                        confirmLabel: tr("Aufheben"),
                       });
                       if (ok) await unlinkDrive();
                     }}
                   >
-                    <Unlink size={14} /> Verknüpfung aufheben
+                    <Unlink size={14} /> {tr("Verknüpfung aufheben")}
                   </button>
                 </div>
                 {st.lastConflicts.length > 0 && (
                   <details className="conflicts">
                     <summary>
-                      <AlertTriangle size={13} /> {st.lastConflicts.length} Konflikt(e) bei der letzten Zusammenführung
+                      <AlertTriangle size={13} /> {st.lastConflicts.length} {tr("Konflikt(e) bei der letzten Zusammenführung")}
                     </summary>
                     <ul>
                       {st.lastConflicts.map((c, i) => (
@@ -368,7 +366,7 @@ function DriveBody({ close }: { close: () => void }) {
 
         <section className="drive-section">
           <h3>
-            <FolderOpen size={15} /> Projekt aus Google Drive öffnen
+            <FolderOpen size={15} /> {tr("Projekt aus Google Drive öffnen")}
           </h3>
           <OpenFromDrive onOpened={close} />
         </section>
@@ -411,12 +409,12 @@ export function OpenFromDrive({ onOpened }: { onOpened: () => void }) {
             setFiles(await listDriveProjects());
           }}
         >
-          <Cloud size={14} /> {signedIn ? 'Meine QualiCode-Projekte anzeigen' : 'Anmelden und Projekte anzeigen'}
+          <Cloud size={14} /> {signedIn ? tr("Meine QualiCode-Projekte anzeigen") : tr("Anmelden und Projekte anzeigen")}
         </button>
         <button
           className="small"
           disabled={busy || !picker}
-          title={picker ? 'Auch für Projekte, die andere mit Ihnen geteilt haben' : 'Erfordert API-Schlüssel und Projektnummer in den Einstellungen'}
+          title={picker ? tr("Auch für Projekte, die andere mit Ihnen geteilt haben") : tr("Erfordert API-Schlüssel und Projektnummer in den Einstellungen")}
           onClick={async () => {
             try {
               const picked = await pickDriveFile();
@@ -426,18 +424,18 @@ export function OpenFromDrive({ onOpened }: { onOpened: () => void }) {
             }
           }}
         >
-          <Link2 size={14} /> Datei auswählen (auch geteilte) …
+          <Link2 size={14} /> {tr("Datei auswählen (auch geteilte) …")}
         </button>
       </div>
       {files && (
         <ul className="drive-files">
-          {files.length === 0 && <li className="muted small">Keine Projekte gefunden. Mit Ihnen geteilte Projekte öffnen Sie über „Datei auswählen“.</li>}
+          {files.length === 0 && <li className="muted small">{tr("Keine Projekte gefunden. Mit Ihnen geteilte Projekte öffnen Sie über „Datei auswählen“.")}</li>}
           {files.map((f) => (
             <li key={f.id}>
               <button className="drive-file-btn" disabled={busy} onClick={() => void open(f.id)}>
                 <strong>{f.name}</strong>
                 <span className="muted small">
-                  {f.owners?.[0]?.displayName ?? ''} · geändert {new Date(f.modifiedTime).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
+                  {f.owners?.[0]?.displayName ?? ''} {tr("· geändert")}{' '} {new Date(f.modifiedTime).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}
                 </span>
               </button>
             </li>
@@ -459,30 +457,30 @@ export async function handleDriveDeepLink() {
   const fileId = decodeURIComponent(m[1]);
   history.replaceState(null, '', location.pathname + location.search);
   if (!googleConfigured()) {
-    toast('Dieser Link öffnet ein Projekt aus Google Drive – dafür muss Google Drive zuerst eingerichtet werden.', 'info', { ms: 8000 });
+    toast(tr("Dieser Link öffnet ein Projekt aus Google Drive – dafür muss Google Drive zuerst eingerichtet werden."), 'info', { ms: 8000 });
     showDriveDialog();
     return;
   }
   const ok = await confirmDialog({
-    title: 'Projekt aus Google Drive öffnen?',
-    message: `Der Link verweist auf ein geteiltes QualiCode-Projekt in Google Drive. Nach der Anmeldung wird es geöffnet und automatisch synchronisiert. (Adresse: ${appUrl()})`,
-    confirmLabel: 'Mit Google anmelden und öffnen',
+    title: tr("Projekt aus Google Drive öffnen?"),
+    message: tr("Der Link verweist auf ein geteiltes QualiCode-Projekt in Google Drive. Nach der Anmeldung wird es geöffnet und automatisch synchronisiert. (Adresse: {0})", [appUrl()]),
+    confirmLabel: tr("Mit Google anmelden und öffnen"),
   });
   if (!ok) return;
   try {
     await openFromDrive(fileId);
   } catch (e) {
     if (e instanceof DriveError && pickerConfigured()) {
-      toast('Bitte die Datei in der Google-Dateiauswahl bestätigen, damit QualiCode darauf zugreifen darf.', 'info', { ms: 6000 });
+      toast(tr("Bitte die Datei in der Google-Dateiauswahl bestätigen, damit QualiCode darauf zugreifen darf."), 'info', { ms: 6000 });
       try {
-        const picked = await pickDriveFile({ fileId, title: 'Geteiltes Projekt bestätigen' });
+        const picked = await pickDriveFile({ fileId, title: tr("Geteiltes Projekt bestätigen") });
         if (picked) await openFromDrive(picked.id);
       } catch (err) {
         toast((err as Error).message, 'error', { ms: 6000 });
       }
     } else if (e instanceof DriveError)
       toast(
-        'QualiCode hat noch keinen Zugriff auf diese Datei. Für geteilte Projekte müssen in den Google-Einstellungen API-Schlüssel und Projektnummer (Dateiauswahl) eingetragen sein.',
+        tr("QualiCode hat noch keinen Zugriff auf diese Datei. Für geteilte Projekte müssen in den Google-Einstellungen API-Schlüssel und Projektnummer (Dateiauswahl) eingetragen sein."),
         'error',
         { ms: 9000 },
       );

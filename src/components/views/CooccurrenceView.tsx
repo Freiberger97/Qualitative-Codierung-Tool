@@ -9,6 +9,7 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, safeFilename } from '../../io/download';
 import { LevelSelect } from './MatrixView';
+import { t } from '../../i18n';
 
 /** Code-Relationen: Wie oft treten zwei Codes an derselben Stelle auf? */
 export function CooccurrenceView() {
@@ -64,37 +65,37 @@ export function CooccurrenceView() {
         <div className="toolbar-title">
           <GitMerge size={18} className="accent" />
           <div>
-            <h2>Code-Überschneidungen</h2>
-            <span className="muted small">Welche Codes treten gemeinsam an denselben Textstellen auf?</span>
+            <h2>{t("Code-Überschneidungen")}</h2>
+            <span className="muted small">{t("Welche Codes treten gemeinsam an denselben Textstellen auf?")}</span>
           </div>
         </div>
         <div className="toolbar-group">
           <LevelSelect value={level} onChange={setLevel} />
           <div className="segmented">
-            <button className={mode === 'overlap' ? 'active' : ''} onClick={() => setMode('overlap')} title="Segmente überlappen sich">
-              Überlappung
+            <button className={mode === 'overlap' ? 'active' : ''} onClick={() => setMode('overlap')} title={t("Segmente überlappen sich")}>
+              {t("Überlappung")}
             </button>
-            <button className={mode === 'paragraph' ? 'active' : ''} onClick={() => setMode('paragraph')} title="Segmente liegen im selben Absatz">
-              gleicher Absatz
+            <button className={mode === 'paragraph' ? 'active' : ''} onClick={() => setMode('paragraph')} title={t("Segmente liegen im selben Absatz")}>
+              {t("gleicher Absatz")}
             </button>
           </div>
           <label className="check small">
             <input type="checkbox" checked={includeSub} onChange={(e) => setIncludeSub(e.target.checked)} />
-            <span>Subcodes einbeziehen</span>
+            <span>{t("Subcodes einbeziehen")}</span>
           </label>
           <label className="check small">
             <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
-            <span>Codes ohne Überschneidung ausblenden</span>
+            <span>{t("Codes ohne Überschneidung ausblenden")}</span>
           </label>
           <button className="small" onClick={exportCsv}>
-            <Download size={14} /> CSV
+            <Download size={14} /> {t("CSV")}
           </button>
         </div>
       </div>
       <div className="view-scroll pad-view">
         {rows.length < 2 ? (
           <div className="view-empty">
-            <p className="muted">Mindestens zwei Codes werden benötigt.</p>
+            <p className="muted">{t("Mindestens zwei Codes werden benötigt.")}</p>
           </div>
         ) : (
           <table className="matrix cooc">
@@ -128,7 +129,7 @@ export function CooccurrenceView() {
                         key={c.code.id}
                         className={`heat ${diag ? 'diag' : ''} ${active ? 'active' : ''} ${v && !diag ? 'has' : ''}`}
                         style={!diag && v ? { background: `rgba(61, 90, 128, ${0.1 + intensity * 0.75})`, color: intensity > 0.5 ? '#fff' : undefined } : undefined}
-                        title={diag ? `${r.code.name}: ${v} Segmente` : `${r.code.name} × ${c.code.name}: ${v}`}
+                        title={diag ? t("{0}: {1} Segmente", [r.code.name, v]) : `${r.code.name} × ${c.code.name}: ${v}`}
                         onClick={() => !diag && v && setCell({ a: r.code.id, b: c.code.id })}
                       >
                         {v || ''}
@@ -146,10 +147,10 @@ export function CooccurrenceView() {
               <h3>
                 <span className="swatch" style={{ background: project.codes[cell.a]?.color }} /> {project.codes[cell.a]?.name} ×{' '}
                 <span className="swatch" style={{ background: project.codes[cell.b]?.color }} /> {project.codes[cell.b]?.name}
-                <span className="muted small"> · {pairs.length} Stellen</span>
+                <span className="muted small"> · {pairs.length} {t("Stellen")}</span>
               </h3>
               <button className="link small" onClick={() => setCell(null)}>
-                schließen
+                {t("schließen")}
               </button>
             </div>
             <div className="seg-list">

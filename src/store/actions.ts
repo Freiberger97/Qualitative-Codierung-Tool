@@ -13,6 +13,7 @@ import { update, updateSetting, useStore, select, toast, pushRecentCode, setPend
 import { choiceDialog, confirmDialog, promptDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
+import { t } from '../i18n';
 
 const state = () => useStore.getState();
 const project = () => state().project!;
@@ -129,10 +130,10 @@ export function renameCode(id: ID, name: string) {
 
 type CodeTextField = 'description' | 'anchorExamples' | 'codingRules' | 'memo';
 const FIELD_LABEL: Record<CodeTextField, string> = {
-  description: 'Definition',
-  anchorExamples: 'Ankerbeispiele',
-  codingRules: 'Kodierregeln',
-  memo: 'Code-Memo',
+  description: t("Definition"),
+  anchorExamples: t("Ankerbeispiele"),
+  codingRules: t("Kodierregeln"),
+  memo: t("Code-Memo"),
 };
 
 export function setCodeField(id: ID, field: CodeTextField, value: string) {
@@ -158,7 +159,7 @@ export function moveCodeTo(id: ID, parentId: ID | null, index?: number) {
   update(`„${name}“ verschoben`, (p) => {
     ok = tree.moveCode(p.codes, id, parentId, index);
   });
-  if (!ok && parentId) toast('Ein Code kann nicht in seine eigenen Subcodes verschoben werden.', 'error');
+  if (!ok && parentId) toast(t("Ein Code kann nicht in seine eigenen Subcodes verschoben werden."), 'error');
   if (ok && parentId) toggleCollapsed(parentId, false);
 }
 
@@ -213,27 +214,27 @@ export async function deleteCodeInteractive(id: ID) {
   let mode: 'all' | 'lift' | null = 'all';
   if (desc.length > 0) {
     mode = await choiceDialog<'all' | 'lift'>(
-      `„${code.name}“ löschen`,
+      t("„{0}“ löschen", [code.name]),
       `Der Code hat ${desc.length} Subcode${desc.length === 1 ? '' : 's'}${total ? ` und insgesamt ${total} codierte Segmente` : ''}.`,
       [
         {
           value: 'lift',
-          label: 'Nur diesen Code löschen',
+          label: t("Nur diesen Code löschen"),
           description: `Subcodes rücken eine Ebene nach oben. ${own ? `${own} Segment(e) dieses Codes werden entfernt.` : ''}`,
         },
         {
           value: 'all',
-          label: 'Code mit allen Subcodes löschen',
-          description: `${desc.length + 1} Codes und ${total} Segment(e) werden entfernt.`,
+          label: t("Code mit allen Subcodes löschen"),
+          description: t("{0} Codes und {1} Segment(e) werden entfernt.", [desc.length + 1, total]),
           danger: true,
         },
       ],
     );
   } else if (own > 0) {
     const ok = await confirmDialog({
-      title: `„${code.name}“ löschen?`,
-      message: `Mit diesem Code sind ${own} Segment(e) codiert. Die Codierungen werden ebenfalls entfernt.`,
-      confirmLabel: 'Löschen',
+      title: t("„{0}“ löschen?", [code.name]),
+      message: t("Mit diesem Code sind {0} Segment(e) codiert. Die Codierungen werden ebenfalls entfernt.", [own]),
+      confirmLabel: t("Löschen"),
       danger: true,
     });
     if (!ok) mode = null;
@@ -242,18 +243,18 @@ export async function deleteCodeInteractive(id: ID) {
   update(`Code „${code.name}“ gelöscht`, (d) => {
     ops.deleteCode(d, id, mode === 'lift');
   });
-  toast(`„${code.name}“ gelöscht`, 'info', { undo: true });
+  toast(t("„{0}“ gelöscht", [code.name]), 'info', { undo: true });
 }
 
 export async function mergeCodeInteractive(id: ID) {
   const code = project().codes[id];
   if (!code) return;
   const target = await pickCode({
-    title: `„${code.name}“ zusammenführen mit …`,
-    hint: 'Alle Segmente und Subcodes werden in den Zielcode übernommen; Definition und Memo werden angehängt. Der Code wird anschließend gelöscht.',
+    title: t("„{0}“ zusammenführen mit …", [code.name]),
+    hint: t("Alle Segmente und Subcodes werden in den Zielcode übernommen; Definition und Memo werden angehängt. Der Code wird anschließend gelöscht."),
     excludeIds: [id],
     excludeDescendants: true,
-    confirmLabel: 'Zusammenführen',
+    confirmLabel: t("Zusammenführen"),
   });
   if (!target || target === ROOT_CHOICE) return;
   const targetName = project().codes[target]?.name;
@@ -264,7 +265,7 @@ export async function mergeCodeInteractive(id: ID) {
   if (!result.ok) toast(result.reason, 'error');
   else {
     select({ kind: 'code', id: target });
-    toast(`„${code.name}“ → „${targetName}“ (${result.moved} Segmente)`, 'success', { undo: true });
+    toast(t("„{0}“ → „{1}“ ({2} Segmente)", [code.name, targetName, result.moved]), 'success', { undo: true });
   }
 }
 
@@ -272,13 +273,13 @@ export async function moveCodeInteractive(id: ID) {
   const code = project().codes[id];
   if (!code) return;
   const target = await pickCode({
-    title: `„${code.name}“ verschieben nach …`,
-    hint: 'Wählen Sie den neuen übergeordneten Code.',
+    title: t("„{0}“ verschieben nach …", [code.name]),
+    hint: t("Wählen Sie den neuen übergeordneten Code."),
     excludeIds: [id],
     excludeDescendants: true,
     allowRoot: true,
-    rootLabel: 'Oberste Ebene (Hauptkategorie)',
-    confirmLabel: 'Verschieben',
+    rootLabel: t("Oberste Ebene (Hauptkategorie)"),
+    confirmLabel: t("Verschieben"),
   });
   if (!target) return;
   moveCodeTo(id, target === ROOT_CHOICE ? null : target);
@@ -290,7 +291,7 @@ export function importOutline(nodes: OutlineNode[], parentId: ID | null) {
     result = ops.importOutline(p, nodes, parentId);
   });
   if (parentId) toggleCollapsed(parentId, false);
-  toast(`${result.created} Code${result.created === 1 ? '' : 's'} angelegt`, 'success', { undo: true });
+  toast(t("{0} Code{1} angelegt", [result.created, result.created === 1 ? '' : 's']), 'success', { undo: true });
   return result;
 }
 
@@ -385,13 +386,13 @@ export function removeSegment(id: ID) {
   update(`Codierung „${code?.name ?? ''}“ entfernt`, (p) => {
     delete p.segments[id];
   });
-  toast('Codierung entfernt', 'info', { undo: true });
+  toast(t("Codierung entfernt"), 'info', { undo: true });
 }
 
 export async function changeSegmentCode(id: ID) {
   const seg = project().segments[id];
   if (!seg) return;
-  const target = await pickCode({ title: 'Code des Segments ändern', excludeIds: [seg.codeId], confirmLabel: 'Ändern' });
+  const target = await pickCode({ title: t("Code des Segments ändern"), excludeIds: [seg.codeId], confirmLabel: t("Ändern") });
   if (!target || target === ROOT_CHOICE) return;
   let newId: ID | null = null;
   update('Segment umcodiert', (p) => {
@@ -466,7 +467,7 @@ export function addAnchorExample(segmentId: ID) {
     c.anchorExamples = c.anchorExamples.trim() ? `${c.anchorExamples.trim()}\n\n${quote}` : quote;
     c.updatedAt = nowIso();
   });
-  toast(`Als Ankerbeispiel für „${p.codes[s.codeId].name}“ übernommen`, 'success', { undo: true });
+  toast(t("Als Ankerbeispiel für „{0}“ übernommen", [p.codes[s.codeId].name]), 'success', { undo: true });
 }
 
 /** Codiert viele Bereiche auf einmal (z. B. Suchtreffer). */
@@ -558,7 +559,7 @@ export function setDocumentText(id: ID, text: string) {
     p.documents[id].text = clean;
     p.documents[id].updatedAt = nowIso();
   });
-  toast(removed ? `Text gespeichert – ${removed} Segment(e) entfielen` : 'Text gespeichert', removed ? 'info' : 'success', {
+  toast(removed ? t("Text gespeichert – {0} Segment(e) entfielen", [removed]) : t("Text gespeichert"), removed ? 'info' : 'success', {
     undo: true,
   });
 }
@@ -569,14 +570,14 @@ export async function deleteDocumentInteractive(id: ID) {
   if (!doc) return;
   const n = Object.values(p.segments).filter((s) => s.documentId === id).length;
   const ok = await confirmDialog({
-    title: `„${doc.name}“ löschen?`,
-    message: n ? `Das Dokument enthält ${n} codierte Segmente, die ebenfalls gelöscht werden.` : 'Das Dokument wird aus dem Projekt entfernt.',
-    confirmLabel: 'Löschen',
+    title: t("„{0}“ löschen?", [doc.name]),
+    message: n ? t("Das Dokument enthält {0} codierte Segmente, die ebenfalls gelöscht werden.", [n]) : t("Das Dokument wird aus dem Projekt entfernt."),
+    confirmLabel: t("Löschen"),
     danger: true,
   });
   if (!ok) return;
   update(`Dokument „${doc.name}“ gelöscht`, (d) => ops.deleteDocument(d, id));
-  toast(`„${doc.name}“ gelöscht`, 'info', { undo: true });
+  toast(t("„{0}“ gelöscht", [doc.name]), 'info', { undo: true });
 }
 
 export function moveDocument(id: ID, groupId: ID | null, index?: number) {
@@ -606,15 +607,15 @@ export async function deleteGroupInteractive(id: ID) {
   const docs = Object.values(p.documents).filter((d) => d.groupId === id);
   let withDocs = false;
   if (docs.length) {
-    const choice = await choiceDialog<'keep' | 'all'>(`Gruppe „${g.name}“ löschen`, `Die Gruppe enthält ${docs.length} Dokument(e).`, [
-      { value: 'keep', label: 'Nur Gruppe löschen', description: 'Die Dokumente bleiben ungruppiert erhalten.' },
-      { value: 'all', label: 'Gruppe mit allen Dokumenten löschen', description: 'Inklusive aller Codierungen.', danger: true },
+    const choice = await choiceDialog<'keep' | 'all'>(t("Gruppe „{0}“ löschen", [g.name]), t("Die Gruppe enthält {0} Dokument(e).", [docs.length]), [
+      { value: 'keep', label: t("Nur Gruppe löschen"), description: t("Die Dokumente bleiben ungruppiert erhalten.") },
+      { value: 'all', label: t("Gruppe mit allen Dokumenten löschen"), description: t("Inklusive aller Codierungen."), danger: true },
     ]);
     if (!choice) return;
     withDocs = choice === 'all';
   }
   update(`Dokumentgruppe „${g.name}“ gelöscht`, (d) => ops.deleteDocumentGroup(d, id, withDocs));
-  toast('Gruppe gelöscht', 'info', { undo: true });
+  toast(t("Gruppe gelöscht"), 'info', { undo: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -665,7 +666,7 @@ export function reassignCodings(fromCoder: ID, toCoder: ID) {
     }
     normalizeSegments(p.segments);
   });
-  toast(`${n} Codierung(en) neu zugeordnet`, 'success', { undo: true });
+  toast(t("{0} Codierung(en) neu zugeordnet", [n]), 'success', { undo: true });
 }
 
 /**
@@ -684,7 +685,7 @@ export function copySegmentToCoder(segmentId: ID, coderId: ID) {
     const seg = makeSegment(s.documentId, s.codeId, s.start, s.end, s.comment, target);
     p.segments[seg.id] = seg;
   });
-  toast('Codierung übernommen', 'success', { undo: true });
+  toast(t("Codierung übernommen"), 'success', { undo: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -698,20 +699,20 @@ export function moveCodesTo(ids: ID[], parentId: ID | null, index?: number) {
   update(`${list.length} Codes verschoben`, (p) => {
     ok = tree.moveCodes(p.codes, list, parentId, index);
   });
-  if (!ok) toast('Codes können nicht in einen der ausgewählten Codes verschoben werden.', 'error');
+  if (!ok) toast(t("Codes können nicht in einen der ausgewählten Codes verschoben werden."), 'error');
   else if (parentId) toggleCollapsed(parentId, false);
 }
 
 export async function moveCodesInteractive(ids: ID[]) {
   const list = tree.topLevelSelection(project().codes, ids);
   const target = await pickCode({
-    title: `${list.length} Codes verschieben nach …`,
-    hint: 'Wählen Sie den neuen übergeordneten Code. Subcodes werden mitverschoben.',
+    title: t("{0} Codes verschieben nach …", [list.length]),
+    hint: t("Wählen Sie den neuen übergeordneten Code. Subcodes werden mitverschoben."),
     excludeIds: list,
     excludeDescendants: true,
     allowRoot: true,
-    rootLabel: 'Oberste Ebene (Hauptkategorien)',
-    confirmLabel: 'Verschieben',
+    rootLabel: t("Oberste Ebene (Hauptkategorien)"),
+    confirmLabel: t("Verschieben"),
   });
   if (!target) return;
   moveCodesTo(list, target === ROOT_CHOICE ? null : target);
@@ -725,16 +726,16 @@ export async function deleteCodesInteractive(ids: ID[]) {
   const all = new Set(list.flatMap((id) => [id, ...tree.getDescendantIds(p.codes, id, idx)]));
   const segs = Object.values(p.segments).filter((s) => all.has(s.codeId)).length;
   const ok = await confirmDialog({
-    title: `${list.length} Codes löschen?`,
+    title: t("{0} Codes löschen?", [list.length]),
     message: `Gelöscht werden ${all.size} Codes (inklusive Subcodes)${segs ? ` und ${segs} Codierung(en)` : ''}.`,
-    confirmLabel: 'Löschen',
+    confirmLabel: t("Löschen"),
     danger: true,
   });
   if (!ok) return;
   update(`${list.length} Codes gelöscht`, (d) => {
     for (const id of list) ops.deleteCode(d, id, false);
   });
-  toast(`${all.size} Codes gelöscht`, 'info', { undo: true });
+  toast(t("{0} Codes gelöscht", [all.size]), 'info', { undo: true });
 }
 
 export async function mergeCodesInteractive(ids: ID[]) {
@@ -742,14 +743,14 @@ export async function mergeCodesInteractive(ids: ID[]) {
   const chosen = ids.filter((id) => codes[id]);
   if (chosen.length < 2) return chosen[0] ? mergeCodeInteractive(chosen[0]) : undefined;
   const target = await pickCode({
-    title: `${chosen.length} Codes zusammenführen in …`,
-    hint: 'Alle Codierungen und Subcodes der ausgewählten Codes wandern in den Zielcode; Definitionen und Memos werden angehängt. Der Zielcode kann einer der ausgewählten sein.',
-    confirmLabel: 'Zusammenführen',
+    title: t("{0} Codes zusammenführen in …", [chosen.length]),
+    hint: t("Alle Codierungen und Subcodes der ausgewählten Codes wandern in den Zielcode; Definitionen und Memos werden angehängt. Der Zielcode kann einer der ausgewählten sein."),
+    confirmLabel: t("Zusammenführen"),
   });
   if (!target || target === ROOT_CHOICE) return;
   const cur = project().codes;
   if (chosen.some((id) => id !== target && tree.isDescendant(cur, id, target))) {
-    toast('Der Zielcode liegt unterhalb eines ausgewählten Codes. Wählen Sie einen Zielcode außerhalb der Auswahl oder einen der ausgewählten Codes.', 'error');
+    toast(t("Der Zielcode liegt unterhalb eines ausgewählten Codes. Wählen Sie einen Zielcode außerhalb der Auswahl oder einen der ausgewählten Codes."), 'error');
     return;
   }
   // tiefere Codes zuerst, damit ausdrücklich gewählte Subcodes ebenfalls zusammengeführt werden
@@ -762,7 +763,7 @@ export async function mergeCodesInteractive(ids: ID[]) {
     }
   });
   select({ kind: 'code', id: target });
-  toast(`${sources.length} Codes in „${cur[target].name}“ zusammengeführt (${moved} Codierungen)`, 'success', { undo: true });
+  toast(t("{0} Codes in „{1}“ zusammengeführt ({2} Codierungen)", [sources.length, cur[target].name, moved]), 'success', { undo: true });
 }
 
 export function showCodesSegments(ids: ID[]) {
@@ -814,11 +815,11 @@ export function setAbstractionLevel(text: string) {
 
 export async function reductionToCodesInteractive(segmentIds: ID[]) {
   const target = await pickCode({
-    title: 'Kategorien aus der Reduktion anlegen unter …',
-    hint: 'Je Reduktion entsteht ein Code (gleichnamige werden wiederverwendet); die zugehörigen Stellen werden damit codiert.',
+    title: t("Kategorien aus der Reduktion anlegen unter …"),
+    hint: t("Je Reduktion entsteht ein Code (gleichnamige werden wiederverwendet); die zugehörigen Stellen werden damit codiert."),
     allowRoot: true,
-    rootLabel: 'Oberste Ebene (Hauptkategorien)',
-    confirmLabel: 'Anlegen und codieren',
+    rootLabel: t("Oberste Ebene (Hauptkategorien)"),
+    confirmLabel: t("Anlegen und codieren"),
   });
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
@@ -827,7 +828,7 @@ export async function reductionToCodesInteractive(segmentIds: ID[]) {
     res = reductionToCodes(p, segmentIds, parentId, ensureCoder(p, getCoderIdentity()).id);
   });
   if (parentId) toggleCollapsed(parentId, false);
-  toast(`${res.created} Kategorie(n) angelegt, ${res.coded} Stellen codiert`, 'success', { undo: true });
+  toast(t("{0} Kategorie(n) angelegt, {1} Stellen codiert", [res.created, res.coded]), 'success', { undo: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -861,7 +862,7 @@ export function deleteLogEntry(id: ID) {
   update('Logbuch-Eintrag gelöscht', (p) => {
     delete p.logbook?.[id];
   });
-  toast('Eintrag gelöscht', 'info', { undo: true });
+  toast(t("Eintrag gelöscht"), 'info', { undo: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -878,22 +879,22 @@ function logSetting(p: Project, text: string) {
 export async function lockCodebookInteractive() {
   let me = getCoderIdentity();
   if (!me.name.trim()) {
-    const name = await promptDialog({ title: 'Unter welchem Namen sperren Sie das Kategoriensystem?', label: 'Ihr Name', confirmLabel: 'Weiter' });
+    const name = await promptDialog({ title: t("Unter welchem Namen sperren Sie das Kategoriensystem?"), label: t("Ihr Name"), confirmLabel: t("Weiter") });
     if (!name?.trim()) return;
     setMyName(name.trim());
     me = getCoderIdentity();
   }
   const ok = await confirmDialog({
-    title: 'Kategoriensystem sperren?',
-    message: `Danach können nur Sie (${me.name}) Codes anlegen, umbenennen, verschieben, löschen oder Definitionen ändern. Alle anderen codieren weiter mit den vorhandenen Codes. Die Sperre wird mit dem Projekt geteilt und im Logbuch vermerkt.`,
-    confirmLabel: 'Sperren',
+    title: t("Kategoriensystem sperren?"),
+    message: t("Danach können nur Sie ({0}) Codes anlegen, umbenennen, verschieben, löschen oder Definitionen ändern. Alle anderen codieren weiter mit den vorhandenen Codes. Die Sperre wird mit dem Projekt geteilt und im Logbuch vermerkt.", [me.name]),
+    confirmLabel: t("Sperren"),
   });
   if (!ok) return;
   updateSetting((p) => {
     p.codebookLock = { by: me.id, byName: me.name, since: nowIso() };
     logSetting(p, `Kategoriensystem gesperrt (${me.name}).`);
   });
-  toast('Kategoriensystem gesperrt', 'success');
+  toast(t("Kategoriensystem gesperrt"), 'success');
 }
 
 export async function unlockCodebookInteractive() {
@@ -902,9 +903,9 @@ export async function unlockCodebookInteractive() {
   const me = getCoderIdentity();
   if (lock.by !== me.id) {
     const ok = await confirmDialog({
-      title: 'Sperre einer anderen Person aufheben?',
-      message: `Das Kategoriensystem wurde von ${lock.byName || 'einer anderen Person'} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.`,
-      confirmLabel: 'Trotzdem aufheben',
+      title: t("Sperre einer anderen Person aufheben?"),
+      message: t("Das Kategoriensystem wurde von {0} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.", [lock.byName || 'einer anderen Person']),
+      confirmLabel: t("Trotzdem aufheben"),
       danger: true,
     });
     if (!ok) return;
@@ -913,5 +914,5 @@ export async function unlockCodebookInteractive() {
     delete p.codebookLock;
     logSetting(p, `Sperre des Kategoriensystems aufgehoben (${me.name || 'ohne Namen'}${lock.by !== me.id ? `, gesetzt von ${lock.byName}` : ''}).`);
   });
-  toast('Sperre aufgehoben', 'info');
+  toast(t("Sperre aufgehoben"), 'info');
 }

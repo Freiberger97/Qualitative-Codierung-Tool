@@ -38,6 +38,7 @@ import { importDocumentsInteractive, newDocumentFromText, editDocumentText } fro
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
+import { t as tr } from '../../i18n';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -107,7 +108,7 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
     );
   return (
     <div className={interviewer ? 'para interviewer' : 'para'} data-pstart={para.start} data-pend={para.end}>
-      <span className="pnum" data-pindex={para.index} title="Klicken: Absatz markieren · Umschalt+Klick: erweitern">
+      <span className="pnum" data-pindex={para.index} title={tr("Klicken: Absatz markieren · Umschalt+Klick: erweitern")}>
         {para.index + 1}
       </span>
       <div className="ptext">{spans}</div>
@@ -196,13 +197,13 @@ function segmentMenu(id: ID, x: number, y: number) {
   if (!s) return;
   const c = p.codes[s.codeId];
   openMenu({ x, y }, [
-    { header: c?.name ?? 'Segment' },
-    { label: 'Segment auswählen', icon: <MousePointerClick size={15} />, onClick: () => select({ kind: 'segment', id }) },
-    { label: 'Kommentar bearbeiten', icon: <MessageSquareText size={15} />, onClick: () => select({ kind: 'segment', id }) },
-    { label: 'Als Ankerbeispiel übernehmen', icon: <Quote size={15} />, onClick: () => A.addAnchorExample(id) },
-    { label: 'Code ändern …', icon: <Tags size={15} />, onClick: () => A.changeSegmentCode(id) },
+    { header: c?.name ?? tr("Segment") },
+    { label: tr("Segment auswählen"), icon: <MousePointerClick size={15} />, onClick: () => select({ kind: 'segment', id }) },
+    { label: tr("Kommentar bearbeiten"), icon: <MessageSquareText size={15} />, onClick: () => select({ kind: 'segment', id }) },
+    { label: tr("Als Ankerbeispiel übernehmen"), icon: <Quote size={15} />, onClick: () => A.addAnchorExample(id) },
+    { label: tr("Code ändern …"), icon: <Tags size={15} />, onClick: () => A.changeSegmentCode(id) },
     { divider: true },
-    { label: 'Codierung entfernen', icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) },
+    { label: tr("Codierung entfernen"), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) },
   ]);
 }
 
@@ -223,19 +224,19 @@ function NoDocument() {
   return (
     <div className="view-empty">
       <Highlighter size={36} />
-      <h2>{count ? 'Dokument auswählen' : 'Dokumente importieren'}</h2>
+      <h2>{count ? tr("Dokument auswählen") : tr("Dokumente importieren")}</h2>
       <p className="muted">
         {count
-          ? 'Wählen Sie links ein Dokument aus, um es zu lesen und zu codieren.'
-          : 'Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, PDF, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.'}
+          ? tr("Wählen Sie links ein Dokument aus, um es zu lesen und zu codieren.")
+          : tr("Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, PDF, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.")}
       </p>
       {!count && (
         <div className="row-gap">
           <button className="primary" onClick={() => importDocumentsInteractive()}>
-            <Upload size={15} /> Dateien importieren
+            <Upload size={15} /> {tr("Dateien importieren")}
           </button>
           <button onClick={newDocumentFromText}>
-            <ClipboardPaste size={15} /> Text einfügen
+            <ClipboardPaste size={15} /> {tr("Text einfügen")}
           </button>
         </div>
       )}
@@ -484,7 +485,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
     if (pend) {
       e.preventDefault();
       const items: MenuItem[] = [
-        { header: 'Markierung codieren' },
+        { header: tr("Markierung codieren") },
         ...st.recentCodeIds.slice(0, 6).map(
           (id) =>
             ({
@@ -494,26 +495,26 @@ function DocumentView({ doc }: { doc: QDocument }) {
             }) as MenuItem,
         ),
         {
-          label: 'Mit Code … codieren',
+          label: tr("Mit Code … codieren"),
           icon: <Tags size={15} />,
           onClick: async () => {
-            const id = await pickCode({ title: 'Markierung codieren mit …', confirmLabel: 'Codieren' });
+            const id = await pickCode({ title: tr("Markierung codieren mit …"), confirmLabel: tr("Codieren") });
             if (id && id !== ROOT_CHOICE) A.applyCode(id, pend);
             setPending(null);
           },
         },
         {
-          label: 'Neuer Code …',
+          label: tr("Neuer Code …"),
           icon: <Plus size={15} />,
           onClick: async () => {
-            const name = await promptDialog({ title: 'Neuer Code', label: 'Name des neuen Codes (oberste Ebene)' });
+            const name = await promptDialog({ title: tr("Neuer Code"), label: tr("Name des neuen Codes (oberste Ebene)") });
             if (name) {
               useStore.setState({ pending: pend });
               A.createCodeAndApply(name, null);
             }
           },
         },
-        { label: 'In-Vivo codieren', icon: <Quote size={15} />, onClick: () => A.inVivoCode(null) },
+        { label: tr("In-Vivo codieren"), icon: <Quote size={15} />, onClick: () => A.inVivoCode(null) },
       ];
       openMenu({ x: e.clientX, y: e.clientY }, items);
       return;
@@ -526,11 +527,11 @@ function DocumentView({ doc }: { doc: QDocument }) {
       .filter((id) => p.segments[id]);
     if (!ids.length) return;
     e.preventDefault();
-    const items: MenuItem[] = [{ header: 'Codierungen an dieser Stelle' }];
+    const items: MenuItem[] = [{ header: tr("Codierungen an dieser Stelle") }];
     for (const id of ids) {
       const c = p.codes[p.segments[id].codeId];
       items.push({
-        label: `${c?.name} – auswählen`,
+        label: tr("{0} – auswählen", [c?.name]),
         icon: <span className="swatch" style={{ background: c?.color }} />,
         onClick: () => select({ kind: 'segment', id }),
       });
@@ -538,7 +539,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
     items.push({ divider: true });
     for (const id of ids) {
       const c = p.codes[p.segments[id].codeId];
-      items.push({ label: `„${c?.name}“ entfernen`, icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
+      items.push({ label: tr("„{0}“ entfernen", [c?.name]), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
     }
     openMenu({ x: e.clientX, y: e.clientY }, items);
   };
@@ -581,37 +582,37 @@ function DocumentView({ doc }: { doc: QDocument }) {
     <div className="viewer">
       <div className="view-toolbar">
         <div className="toolbar-title">
-          <button className="icon-btn" disabled={idx <= 0} onClick={() => openDocument(docs[idx - 1].id)} title="Vorheriges Dokument">
+          <button className="icon-btn" disabled={idx <= 0} onClick={() => openDocument(docs[idx - 1].id)} title={tr("Vorheriges Dokument")}>
             <ChevronLeft size={16} />
           </button>
           <div>
             <h2 title={doc.name}>{doc.name}</h2>
             <span className="muted small">
-              {paras.length} Absätze · {words.toLocaleString('de-DE')} Wörter · {docSegs.length} Codierungen
+              {paras.length} {tr("Absätze ·")}{' '} {words.toLocaleString('de-DE')} {tr("Wörter ·")}{' '} {docSegs.length} {tr("Codierungen")}
             </span>
           </div>
           <button
             className="icon-btn"
             disabled={idx < 0 || idx >= docs.length - 1}
             onClick={() => openDocument(docs[idx + 1].id)}
-            title="Nächstes Dokument"
+            title={tr("Nächstes Dokument")}
           >
             <ChevronRight size={16} />
           </button>
         </div>
         <div className="toolbar-group">
-          <div className="segmented" role="group" aria-label="Hervorhebung">
-            <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')} title="Alle Codierungen farbig hinterlegen">
+          <div className="segmented" role="group" aria-label={tr("Hervorhebung")}>
+            <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')} title={tr("Alle Codierungen farbig hinterlegen")}>
               <Highlighter size={14} />
             </button>
             <button
               className={mode === 'selected' ? 'active' : ''}
               onClick={() => setMode('selected')}
-              title="Nur den ausgewählten Code (inkl. Subcodes) hervorheben"
+              title={tr("Nur den ausgewählten Code (inkl. Subcodes) hervorheben")}
             >
               <Target size={14} />
             </button>
-            <button className={mode === 'none' ? 'active' : ''} onClick={() => setMode('none')} title="Keine Hervorhebung (nur Codierstreifen)">
+            <button className={mode === 'none' ? 'active' : ''} onClick={() => setMode('none')} title={tr("Keine Hervorhebung (nur Codierstreifen)")}>
               <EyeOff size={14} />
             </button>
           </div>
@@ -621,7 +622,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
               setShowLabels(!showLabels);
               saveUiPref('global', 'stripeLabels', !showLabels);
             }}
-            title="Codenamen an den Codierstreifen anzeigen"
+            title={tr("Codenamen an den Codierstreifen anzeigen")}
           >
             <Tags size={16} />
           </button>
@@ -631,19 +632,19 @@ function DocumentView({ doc }: { doc: QDocument }) {
               setQuickEnabled(!quickEnabled);
               saveUiPref('global', 'quickCode', !quickEnabled);
             }}
-            title="Schnellcodier-Fenster beim Markieren öffnen"
+            title={tr("Schnellcodier-Fenster beim Markieren öffnen")}
           >
             <Zap size={16} />
           </button>
           <span className="sep" />
-          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.max(11, fontSize - 1))} title="Schrift verkleinern">
+          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.max(11, fontSize - 1))} title={tr("Schrift verkleinern")}>
             <Minus size={16} />
           </button>
-          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.min(24, fontSize + 1))} title="Schrift vergrößern">
+          <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.min(24, fontSize + 1))} title={tr("Schrift vergrößern")}>
             <Plus size={16} />
           </button>
           <span className="sep" />
-          <button className="icon-btn" onClick={() => editDocumentText(doc.id)} title="Text bearbeiten">
+          <button className="icon-btn" onClick={() => editDocumentText(doc.id)} title={tr("Text bearbeiten")}>
             <FileEdit size={16} />
           </button>
         </div>
@@ -652,12 +653,12 @@ function DocumentView({ doc }: { doc: QDocument }) {
         <div className="filter-banner">
           <EyeOff size={14} />
           <span>
-            Sichtbar sind nur Codierungen von{' '}
+            {tr("Sichtbar sind nur Codierungen von")}{' '}
             <strong>{coderFilter.map((id) => coderName(project, id, getCoderIdentity())).join(', ')}</strong>
-            {coderFilter.length === 1 && coderFilter[0] === getCoderIdentity().id ? ' – unabhängiges Codieren' : ''}
+            {coderFilter.length === 1 && coderFilter[0] === getCoderIdentity().id ? tr(" – unabhängiges Codieren") : ''}
           </span>
           <button className="link small" onClick={() => setCoderFilter(null)}>
-            Alle anzeigen
+            {tr("Alle anzeigen")}
           </button>
         </div>
       )}

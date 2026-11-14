@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 const loaded = new Map<string, Promise<void>>();
 
 /** Lädt ein externes Skript einmalig. */
@@ -11,7 +12,7 @@ export function loadScript(src: string): Promise<void> {
       s.onload = () => resolve();
       s.onerror = () => {
         loaded.delete(src);
-        reject(new Error(`Skript konnte nicht geladen werden: ${src} (offline oder blockiert?)`));
+        reject(new Error(t("Skript konnte nicht geladen werden: {0} (offline oder blockiert?)", [src])));
       };
       document.head.appendChild(s);
     });
