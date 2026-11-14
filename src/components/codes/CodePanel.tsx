@@ -19,7 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import type { Code, ID } from '../../model/types';
-import { visibleRows, getChildren, isDescendant, type FlatCode } from '../../model/codeTree';
+import { visibleRows, getChildren, isDescendant, topLevelSelection, type FlatCode } from '../../model/codeTree';
 import {
   useStore,
   select,
@@ -28,12 +28,13 @@ import {
   setCollapsedAll,
   setGlobalPref,
   setPending,
+  setCodeMulti,
   toast,
 } from '../../store/store';
 import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
 import * as A from '../../store/actions';
 import { openMenuAt } from '../common/Menu';
-import { openCodeMenu } from './codeMenu';
+import { openCodeMenu, openMultiCodeMenu } from './codeMenu';
 import { openColorMenu } from './ColorMenu';
 import { openOutlineImport } from './OutlineImport';
 import { importCodebookQdc } from '../../store/exportActions';
@@ -108,6 +109,8 @@ function NameEditor({ code }: { code: Code }) {
 interface RowProps {
   row: FlatCode;
   selected: boolean;
+  /** Teil einer Mehrfachauswahl */
+  inMulti: boolean;
   editing: boolean;
   collapsed: boolean;
   freq: CodeFrequency | undefined;
@@ -115,7 +118,7 @@ interface RowProps {
   pendingActive: boolean;
   drop: DropPos | null;
   filtering: boolean;
-  onRowClick: (id: ID) => void;
+  onRowClick: (id: ID, mods: { toggle: boolean; range: boolean }) => void;
   onDragOverRow: (e: DragEvent, row: FlatCode) => void;
   onDropRow: (e: DragEvent, row: FlatCode) => void;
 }
@@ -127,7 +130,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
   const aggregated = row.hasChildren && collapsed;
   return (
     <div
-      className={`code-row depth-${Math.min(row.depth, 6)} ${selected ? 'selected' : ''} ${pendingActive ? 'can-apply' : ''} ${
+      className={`code-row depth-${Math.min(row.depth, 6)} ${selected ? 'selected' : ''} ${props.inMulti ? 'multi' : ''} ${pendingActive ? 'can-apply' : ''} ${
         drop ? `drop-${drop}` : ''
       }`}
       data-code-id={c.id}
@@ -137,18 +140,20 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
       aria-expanded={row.hasChildren ? !collapsed : undefined}
       draggable={!editing}
       onDragStart={(e) => {
-        e.dataTransfer.setData(CODE_MIME, c.id);
+        const st = useStore.getState();
+        const ids = st.codeMulti.includes(c.id) ? topLevelSelection(st.project!.codes, st.codeMulti) : [c.id];
+        e.dataTransfer.setData(CODE_MIME, ids.join('\n'));
         e.dataTransfer.effectAllowed = 'move';
-        dragState.codeId = c.id;
+        dragState.codeIds = ids;
       }}
-      onDragEnd={() => (dragState.codeId = null)}
+      onDragEnd={() => (dragState.codeIds = [])}
       onDragOver={(e) => props.onDragOverRow(e, row)}
       onDrop={(e) => props.onDropRow(e, row)}
-      onClick={() => props.onRowClick(c.id)}
+      onClick={(e) => props.onRowClick(c.id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey })}
       onDoubleClick={() => useStore.setState({ editingCodeId: c.id })}
       onContextMenu={(e) => {
         e.preventDefault();
-        select({ kind: 'code', id: c.id });
+        if (!useStore.getState().codeMulti.includes(c.id)) select({ kind: 'code', id: c.id });
         openCodeMenu(c.id, e.clientX, e.clientY);
       }}
       title={c.description ? `${c.name}\n\n${c.description}` : c.name}
@@ -210,7 +215,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
               aria-label="Weitere Aktionen"
               onClick={(e) => {
                 e.stopPropagation();
-                select({ kind: 'code', id: c.id });
+                if (!useStore.getState().codeMulti.includes(c.id)) select({ kind: 'code', id: c.id });
                 const r = e.currentTarget.getBoundingClientRect();
                 openCodeMenu(c.id, r.left, r.bottom + 2);
               }}
@@ -247,6 +252,10 @@ export function CodePanel() {
   const editingId = useStore((s) => s.editingCodeId);
   const showNumbers = useStore((s) => s.showNumbers);
   const pending = useStore((s) => s.pending);
+  const codeMulti = useStore((s) => s.codeMulti);
+  const multiSet = useMemo(() => new Set(codeMulti), [codeMulti]);
+  /** Ausgangspunkt für Umschalt-Klick / Umschalt-Pfeil */
+  const anchorRef = useRef<ID | null>(null);
   const [drop, setDrop] = useState<{ id: ID | 'root'; pos: DropPos } | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 
@@ -264,18 +273,49 @@ export function CodePanel() {
     treeRef.current?.querySelector(`[data-code-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selectedId, rows]);
 
-  const onRowClick = (id: ID) => {
+  /** Bereich zwischen Anker und `id` (in sichtbarer Reihenfolge) */
+  const rangeTo = (id: ID): ID[] => {
+    // Ohne bestehende Mehrfachauswahl ist der bisher ausgewählte Code der Anker
+    if (!useStore.getState().codeMulti.length || !anchorRef.current) anchorRef.current = selectedId ?? id;
+    const a = rows.findIndex((r) => r.code.id === anchorRef.current);
+    const b = rows.findIndex((r) => r.code.id === id);
+    if (a < 0 || b < 0) return [id];
+    const [from, to] = a <= b ? [a, b] : [b, a];
+    return rows.slice(from, to + 1).map((r) => r.code.id);
+  };
+
+  const onRowClick = (id: ID, mods: { toggle: boolean; range: boolean } = { toggle: false, range: false }) => {
     const st = useStore.getState();
     if (st.pending) {
       A.applyCode(id);
       select({ kind: 'code', id });
       return;
     }
-    select({ kind: 'code', id });
+    if (mods.range) {
+      select({ kind: 'code', id }, { keepMulti: true });
+      setCodeMulti(rangeTo(id));
+    } else if (mods.toggle) {
+      const current = st.codeMulti.length ? st.codeMulti : selectedId ? [selectedId] : [];
+      const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+      const focus = next.includes(id) ? id : next[next.length - 1];
+      if (focus) select({ kind: 'code', id: focus }, { keepMulti: true });
+      setCodeMulti(next);
+      anchorRef.current = id;
+    } else {
+      select({ kind: 'code', id });
+      anchorRef.current = id;
+    }
     treeRef.current?.focus({ preventScroll: true });
   };
 
   /* ---------------- Drag & Drop ---------------- */
+
+  const draggedCodes = (e: DragEvent): ID[] => {
+    const data = e.dataTransfer.getData(CODE_MIME);
+    const ids = data ? data.split('\n').filter((id) => project.codes[id]) : dragState.codeIds;
+    dragState.codeIds = [];
+    return ids;
+  };
 
   const onDragOverRow = (e: DragEvent, row: FlatCode) => {
     const types = e.dataTransfer.types;
@@ -286,9 +326,9 @@ export function CodePanel() {
       return;
     }
     if (!types.includes(CODE_MIME)) return;
-    const dragged = dragState.codeId;
-    if (!dragged) return;
-    if (dragged === row.code.id || isDescendant(project.codes, dragged, row.code.id)) {
+    const dragged = dragState.codeIds;
+    if (!dragged.length) return;
+    if (dragged.some((d) => d === row.code.id || isDescendant(project.codes, d, row.code.id))) {
       setDrop(null);
       return;
     }
@@ -320,25 +360,23 @@ export function CodePanel() {
       }
       return;
     }
-    const dragged = e.dataTransfer.getData(CODE_MIME) || dragState.codeId;
-    dragState.codeId = null;
-    if (!dragged || !pos || dragged === target.id) return;
+    const dragged = draggedCodes(e);
+    if (!dragged.length || !pos || dragged.includes(target.id)) return;
     if (pos === 'inside') {
-      A.moveCodeTo(dragged, target.id);
+      A.moveCodesTo(dragged, target.id);
       return;
     }
-    const siblings = getChildren(project.codes, target.parentId ?? null).filter((c) => c.id !== dragged);
+    const siblings = getChildren(project.codes, target.parentId ?? null).filter((c) => !dragged.includes(c.id));
     const idx = siblings.findIndex((c) => c.id === target.id);
-    A.moveCodeTo(dragged, target.parentId ?? null, pos === 'before' ? idx : idx + 1);
+    A.moveCodesTo(dragged, target.parentId ?? null, pos === 'before' ? idx : idx + 1);
   };
 
   const onDropRoot = (e: DragEvent) => {
-    const dragged = e.dataTransfer.getData(CODE_MIME) || dragState.codeId;
     setDrop(null);
-    if (!dragged) return;
+    const dragged = draggedCodes(e);
+    if (!dragged.length) return;
     e.preventDefault();
-    dragState.codeId = null;
-    A.moveCodeTo(dragged, null);
+    A.moveCodesTo(dragged, null);
   };
 
   /* ---------------- Tastatur ---------------- */
@@ -349,9 +387,17 @@ export function CodePanel() {
     const idx = rows.findIndex((r) => r.code.id === selectedId);
     const cur = idx >= 0 ? rows[idx] : null;
     const mod = e.ctrlKey || e.metaKey;
+    const multi = useStore.getState().codeMulti;
     const go = (i: number) => {
       const r = rows[Math.max(0, Math.min(rows.length - 1, i))];
-      if (r) select({ kind: 'code', id: r.code.id });
+      if (!r) return;
+      if (e.shiftKey) {
+        select({ kind: 'code', id: r.code.id }, { keepMulti: true });
+        setCodeMulti(rangeTo(r.code.id));
+      } else {
+        select({ kind: 'code', id: r.code.id });
+        anchorRef.current = r.code.id;
+      }
     };
     switch (e.key) {
       case 'ArrowDown':
@@ -410,7 +456,10 @@ export function CodePanel() {
         break;
       case 'Delete':
       case 'Backspace':
-        if (cur) {
+        if (multi.length > 1) {
+          e.preventDefault();
+          void A.deleteCodesInteractive(multi);
+        } else if (cur) {
           e.preventDefault();
           void A.deleteCodeInteractive(cur.code.id);
         }
@@ -425,10 +474,33 @@ export function CodePanel() {
         if (useStore.getState().pending) {
           setPending(null);
           window.getSelection()?.removeAllRanges();
+        } else if (multi.length) {
+          e.preventDefault();
+          setCodeMulti([]);
+        }
+        break;
+      case 'ContextMenu':
+        if (multi.length > 1) {
+          e.preventDefault();
+          const el = treeRef.current?.querySelector(`[data-code-id="${selectedId}"]`) ?? treeRef.current;
+          const r = el!.getBoundingClientRect();
+          openMultiCodeMenu(multi, r.left + 24, r.bottom);
+        } else if (cur) {
+          e.preventDefault();
+          const el = treeRef.current?.querySelector(`[data-code-id="${cur.code.id}"]`);
+          const r = el!.getBoundingClientRect();
+          openCodeMenu(cur.code.id, r.left + 24, r.bottom);
         }
         break;
       default:
-        if (mod && e.key.toLowerCase() === 'd' && cur) {
+        if (mod && e.key.toLowerCase() === 'a' && rows.length) {
+          e.preventDefault();
+          if (!selectedId) select({ kind: 'code', id: rows[0].code.id }, { keepMulti: true });
+          setCodeMulti(rows.map((r) => r.code.id));
+        } else if (mod && e.key.toLowerCase() === 'm' && multi.length > 1) {
+          e.preventDefault();
+          void A.mergeCodesInteractive(multi);
+        } else if (mod && e.key.toLowerCase() === 'd' && cur) {
           e.preventDefault();
           A.duplicateCode(cur.code.id);
         } else if (mod && e.key.toLowerCase() === 'm' && cur) {
@@ -550,6 +622,25 @@ export function CodePanel() {
           </button>
         </div>
       )}
+      {codeMulti.length > 1 && (
+        <div className="multi-banner" role="status">
+          <span>
+            <strong>{codeMulti.length}</strong> Codes ausgewählt
+          </span>
+          <button
+            className="small"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              openMultiCodeMenu(codeMulti, r.left, r.bottom + 4);
+            }}
+          >
+            Aktionen <ChevronDown size={13} />
+          </button>
+          <button className="icon-btn small" aria-label="Auswahl aufheben" title="Auswahl aufheben (Esc)" onClick={() => setCodeMulti([])}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
       <div
         className={`panel-body code-tree ${drop?.id === 'root' ? 'drop-inside' : ''}`}
         ref={treeRef}
@@ -590,7 +681,8 @@ export function CodePanel() {
             <CodeRow
               key={row.code.id}
               row={row}
-              selected={row.code.id === selectedId}
+              selected={row.code.id === selectedId || multiSet.has(row.code.id)}
+              inMulti={multiSet.has(row.code.id)}
               editing={row.code.id === editingId}
               collapsed={!!collapsed[row.code.id]}
               freq={freqs.get(row.code.id)}
@@ -607,7 +699,7 @@ export function CodePanel() {
         {total > 0 && <div className="tree-drop-tail" />}
       </div>
       <div className="panel-footer tree-hint">
-        <kbd>Enter</kbd> neuer Code · <kbd>Tab</kbd> einrücken · <kbd>⇧Tab</kbd> ausrücken · <kbd>F2</kbd> umbenennen
+        <kbd>Enter</kbd> neuer Code · <kbd>Tab</kbd> einrücken · <kbd>⇧Tab</kbd> ausrücken · <kbd>F2</kbd> umbenennen · <kbd>Strg</kbd>/<kbd>⇧</kbd>+Klick Mehrfachauswahl
       </div>
     </section>
   );

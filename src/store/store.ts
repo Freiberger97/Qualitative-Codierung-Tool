@@ -73,6 +73,8 @@ export interface AppState {
   retrieval: RetrievalFilter;
   /** Sichtbare Codierungen: null = alle, sonst nur die dieser Personen (unabhängiges Codieren) */
   coderFilter: ID[] | null;
+  /** Mehrfachauswahl im Codebaum (mindestens zwei Codes) */
+  codeMulti: ID[];
   inspectorOpen: boolean;
   toasts: Toast[];
 }
@@ -94,6 +96,7 @@ const initialUi = {
   hoverSegmentId: null,
   retrieval: { codeIds: [], documentIds: null, includeSubcodes: true, text: '' },
   coderFilter: null as ID[] | null,
+  codeMulti: [] as ID[],
 };
 
 export const useStore = create<AppState>()(() => ({
@@ -314,6 +317,8 @@ function sanitizeUi() {
   if (s.editingCodeId && !p.codes[s.editingCodeId]) patch.editingCodeId = null;
   const recent = s.recentCodeIds.filter((id) => p.codes[id]);
   if (recent.length !== s.recentCodeIds.length) patch.recentCodeIds = recent;
+  const multi = s.codeMulti.filter((id) => p.codes[id]);
+  if (multi.length !== s.codeMulti.length) patch.codeMulti = multi.length > 1 ? multi : [];
   const rc = s.retrieval.codeIds.filter((id) => p.codes[id]);
   if (rc.length !== s.retrieval.codeIds.length) patch.retrieval = { ...s.retrieval, codeIds: rc };
   if (Object.keys(patch).length) setState(patch);
@@ -327,8 +332,16 @@ export function setView(view: ViewKind) {
   setState({ view });
 }
 
-export function select(selection: Selection) {
-  setState({ selection, inspectorOpen: selection ? true : get().inspectorOpen });
+export function select(selection: Selection, opts: { keepMulti?: boolean } = {}) {
+  setState({
+    selection,
+    inspectorOpen: selection ? true : get().inspectorOpen,
+    codeMulti: opts.keepMulti ? get().codeMulti : [],
+  });
+}
+
+export function setCodeMulti(ids: ID[]) {
+  setState({ codeMulti: ids.length > 1 ? ids : [] });
 }
 
 export function openDocument(id: ID, focus?: { start: number; end: number }) {

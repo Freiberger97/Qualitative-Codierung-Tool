@@ -80,3 +80,65 @@ test('Gliederung einfügen legt eine Hierarchie an', async ({ page }) => {
     '2:Körperlich',
   ]);
 });
+
+test('Mehrfachauswahl: mehrere Codes ziehen, zusammenführen und löschen', async ({ page }) => {
+  const errors = collectErrors(page);
+  // genug Höhe, damit der ganze Codebaum ohne Scrollen sichtbar ist (Ziehen am Rand scrollt die Liste)
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await openSample(page);
+  const row = (name: string) => page.locator('.code-row', { has: page.locator('.code-name', { hasText: new RegExp(`^${name}$`) }) });
+
+  // Strg/⌘-Klick: zwei Codes auswählen und gemeinsam in eine andere Kategorie ziehen
+  await row('Isolation').click();
+  await row('Bewegungsmangel').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.locator('.multi-banner')).toContainText('2 Codes ausgewählt');
+  await expect(page.locator('.inspector')).toContainText('2 Codes ausgewählt');
+  await page.dragAndDrop('.code-row:has-text("Isolation")', '.code-row:has-text("Ressourcen & Bewältigung")');
+  await expect
+    .poll(async () => {
+      const t = await codeTree(page);
+      const i = t.indexOf('1:Ressourcen & Bewältigung');
+      return t.slice(i, i + 6);
+    })
+    .toEqual([
+      '1:Ressourcen & Bewältigung',
+      '2:Routinen & Rituale',
+      '2:Selbstorganisation',
+      '2:Pausen & Bewegung',
+      '2:Isolation',
+      '2:Bewegungsmangel',
+    ]);
+
+  // Umschalt-Klick: Bereich wählen, mit Strg+M in einen der ausgewählten Codes zusammenführen
+  await row('positiv').click();
+  await row('ambivalent').click({ modifiers: ['Shift'] });
+  await expect(page.locator('.multi-banner')).toContainText('3 Codes ausgewählt');
+  await page.keyboard.press('ControlOrMeta+m');
+  await page.keyboard.type('positiv');
+  await page.keyboard.press('Enter');
+  await expect(row('negativ')).toHaveCount(0);
+  await expect(row('ambivalent')).toHaveCount(0);
+  await expect(row('positiv')).toHaveCount(1);
+  await expect(page.locator('.multi-banner')).toHaveCount(0);
+
+  // Mehrere löschen mit Rückfrage, dann rückgängig
+  await row('Isolation').click();
+  await row('Bewegungsmangel').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.modal')).toContainText('2 Codes löschen?');
+  await page.locator('.modal button.danger').click();
+  await expect(row('Isolation')).toHaveCount(0);
+  await expect(row('Bewegungsmangel')).toHaveCount(0);
+  await page.locator('.code-tree').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(row('Isolation')).toHaveCount(1);
+  await expect(row('Bewegungsmangel')).toHaveCount(1);
+
+  // Esc hebt die Auswahl auf
+  await row('Isolation').click();
+  await row('Routinen & Rituale').click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.locator('.multi-banner')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.multi-banner')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

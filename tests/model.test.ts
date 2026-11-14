@@ -11,6 +11,8 @@ import {
   preorder,
   visibleRows,
   sortChildrenAlphabetically,
+  moveCodes,
+  topLevelSelection,
 } from '../src/model/codeTree';
 import { addCode, createEmptyProject, deleteCode, duplicateCode, importOutline, mergeCodes, sanitizeProject } from '../src/model/projectOps';
 import { addSegment, expandToSentence, layoutStripes, paragraphLabel, splitParagraphs, trimRange } from '../src/model/segments';
@@ -136,6 +138,42 @@ describe('Codebaum', () => {
     for (const n of ['Code 10', 'code 2', 'Ärger', 'Abc']) addCode(p, { name: n });
     sortChildrenAlphabetically(p.codes, null);
     expect(names(p, null)).toEqual(['Abc', 'Ärger', 'code 2', 'Code 10']);
+  });
+});
+
+describe('Mehrfachauswahl im Codebaum', () => {
+  it('reduziert die Auswahl auf die obersten Codes in Baumreihenfolge', () => {
+    const { p, a, b, c } = base();
+    const a1 = addCode(p, { name: 'A1', parentId: a }).id;
+    expect(topLevelSelection(p.codes, [c, a1, a, 'gibt-es-nicht'])).toEqual([a, c]);
+    expect(topLevelSelection(p.codes, [a1, b])).toEqual([a1, b]);
+  });
+
+  it('verschiebt mehrere Codes gemeinsam und behält ihre Reihenfolge', () => {
+    const { p, a, b, c } = base();
+    const d = addCode(p, { name: 'D' }).id;
+    const b1 = addCode(p, { name: 'B1', parentId: b }).id;
+    // B und D (mit Subcode) unter A
+    expect(moveCodes(p.codes, [d, b, b1], a)).toBe(true);
+    expect(names(p, null)).toEqual(['A', 'C']);
+    expect(names(p, a)).toEqual(['B', 'D']);
+    expect(names(p, b)).toEqual(['B1']);
+    // vor C auf oberster Ebene einfügen: Index bezieht sich auf Geschwister ohne die verschobenen Codes
+    expect(moveCodes(p.codes, [b, d], null, 1)).toBe(true);
+    expect(names(p, null)).toEqual(['A', 'B', 'D', 'C']);
+    expect(getChildren(p.codes, null).map((x) => x.order)).toEqual([0, 1, 2, 3]);
+    // Umsortieren innerhalb derselben Ebene: A und C an den Anfang, B und D dahinter
+    expect(moveCodes(p.codes, [c, a], null, 0)).toBe(true);
+    expect(names(p, null)).toEqual(['A', 'C', 'B', 'D']);
+  });
+
+  it('verhindert Zyklen', () => {
+    const { p, a, b } = base();
+    const a1 = addCode(p, { name: 'A1', parentId: a }).id;
+    const before = structuredClone(p.codes);
+    expect(moveCodes(p.codes, [a, b], a1)).toBe(false);
+    expect(moveCodes(p.codes, [a, b], a)).toBe(false);
+    expect(p.codes).toEqual(before);
   });
 });
 

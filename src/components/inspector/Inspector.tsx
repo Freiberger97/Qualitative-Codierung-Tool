@@ -19,12 +19,16 @@ import {
   StickyNote,
   Ruler,
   CircleHelp,
+  Palette,
+  ClipboardCopy,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
-import { getAncestors, getChildren } from '../../model/codeTree';
+import { getAncestors, getChildren, getPath, topLevelSelection } from '../../model/codeTree';
+import { toOutlineText } from '../../model/outline';
+import { copyToClipboard } from '../../io/download';
 import { clipText, overlaps, paragraphLabel, splitParagraphs } from '../../model/segments';
 import { wordCount } from '../../model/stats';
-import { useStore, select, showSegment, openDocument, setView } from '../../store/store';
+import { useStore, select, showSegment, openDocument, setView, toast } from '../../store/store';
 import { useProject, useViewProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
 import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
@@ -36,9 +40,11 @@ import { CoderBadge } from '../collab/CoderMenu';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
+  const multi = useStore((s) => s.codeMulti);
   const project = useProject();
   let body: ReactNode;
-  if (selection?.kind === 'code' && project.codes[selection.id]) body = <CodeInspector key={selection.id} id={selection.id} />;
+  if (multi.length > 1) body = <MultiCodeInspector ids={multi} />;
+  else if (selection?.kind === 'code' && project.codes[selection.id]) body = <CodeInspector key={selection.id} id={selection.id} />;
   else if (selection?.kind === 'segment' && project.segments[selection.id])
     body = <SegmentInspector key={selection.id} id={selection.id} />;
   else if (selection?.kind === 'document' && project.documents[selection.id])
@@ -253,6 +259,79 @@ function CodeInspector({ id }: { id: ID }) {
           <FolderInput size={14} /> Verschieben
         </button>
         <button className="small danger-outline" onClick={() => A.deleteCodeInteractive(id)}>
+          <Trash2 size={14} /> Löschen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Mehrere Codes                                                       */
+/* ------------------------------------------------------------------ */
+
+function MultiCodeInspector({ ids }: { ids: ID[] }) {
+  const project = useProject();
+  const freqs = useFrequencies();
+  const codes = ids.filter((id) => project.codes[id]);
+  const top = topLevelSelection(project.codes, codes);
+  const own = codes.reduce((n, id) => n + (freqs.get(id)?.own ?? 0), 0);
+  const withSubs = top.reduce((n, id) => n + (freqs.get(id)?.total ?? 0), 0);
+  return (
+    <div className="inspector-body">
+      <div className="inspector-kicker">
+        <Tags size={13} /> Mehrfachauswahl
+      </div>
+      <h3 className="multi-title">{codes.length} Codes ausgewählt</h3>
+      <p className="muted small">
+        {own} Codierungen direkt · {withSubs} inkl. Subcodes. Strg/⌘-Klick fügt Codes hinzu oder entfernt sie, Umschalt-Klick wählt einen
+        Bereich, <kbd>Esc</kbd> hebt die Auswahl auf.
+      </p>
+      <ul className="multi-list">
+        {codes.map((id) => (
+          <li key={id}>
+            <button onClick={() => select({ kind: 'code', id })} title={`${getPath(project.codes, id)}\n\nNur diesen Code auswählen`}>
+              <span className="swatch" style={{ background: project.codes[id].color }} />
+              <span className="path">
+                {project.codes[id].name}
+                {project.codes[id].parentId && project.codes[project.codes[id].parentId!] && (
+                  <span className="muted small"> · {project.codes[project.codes[id].parentId!].name}</span>
+                )}
+              </span>
+              <span className="badge">{freqs.get(id)?.own ?? 0}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="inspector-actions">
+        <button className="small" onClick={() => A.moveCodesInteractive(codes)}>
+          <FolderInput size={14} /> Verschieben
+        </button>
+        <button className="small" onClick={() => A.mergeCodesInteractive(codes)}>
+          <GitMerge size={14} /> Zusammenführen
+        </button>
+        <button
+          className="small"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            openColorMenu(codes, r.left, r.bottom + 4);
+          }}
+        >
+          <Palette size={14} /> Farbe
+        </button>
+        <button className="small" onClick={() => A.showCodesSegments(codes)}>
+          <ListChecks size={14} /> Segmente
+        </button>
+        <button
+          className="small"
+          onClick={async () => {
+            const ok = await copyToClipboard(toOutlineText(A.subtreesOutline(codes)));
+            toast(ok ? 'Gliederung kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+          }}
+        >
+          <ClipboardCopy size={14} /> Kopieren
+        </button>
+        <button className="small danger-outline" onClick={() => A.deleteCodesInteractive(codes)}>
           <Trash2 size={14} /> Löschen
         </button>
       </div>

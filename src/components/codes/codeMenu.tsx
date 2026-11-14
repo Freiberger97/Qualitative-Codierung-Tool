@@ -16,10 +16,11 @@ import {
   IndentDecrease,
   ClipboardCopy,
   BookOpen,
+  X,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import * as A from '../../store/actions';
-import { useStore, setCollapsedAll, setView, select, toast } from '../../store/store';
+import { useStore, setCollapsedAll, setView, select, toast, setCodeMulti } from '../../store/store';
 import { getDescendantIds, getChildren } from '../../model/codeTree';
 import { openMenu, type MenuItem } from '../common/Menu';
 import { openColorMenu } from './ColorMenu';
@@ -27,7 +28,34 @@ import { openOutlineImport } from './OutlineImport';
 import { toOutlineText } from '../../model/outline';
 import { copyToClipboard } from '../../io/download';
 
+/** Menü für mehrere ausgewählte Codes */
+export function openMultiCodeMenu(ids: ID[], x: number, y: number) {
+  const n = ids.length;
+  const items: MenuItem[] = [
+    { header: `${n} Codes ausgewählt` },
+    { label: 'Verschieben nach …', icon: <FolderInput size={15} />, onClick: () => A.moveCodesInteractive(ids) },
+    { label: 'Zusammenführen in …', icon: <GitMerge size={15} />, shortcut: 'Strg+M', onClick: () => A.mergeCodesInteractive(ids) },
+    { label: 'Farbe …', icon: <Palette size={15} />, onClick: () => openColorMenu(ids, x, y) },
+    { divider: true },
+    { label: 'Codierte Segmente anzeigen', icon: <ListChecks size={15} />, onClick: () => A.showCodesSegments(ids) },
+    {
+      label: 'Als Gliederung kopieren',
+      icon: <ClipboardCopy size={15} />,
+      onClick: async () => {
+        const ok = await copyToClipboard(toOutlineText(A.subtreesOutline(ids)));
+        toast(ok ? 'Gliederung in die Zwischenablage kopiert' : 'Kopieren fehlgeschlagen', ok ? 'success' : 'error');
+      },
+    },
+    { label: 'Auswahl aufheben', icon: <X size={15} />, shortcut: 'Esc', onClick: () => setCodeMulti([]) },
+    { divider: true },
+    { label: `${n} Codes löschen …`, icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, onClick: () => A.deleteCodesInteractive(ids) },
+  ];
+  openMenu({ x, y }, items);
+}
+
 export function openCodeMenu(id: ID, x: number, y: number) {
+  const multi = useStore.getState().codeMulti;
+  if (multi.length > 1 && multi.includes(id)) return openMultiCodeMenu(multi, x, y);
   const p = useStore.getState().project!;
   const code = p.codes[id];
   if (!code) return;

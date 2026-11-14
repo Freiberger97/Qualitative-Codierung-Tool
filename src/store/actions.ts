@@ -663,3 +663,100 @@ export function copySegmentToCoder(segmentId: ID, coderId: ID) {
   });
   toast('Codierung übernommen', 'success', { undo: true });
 }
+
+/* ------------------------------------------------------------------ */
+/* Mehrere Codes gemeinsam                                             */
+/* ------------------------------------------------------------------ */
+
+export function moveCodesTo(ids: ID[], parentId: ID | null, index?: number) {
+  const list = tree.topLevelSelection(project().codes, ids);
+  if (list.length === 1) return moveCodeTo(list[0], parentId, index);
+  let ok = false;
+  update(`${list.length} Codes verschoben`, (p) => {
+    ok = tree.moveCodes(p.codes, list, parentId, index);
+  });
+  if (!ok) toast('Codes können nicht in einen der ausgewählten Codes verschoben werden.', 'error');
+  else if (parentId) toggleCollapsed(parentId, false);
+}
+
+export async function moveCodesInteractive(ids: ID[]) {
+  const list = tree.topLevelSelection(project().codes, ids);
+  const target = await pickCode({
+    title: `${list.length} Codes verschieben nach …`,
+    hint: 'Wählen Sie den neuen übergeordneten Code. Subcodes werden mitverschoben.',
+    excludeIds: list,
+    excludeDescendants: true,
+    allowRoot: true,
+    rootLabel: 'Oberste Ebene (Hauptkategorien)',
+    confirmLabel: 'Verschieben',
+  });
+  if (!target) return;
+  moveCodesTo(list, target === ROOT_CHOICE ? null : target);
+}
+
+export async function deleteCodesInteractive(ids: ID[]) {
+  const p = project();
+  const list = tree.topLevelSelection(p.codes, ids);
+  if (list.length === 1) return deleteCodeInteractive(list[0]);
+  const idx = tree.buildIndex(p.codes);
+  const all = new Set(list.flatMap((id) => [id, ...tree.getDescendantIds(p.codes, id, idx)]));
+  const segs = Object.values(p.segments).filter((s) => all.has(s.codeId)).length;
+  const ok = await confirmDialog({
+    title: `${list.length} Codes löschen?`,
+    message: `Gelöscht werden ${all.size} Codes (inklusive Subcodes)${segs ? ` und ${segs} Codierung(en)` : ''}.`,
+    confirmLabel: 'Löschen',
+    danger: true,
+  });
+  if (!ok) return;
+  update(`${list.length} Codes gelöscht`, (d) => {
+    for (const id of list) ops.deleteCode(d, id, false);
+  });
+  toast(`${all.size} Codes gelöscht`, 'info', { undo: true });
+}
+
+export async function mergeCodesInteractive(ids: ID[]) {
+  const codes = project().codes;
+  const chosen = ids.filter((id) => codes[id]);
+  if (chosen.length < 2) return chosen[0] ? mergeCodeInteractive(chosen[0]) : undefined;
+  const target = await pickCode({
+    title: `${chosen.length} Codes zusammenführen in …`,
+    hint: 'Alle Codierungen und Subcodes der ausgewählten Codes wandern in den Zielcode; Definitionen und Memos werden angehängt. Der Zielcode kann einer der ausgewählten sein.',
+    confirmLabel: 'Zusammenführen',
+  });
+  if (!target || target === ROOT_CHOICE) return;
+  const cur = project().codes;
+  if (chosen.some((id) => id !== target && tree.isDescendant(cur, id, target))) {
+    toast('Der Zielcode liegt unterhalb eines ausgewählten Codes. Wählen Sie einen Zielcode außerhalb der Auswahl oder einen der ausgewählten Codes.', 'error');
+    return;
+  }
+  // tiefere Codes zuerst, damit ausdrücklich gewählte Subcodes ebenfalls zusammengeführt werden
+  const sources = chosen.filter((id) => id !== target).sort((a, b) => tree.getDepth(cur, b) - tree.getDepth(cur, a));
+  let moved = 0;
+  update(`${sources.length} Codes in „${cur[target].name}“ zusammengeführt`, (p) => {
+    for (const id of sources) {
+      const r = ops.mergeCodes(p, id, target);
+      if (r.ok) moved += r.moved;
+    }
+  });
+  select({ kind: 'code', id: target });
+  toast(`${sources.length} Codes in „${cur[target].name}“ zusammengeführt (${moved} Codierungen)`, 'success', { undo: true });
+}
+
+export function showCodesSegments(ids: ID[]) {
+  setRetrieval({ codeIds: ids.filter((id) => project().codes[id]), includeSubcodes: true });
+  setView('retrieval');
+}
+
+export function setCodesColor(ids: ID[], color: string, includeDescendants = false) {
+  update(
+    ids.length > 1 ? `Farbe von ${ids.length} Codes geändert` : 'Farbe geändert',
+    (p) => {
+      for (const id of ids) if (p.codes[id]) ops.setCodeColor(p, id, color, includeDescendants);
+    },
+    { coalesceKey: `color:${ids.join(',')}` },
+  );
+}
+
+export function subtreesOutline(ids: ID[]): OutlineSource[] {
+  return tree.topLevelSelection(project().codes, ids).flatMap((id) => subtreeOutline(id));
+}

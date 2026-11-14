@@ -869,6 +869,68 @@ label.check {
   white-space: nowrap;
 }
 
+/* Mehrfachauswahl im Codebaum */
+.code-row.multi {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.multi-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 6px;
+  padding: 4px 4px 4px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+.multi-banner span {
+  flex: 1;
+}
+.multi-banner button.small {
+  padding: 2px 8px;
+}
+.multi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+}
+.multi-list li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.multi-list li button:hover {
+  background: var(--hover);
+}
+.multi-list .swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.multi-list .path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------------- Menüs ---------------- */
 
 .menu {
@@ -2875,4 +2937,8 @@ button.save-state:hover {
   gap: 6px;
   margin-top: 8px;
   flex-wrap: wrap;
+}
+.multi-title {
+  margin: 2px 0 4px;
+  font-size: 16px;
 }

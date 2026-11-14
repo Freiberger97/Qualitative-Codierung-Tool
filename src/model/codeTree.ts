@@ -253,3 +253,39 @@ export function findSibling(codes: CodeMap, parentId: ID | null, name: string): 
   const n = name.trim().toLowerCase();
   return getChildren(codes, parentId).find((c) => c.name.trim().toLowerCase() === n);
 }
+
+/**
+ * Reduziert eine Auswahl auf die obersten Codes (Subcodes ausgewählter Codes
+ * werden ohnehin mitbewegt) – in Baumreihenfolge.
+ */
+export function topLevelSelection(codes: CodeMap, ids: ID[]): ID[] {
+  const set = new Set(ids.filter((id) => codes[id]));
+  const order = new Map(preorder(codes).map((r, i) => [r.code.id, i]));
+  return [...set]
+    .filter((id) => !getAncestors(codes, id).some((a) => set.has(a.id)))
+    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+}
+
+/**
+ * Verschiebt mehrere Codes gemeinsam unter `newParentId`. `index` bezieht sich
+ * auf die Geschwister ohne die verschobenen Codes (wie beim Ziehen sichtbar);
+ * die Reihenfolge der Auswahl im Baum bleibt erhalten. Gibt false zurück, wenn
+ * das Ziel einer der verschobenen Codes ist oder darin liegt.
+ */
+export function moveCodes(codes: CodeMap, ids: ID[], newParentId: ID | null, index?: number): boolean {
+  const list = topLevelSelection(codes, ids);
+  if (!list.length) return false;
+  if (newParentId && !codes[newParentId]) return false;
+  if (newParentId && (list.includes(newParentId) || list.some((id) => isDescendant(codes, id, newParentId)))) return false;
+  const moved = new Set(list);
+  const oldParents = new Set(list.map((id) => codes[id].parentId ?? null));
+  const rest = getChildren(codes, newParentId).filter((c) => !moved.has(c.id)).map((c) => c.id);
+  const at = index === undefined ? rest.length : Math.max(0, Math.min(index, rest.length));
+  [...rest.slice(0, at), ...list, ...rest.slice(at)].forEach((id, i) => {
+    const c = codes[id];
+    if ((c.parentId ?? null) !== newParentId) c.parentId = newParentId;
+    if (c.order !== i) c.order = i;
+  });
+  for (const p of oldParents) if (p !== newParentId) renumber(codes, p);
+  return true;
+}
