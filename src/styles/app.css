@@ -3467,3 +3467,111 @@ button.save-state:hover {
   flex-direction: column;
   gap: 6px;
 }
+
+/* ---------------- Wortliste / KWIC ---------------- */
+.mode-bar {
+  padding-top: 8px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.words-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.words-filters {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.words-filters .extra-stop {
+  min-width: 220px;
+  flex: 1;
+}
+.words-summary {
+  padding: 8px 16px 0;
+  margin: 0;
+}
+.words-table {
+  margin: 8px 16px 16px;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 520px;
+}
+.words-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.words-table td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.words-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.words-table .bar-cell {
+  width: 180px;
+}
+.words-table .bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.6;
+}
+.word-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  justify-content: center;
+  padding: 20px 24px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.cloud-word {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  font-weight: 600;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.cloud-word:hover {
+  text-decoration: underline;
+}
+.kwic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.kwic-left {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.kwic-left > span {
+  flex: none;
+}
+.kwic-right {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hit-body:has(.kwic) {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.words-filters select {
+  width: auto;
+  max-width: 260px;
+}

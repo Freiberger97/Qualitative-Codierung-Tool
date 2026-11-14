@@ -122,6 +122,14 @@ Weitere Funktionen:
 - **Überschneidungen:** Code-Relationen (überlappende Segmente oder gleicher Absatz) als Heatmap. Ein Klick auf eine Zelle zeigt die betreffenden Stellen.
 - **Code-Landkarte:** das Kategoriensystem als Baumdiagramm mit Häufigkeiten, als SVG exportierbar (z. B. für die Abschlussarbeit).
 - **Textsuche:** über alle Dokumente, mit Platzhalter `*`, `OR`, „ganzes Wort“ und regulären Ausdrücken. Treffer lassen sich als Wort, Satz oder Absatz **autocodieren**.
+  - **KWIC** (Stichwort im Kontext): Die Treffer erscheinen als Konkordanz, mit dem Suchwort in der Mitte und dem Kontext links und rechts.
+  - Die Option *ohne Interviewer-Beiträge* lässt Fragen der Interviewenden aus.
+- **Wortliste** (Ansicht *Suche → Wortliste*):
+  - Worthäufigkeiten über alle oder ausgewählte Dokumente, wahlweise nur innerhalb der Stellen eines Codes und ohne Interviewer-Beiträge.
+  - Deutsche Stoppwörter und Füllwörter (äh, halt, irgendwie …) werden ausgeblendet; eigene Stoppwörter und eine Mindestlänge lassen sich ergänzen.
+  - Darstellung als Liste (mit Promille-Anteil und Zahl der Dokumente) oder als **Wortwolke**.
+  - Ein Klick auf ein Wort zeigt alle Stellen als KWIC.
+  - Der CSV-Export enthält die Häufigkeit je Dokument.
 - **Memos:** Übersicht über alle Projekt-, Code- und Dokumentmemos sowie Segmentkommentare, exportierbar als Markdown.
 
 ### Mehrere Codierende und Intercoder-Übereinstimmung
@@ -268,6 +276,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Kombinierte Abfragen (UND, NICHT, Fallauswahl)
 - Sprecher: Suche ohne Interviewer-Beiträge, Autocodieren, Abblenden
 - Zusammenfassende Inhaltsanalyse: Paraphrase, Generalisierung, Reduktion → Kategorien
+- Wortliste, Wortwolke und KWIC
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung

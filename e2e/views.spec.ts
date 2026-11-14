@@ -165,3 +165,25 @@ test('Zusammenfassende Inhaltsanalyse: Paraphrase, Generalisierung, Reduktion �
   await expect(page.locator('.code-row', { hasText: 'Entgrenzung' }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Wortliste und Stichwort im Kontext', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Suche' }).click();
+  await page.locator('.mode-bar button', { hasText: 'Wortliste' }).click();
+  const rows = page.locator('.words-table tbody tr');
+  await expect(rows.first()).toBeVisible();
+  // Stoppwörter sind ausgeblendet
+  await expect(page.locator('.words-table button.link', { hasText: /^und$/ })).toHaveCount(0);
+  const first = (await rows.first().locator('button.link').textContent())!.trim();
+  await page.locator('.words-panel .segmented button[title="Wortwolke"]').click();
+  await expect(page.locator('.word-cloud .cloud-word').first()).toBeVisible();
+  await page.locator('.word-cloud .cloud-word', { hasText: new RegExp(`^${first}$`) }).click();
+  // zurück in der Textsuche, als KWIC
+  await expect(page.locator('input[aria-label="Suchbegriff"]')).toHaveValue(first);
+  await expect(page.locator('.kwic').first()).toBeVisible();
+  const marks = await page.locator('.kwic mark').allTextContents();
+  expect(marks.length).toBeGreaterThan(1);
+  for (const m of marks) expect(m.toLowerCase()).toBe(first);
+  expect(errors).toEqual([]);
+});

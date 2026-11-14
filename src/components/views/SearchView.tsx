@@ -3,6 +3,7 @@ import { Search, Tags, FileText } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { searchDocuments, expandHit, contextOf, type HitScope, type SearchHit } from '../../model/search';
 import { interviewerTester } from '../../model/speakers';
+import { WordsPanel } from './WordsPanel';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { openDocument, setPending, toast } from '../../store/store';
@@ -23,6 +24,18 @@ export function SearchView() {
   const [scope, setScope] = useState<HitScope>('sentence');
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [skipInterviewer, setSkipInterviewer] = useState(false);
+  const [mode, setMode] = useState<'search' | 'words'>('search');
+  const [kwic, setKwic] = useState(false);
+
+  const searchWord = (word: string) => {
+    setQuery(word);
+    setSubmitted(word);
+    setWholeWord(true);
+    setRegex(false);
+    setExcluded(new Set());
+    setKwic(true);
+    setMode('search');
+  };
 
   const docs = useMemo(() => allDocumentsOrdered(project), [project]);
   const hits = useMemo(() => {
@@ -64,6 +77,20 @@ export function SearchView() {
 
   return (
     <div className="view">
+      <div className="view-toolbar mode-bar">
+        <div className="segmented">
+          <button className={mode === 'search' ? 'active' : ''} onClick={() => setMode('search')}>
+            Textsuche
+          </button>
+          <button className={mode === 'words' ? 'active' : ''} onClick={() => setMode('words')}>
+            Wortliste
+          </button>
+        </div>
+      </div>
+      {mode === 'words' ? (
+        <WordsPanel onSearch={searchWord} />
+      ) : (
+        <>
       <div className="view-toolbar search-toolbar">
         <form
           className="search-form"
@@ -111,6 +138,14 @@ export function SearchView() {
             {hits.length > 0 && ` · ${selectedHits.length} ausgewählt`}
           </span>
           <div className="toolbar-group">
+            <div className="segmented" title="Darstellung der Treffer">
+              <button className={kwic ? '' : 'active'} onClick={() => setKwic(false)}>
+                Liste
+              </button>
+              <button className={kwic ? 'active' : ''} onClick={() => setKwic(true)} title="Stichwort im Kontext: Suchwort mittig, Kontext links und rechts">
+                KWIC
+              </button>
+            </div>
             <label className="inline-field">
               Umfang
               <select value={scope} onChange={(e) => setScope(e.target.value as HitScope)}>
@@ -179,11 +214,21 @@ export function SearchView() {
                       title="Im Dokument öffnen und markieren"
                     >
                       <span className="hit-ref muted">{paragraphLabel(paras(d.id), h.start, h.end)}</span>
-                      <span className="hit-ctx">
-                        {ctx.before}
-                        <mark>{ctx.match}</mark>
-                        {ctx.after}
-                      </span>
+                      {kwic ? (
+                        <span className="kwic">
+                          <span className="kwic-left">
+                            <span>{ctx.before}</span>
+                          </span>
+                          <mark>{ctx.match}</mark>
+                          <span className="kwic-right">{ctx.after}</span>
+                        </span>
+                      ) : (
+                        <span className="hit-ctx">
+                          {ctx.before}
+                          <mark>{ctx.match}</mark>
+                          {ctx.after}
+                        </span>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -192,6 +237,8 @@ export function SearchView() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
