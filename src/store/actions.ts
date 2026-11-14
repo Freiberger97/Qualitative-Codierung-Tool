@@ -1,5 +1,5 @@
-import type { Code, ID } from '../model/types';
-import { nowIso } from '../model/ids';
+import type { Code, ID, LogCategory, LogEntry } from '../model/types';
+import { nowIso, uid } from '../model/ids';
 import { nextRootColor } from '../model/colors';
 import { ensureCoder, UNASSIGNED } from '../model/coders';
 import { getCoderIdentity, setParticipantName } from '../io/participant';
@@ -828,4 +828,38 @@ export async function reductionToCodesInteractive(segmentIds: ID[]) {
   });
   if (parentId) toggleCollapsed(parentId, false);
   toast(`${res.created} Kategorie(n) angelegt, ${res.coded} Stellen codiert`, 'success', { undo: true });
+}
+
+/* ------------------------------------------------------------------ */
+/* Projektlogbuch                                                      */
+/* ------------------------------------------------------------------ */
+
+export function addLogEntry(category: LogCategory = 'Methode', text = ''): ID {
+  const id = uid();
+  const now = nowIso();
+  update('Logbuch-Eintrag angelegt', (p) => {
+    p.logbook ??= {};
+    p.logbook[id] = { id, date: now.slice(0, 10), category, text, authorId: ensureCoder(p, getCoderIdentity()).id, createdAt: now, updatedAt: now };
+  });
+  return id;
+}
+
+export function updateLogEntry(id: ID, patch: Partial<Pick<LogEntry, 'date' | 'category' | 'text'>>) {
+  update(
+    'Logbuch-Eintrag bearbeitet',
+    (p) => {
+      const e = p.logbook?.[id];
+      if (!e) return;
+      Object.assign(e, patch);
+      e.updatedAt = nowIso();
+    },
+    { coalesceKey: `log:${id}:${Object.keys(patch).join(',')}` },
+  );
+}
+
+export function deleteLogEntry(id: ID) {
+  update('Logbuch-Eintrag gelöscht', (p) => {
+    delete p.logbook?.[id];
+  });
+  toast('Eintrag gelöscht', 'info', { undo: true });
 }

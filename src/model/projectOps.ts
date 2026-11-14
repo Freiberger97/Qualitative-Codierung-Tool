@@ -1,5 +1,5 @@
 import type { Code, ID, Project, QDocument, DocumentGroup } from './types';
-import { SCHEMA_VERSION } from './types';
+import { SCHEMA_VERSION, LOG_CATEGORIES } from './types';
 import { uid, nowIso } from './ids';
 import {
   findSibling,
@@ -38,6 +38,7 @@ export function createEmptyProject(name: string, author = ''): Project {
     variableNames: [],
     coders: {},
     summaries: {},
+    logbook: {},
   };
 }
 
@@ -255,6 +256,15 @@ export function sanitizeProject(p: Project): Project {
   p.variableNames ??= [];
   p.coders ??= {};
   p.summaries ??= {};
+  p.logbook ??= {};
+  for (const [k, e] of Object.entries(p.logbook)) {
+    if (!e || typeof e.text !== 'string') delete p.logbook[k];
+    else {
+      e.id = k;
+      if (!LOG_CATEGORIES.includes(e.category)) e.category = 'Sonstiges';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date ?? '')) e.date = (e.createdAt ?? new Date().toISOString()).slice(0, 10);
+    }
+  }
   p.memo ??= '';
   p.author ??= '';
   for (const c of Object.values(p.codes)) {

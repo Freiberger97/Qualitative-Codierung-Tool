@@ -131,6 +131,7 @@ Weitere Funktionen:
   - Ein Klick auf ein Wort zeigt alle Stellen als KWIC.
   - Der CSV-Export enthält die Häufigkeit je Dokument.
 - **Memos:** Übersicht über alle Projekt-, Code- und Dokumentmemos sowie Segmentkommentare, exportierbar als Markdown.
+- **Projektlogbuch** (Ansicht *Memos → Logbuch*): datierte Einträge zu Entscheidungen im Analyseprozess, z. B. „Kategorie geteilt“, „Kodierregel nach Intercoder-Besprechung ergänzt“ oder „Interview 4 ausgeschlossen“. Jeder Eintrag hat eine Kategorie (Methode, Kategoriensystem, Material, Team & Absprachen, Reflexion, Sonstiges) und die Person, die ihn angelegt hat. Das Logbuch wird mit dem Team synchronisiert und lässt sich für den Methodenteil als Markdown oder Word exportieren.
 
 ### Mehrere Codierende und Intercoder-Übereinstimmung
 
@@ -277,6 +278,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Sprecher: Suche ohne Interviewer-Beiträge, Autocodieren, Abblenden
 - Zusammenfassende Inhaltsanalyse: Paraphrase, Generalisierung, Reduktion → Kategorien
 - Wortliste, Wortwolke und KWIC
+- Projektlogbuch
 - minütliche Sicherung und Wiederherstellen
 - Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
 - Intercoder-Auswertung

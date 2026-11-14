@@ -105,12 +105,30 @@ export interface Project {
   coders: Record<ID, Coder>;
   /** Fallzusammenfassungen (Themenmatrix) */
   summaries: Record<string, CaseSummary>;
+  /** Projektlogbuch: datierte Einträge zu Methodenentscheidungen */
+  logbook: Record<ID, LogEntry>;
   /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
   encryption?: ProjectEncryption;
   /** Rolle von Sprecherkennungen (überschreibt die Erkennung, z. B. „I“ = Interviewer) */
   speakerRoles?: Record<string, 'interviewer' | 'respondent'>;
   /** Abstraktionsniveau der Generalisierung (zusammenfassende Inhaltsanalyse) */
   abstractionLevel?: string;
+}
+
+export const LOG_CATEGORIES = ['Methode', 'Kategoriensystem', 'Material', 'Team & Absprachen', 'Reflexion', 'Sonstiges'] as const;
+export type LogCategory = (typeof LOG_CATEGORIES)[number];
+
+/** Eintrag im Projektlogbuch */
+export interface LogEntry {
+  id: ID;
+  /** Datum der Entscheidung (JJJJ-MM-TT) */
+  date: string;
+  category: LogCategory;
+  text: string;
+  /** codierende Person, die den Eintrag angelegt hat */
+  authorId?: ID;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Parameter der Schlüsselableitung aus dem Passwort */

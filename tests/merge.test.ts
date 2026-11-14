@@ -128,3 +128,24 @@ describe('Drei-Wege-Zusammenführung', () => {
     expect(byName(merged, 'Nur lokal')).toBeDefined();
   });
 });
+
+describe('Projektlogbuch beim Zusammenführen', () => {
+  it('Einträge beider Seiten bleiben erhalten; Bearbeitungen werden übernommen', async () => {
+    const { createSampleProject } = await import('../src/model/sample');
+    const { mergeProjects: merge } = await import('../src/model/merge');
+    const { produce: prod } = await import('immer');
+    const base = prod(createSampleProject(), (d) => {
+      d.logbook.e0 = { id: 'e0', date: '2026-01-01', category: 'Methode', text: 'Start', createdAt: 'x', updatedAt: 'x' };
+    });
+    const local = prod(base, (d) => {
+      d.logbook.e1 = { id: 'e1', date: '2026-02-01', category: 'Kategoriensystem', text: 'Kategorie geteilt', createdAt: 'a', updatedAt: 'a' };
+    });
+    const remote = prod(base, (d) => {
+      d.logbook.e2 = { id: 'e2', date: '2026-02-02', category: 'Team & Absprachen', text: 'Kodierregel ergänzt', createdAt: 'b', updatedAt: 'b' };
+      d.logbook.e0.text = 'Start der Analyse';
+    });
+    const { merged } = merge(base, local, remote);
+    expect(Object.keys(merged.logbook).sort()).toEqual(['e0', 'e1', 'e2']);
+    expect(merged.logbook.e0.text).toBe('Start der Analyse');
+  });
+});

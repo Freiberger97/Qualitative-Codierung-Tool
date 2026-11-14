@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react';
+import { Plus, Search, Download, Trash2, NotebookPen } from 'lucide-react';
+import { LOG_CATEGORIES, type LogCategory, type LogEntry, type Project } from '../../model/types';
+import { coderName } from '../../model/coders';
+import { useProject } from '../../store/derived';
+import * as A from '../../store/actions';
+import { AutoTextarea } from '../common/AutoTextarea';
+import { CoderBadge } from '../collab/CoderMenu';
+import { downloadText, safeFilename } from '../../io/download';
+
+const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+export function sortedLog(project: Project): LogEntry[] {
+  return Object.values(project.logbook ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+}
+
+function logMarkdown(project: Project, entries: LogEntry[]): string {
+  const lines = [`# Projektlogbuch: ${project.name}`, ''];
+  for (const e of [...entries].reverse()) {
+    lines.push(`## ${fmtDate(e.date)} · ${e.category}${e.authorId ? ` · ${coderName(project, e.authorId)}` : ''}`, '', e.text.trim(), '');
+  }
+  return lines.join('\n');
+}
+
+function logHtml(project: Project, entries: LogEntry[]): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  const rows = [...entries]
+    .reverse()
+    .map((e) => `<tr><td>${fmtDate(e.date)}</td><td>${esc(e.category)}</td><td>${esc(e.authorId ? coderName(project, e.authorId) : '')}</td><td>${esc(e.text)}</td></tr>`)
+    .join('\n');
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Projektlogbuch</title><style>
+body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;margin:24px}table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #c8ced6;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eef1f5}td:first-child{white-space:nowrap}</style>
+</head><body><h1>Projektlogbuch: ${esc(project.name)}</h1><table><thead><tr><th>Datum</th><th>Kategorie</th><th>Person</th><th>Eintrag</th></tr></thead><tbody>
+${rows}</tbody></table></body></html>`;
+}
+
+/** Projektlogbuch: Methodenentscheidungen nachvollziehbar dokumentieren. */
+export function LogbookPanel() {
+  const project = useProject();
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<LogCategory | ''>('');
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const all = useMemo(() => sortedLog(project), [project]);
+  const query = q.trim().toLowerCase();
+  const entries = all.filter((e) => (!cat || e.category === cat) && (!query || e.text.toLowerCase().includes(query)));
+
+  return (
+    <>
+      <div className="view-toolbar sub">
+        <button
+          className="small primary"
+          onClick={() => {
+            const id = A.addLogEntry(cat || 'Methode');
+            setFocusId(id);
+          }}
+        >
+          <Plus size={14} /> Neuer Eintrag
+        </button>
+        <div className="toolbar-group">
+          <select value={cat} onChange={(e) => setCat(e.target.value as LogCategory | '')} aria-label="Kategorie filtern">
+            <option value="">Alle Kategorien</option>
+            {LOG_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <div className="search-box inline">
+            <Search size={14} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Logbuch durchsuchen …" />
+          </div>
+          <button className="small" disabled={!entries.length} onClick={() => downloadText(logMarkdown(project, entries), `Logbuch_${safeFilename(project.name)}.md`, 'text/markdown;charset=utf-8')}>
+            <Download size={14} /> Markdown
+          </button>
+          <button className="small" disabled={!entries.length} onClick={() => downloadText(logHtml(project, entries), `Logbuch_${safeFilename(project.name)}.doc`, 'application/msword')}>
+            <Download size={14} /> Word
+          </button>
+        </div>
+      </div>
+      <div className="view-scroll">
+        {all.length === 0 ? (
+          <div className="view-empty">
+            <NotebookPen size={32} />
+            <h2>Projektlogbuch</h2>
+            <p className="muted">
+              Halten Sie Entscheidungen im Analyseprozess datiert fest – z. B. warum eine Kategorie geteilt wurde, welche Kodierregel nach
+              der Intercoder-Besprechung gilt oder welches Material ausgeschlossen wurde. Das macht das Vorgehen nachvollziehbar und
+              erleichtert den Methodenteil der Arbeit. Das Logbuch wird mit dem Team geteilt.
+            </p>
+          </div>
+        ) : (
+          <div className="log-list">
+            {entries.map((e) => (
+              <article key={e.id} className="log-entry">
+                <div className="log-head">
+                  <input type="date" value={e.date} onChange={(ev) => ev.target.value && A.updateLogEntry(e.id, { date: ev.target.value })} aria-label="Datum" />
+                  <select value={e.category} onChange={(ev) => A.updateLogEntry(e.id, { category: ev.target.value as LogCategory })} aria-label="Kategorie">
+                    {LOG_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  {e.authorId && <CoderBadge project={project} id={e.authorId} withName />}
+                  <button className="icon-btn small" aria-label="Eintrag löschen" title="Eintrag löschen" onClick={() => A.deleteLogEntry(e.id)}>
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+                <AutoTextarea
+                  value={e.text}
+                  onChange={(v) => A.updateLogEntry(e.id, { text: v })}
+                  minRows={2}
+                  ariaLabel="Eintrag"
+                  autoFocus={focusId === e.id}
+                  placeholder="Was wurde entschieden, und warum?"
+                />
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

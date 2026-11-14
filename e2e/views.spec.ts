@@ -187,3 +187,21 @@ test('Wortliste und Stichwort im Kontext', async ({ page }) => {
   for (const m of marks) expect(m.toLowerCase()).toBe(first);
   expect(errors).toEqual([]);
 });
+
+test('Projektlogbuch: Eintrag anlegen, bearbeiten, exportieren', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  await page.locator('.view-tab', { hasText: 'Memos' }).click();
+  await page.locator('.segmented button', { hasText: 'Logbuch' }).click();
+  await expect(page.locator('.view-empty')).toContainText('Projektlogbuch');
+  await page.locator('button', { hasText: 'Neuer Eintrag' }).click();
+  await page.locator('.log-entry textarea').fill('Kategorie „Belastungen“ in psychische und körperliche geteilt.');
+  await page.locator('.log-entry select[aria-label="Kategorie"]').selectOption('Kategoriensystem');
+  await page.locator('.log-entry input[type="date"]').fill('2026-03-15');
+  await expect(page.locator('.segmented button', { hasText: 'Logbuch (1)' })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('button', { hasText: 'Markdown' }).click()]);
+  const md = (await (await download.createReadStream()).toArray().then((c: Buffer[]) => Buffer.concat(c))).toString('utf8');
+  expect(md).toContain('## 15.03.2026 · Kategoriensystem');
+  expect(md).toContain('psychische und körperliche');
+  expect(errors).toEqual([]);
+});

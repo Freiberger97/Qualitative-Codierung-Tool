@@ -19,7 +19,7 @@ import { sanitizeProject } from './projectOps';
  */
 
 export interface MergeConflict {
-  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder' | 'summary';
+  kind: 'code' | 'document' | 'group' | 'segment' | 'project' | 'coder' | 'summary' | 'log';
   id?: ID;
   label: string;
   message: string;
@@ -187,6 +187,8 @@ const FIELD_LABELS: Record<string, string> = {
   paraphrase: 'Paraphrase',
   generalization: 'Generalisierung',
   reduction: 'Reduktion',
+  date: 'Datum',
+  category: 'Kategorie',
 };
 
 function fieldLabel(f: string): string {
@@ -240,6 +242,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       segments: {},
       coders: {},
       summaries: {},
+      logbook: {},
       variableNames: [],
       name: local.name,
       memo: '',
@@ -254,6 +257,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => `Gruppe „${g.name}“`, conflicts);
   const segs = mergeCollection('segment', b.segments, local.segments, remote.segments, () => 'Codierung', conflicts);
   const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => `Person „${c.name}“`, conflicts);
+  const logbook = mergeCollection('log', b.logbook ?? {}, local.logbook ?? {}, remote.logbook ?? {}, (e) => `Logbuch-Eintrag vom ${e.date}`, conflicts);
   const summaries = mergeCollection(
     'summary',
     b.summaries ?? {},
@@ -277,6 +281,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     documentGroups: { ...groups.items },
     coders: { ...coders.items },
     summaries: { ...summaries.items },
+    logbook: { ...logbook.items },
     segments: {},
     updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt,
   };
@@ -357,8 +362,8 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   return {
     merged: result,
     conflicts,
-    remoteChanges: codes.remoteChanges + docs.remoteChanges + groups.remoteChanges + segs.remoteChanges + summaries.remoteChanges,
-    localChanges: codes.localChanges + docs.localChanges + groups.localChanges + segs.localChanges + summaries.localChanges,
+    remoteChanges: codes.remoteChanges + docs.remoteChanges + groups.remoteChanges + segs.remoteChanges + summaries.remoteChanges + logbook.remoteChanges,
+    localChanges: codes.localChanges + docs.localChanges + groups.localChanges + segs.localChanges + summaries.localChanges + logbook.localChanges,
   };
 }
 
@@ -368,7 +373,7 @@ export function sameContent(a: Project, b: Project): boolean {
   const strip = (p: Project) => ({ ...p, updatedAt: '' });
   const sa = strip(a);
   const sb = strip(b);
-  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries'] as const) {
+  for (const k of ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries', 'logbook'] as const) {
     const ia = (sa[k] ?? {}) as Record<ID, Entity>;
     const ib = (sb[k] ?? {}) as Record<ID, Entity>;
     if (ia === ib) continue;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { StickyNote, Search, Download, Tags, FileText, MessageSquareText, FolderOpen } from 'lucide-react';
+import { StickyNote, Search, Download, Tags, FileText, MessageSquareText, FolderOpen, NotebookPen } from 'lucide-react';
+import { LogbookPanel } from './LogbookPanel';
 import type { ReactNode } from 'react';
 import { getPath } from '../../model/codeTree';
 import { paragraphLabel, splitParagraphs, clipText } from '../../model/segments';
@@ -37,6 +38,8 @@ export function MemosView() {
   const project = useProject();
   const [q, setQ] = useState('');
   const [kinds, setKinds] = useState<Record<MemoItem['kind'], boolean>>({ project: true, code: true, document: true, segment: true });
+  const [tab, setTab] = useState<'memos' | 'log'>('memos');
+  const logCount = Object.keys(project.logbook ?? {}).length;
 
   const items = useMemo(() => {
     const out: MemoItem[] = [];
@@ -100,6 +103,32 @@ export function MemosView() {
   };
 
   let lastKind = '';
+  const switcher = (
+    <div className="segmented">
+      <button className={tab === 'memos' ? 'active' : ''} onClick={() => setTab('memos')}>
+        Memos & Kommentare
+      </button>
+      <button className={tab === 'log' ? 'active' : ''} onClick={() => setTab('log')}>
+        Logbuch{logCount ? ` (${logCount})` : ''}
+      </button>
+    </div>
+  );
+  if (tab === 'log')
+    return (
+      <div className="view">
+        <div className="view-toolbar">
+          <div className="toolbar-title">
+            <NotebookPen size={18} className="accent" />
+            <div>
+              <h2>Projektlogbuch</h2>
+              <span className="muted small">{logCount} Einträge</span>
+            </div>
+          </div>
+          {switcher}
+        </div>
+        <LogbookPanel />
+      </div>
+    );
   return (
     <div className="view">
       <div className="view-toolbar">
@@ -110,6 +139,7 @@ export function MemosView() {
             <span className="muted small">{items.length} Einträge</span>
           </div>
         </div>
+        {switcher}
         <div className="toolbar-group">
           {(Object.keys(KIND_LABEL) as MemoItem['kind'][]).map((k) => (
             <label key={k} className="check small">

@@ -3575,3 +3575,38 @@ button.save-state:hover {
   width: auto;
   max-width: 260px;
 }
+
+/* ---------------- Logbuch ---------------- */
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 24px;
+  max-width: 860px;
+}
+.log-entry {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.log-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-head input[type='date'],
+.log-head select {
+  width: auto;
+  font-size: 12.5px;
+}
+.log-head .icon-btn {
+  margin-left: auto;
+}
+.log-entry textarea {
+  width: 100%;
+}
