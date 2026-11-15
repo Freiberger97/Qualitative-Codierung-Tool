@@ -18,6 +18,7 @@ import {
   BookOpen,
   X,
   CheckSquare,
+  Sparkles,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import * as A from '../../store/actions';
@@ -29,6 +30,9 @@ import { openOutlineImport } from './OutlineImport';
 import { toOutlineText } from '../../model/outline';
 import { copyToClipboard } from '../../io/download';
 import { t } from '../../i18n';
+import { isAiConfigured } from '../ai/AiSettingsDialog';
+import { openAutocode } from '../ai/AutocodeDialog';
+import { openDefinitionDraft } from '../ai/DraftDialogs';
 
 /** Menü für mehrere ausgewählte Codes */
 export function openMultiCodeMenu(ids: ID[], x: number, y: number) {
@@ -91,6 +95,13 @@ export function openCodeMenu(id: ID, x: number, y: number) {
           { label: t("Subcodes alphabetisch sortieren"), icon: <ArrowUpAZ size={15} />, onClick: () => A.sortChildren(id, false) },
           { label: t("Alle Subcodes aufklappen"), icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll([id, ...desc], false) },
           { label: t("Alle Subcodes einklappen"), icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(desc, true) },
+        ] as MenuItem[])
+      : []),
+    ...(isAiConfigured()
+      ? ([
+          { divider: true },
+          { label: t("Mit KI Stellen finden …"), icon: <Sparkles size={15} />, onClick: () => void openAutocode(id) },
+          { label: t("Definition mit KI entwerfen …"), icon: <Sparkles size={15} />, onClick: () => void openDefinitionDraft(id) },
         ] as MenuItem[])
       : []),
     { divider: true },

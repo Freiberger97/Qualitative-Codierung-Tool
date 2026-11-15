@@ -23,6 +23,7 @@ import {
   ClipboardCopy,
   Clock,
   Play,
+  Sparkles,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { getAncestors, getChildren, getPath, topLevelSelection } from '../../model/codeTree';
@@ -42,6 +43,9 @@ import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
 import { t, locale } from '../../i18n';
 import { playSegment, segmentTimes } from '../media/mediaActions';
+import { useAiConfigured } from '../ai/AiSettingsDialog';
+import { openAutocode } from '../ai/AutocodeDialog';
+import { openDefinitionDraft } from '../ai/DraftDialogs';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -106,6 +110,7 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
 /* ------------------------------------------------------------------ */
 
 function CodeInspector({ id }: { id: ID }) {
+  const aiOn = useAiConfigured();
   const project = useViewProject();
   const freqs = useFrequencies();
   const code = project.codes[id];
@@ -257,6 +262,16 @@ function CodeInspector({ id }: { id: ID }) {
         )}
       </div>
 
+      {aiOn && (
+        <div className="inspector-actions">
+          <button className="small" onClick={() => void openDefinitionDraft(id)} title={t("Definition, Kodierregeln und Ankerbeispiel aus den codierten Stellen entwerfen lassen")}>
+            <Sparkles size={14} /> {t("Definition entwerfen")}
+          </button>
+          <button className="small" onClick={() => void openAutocode(id)} title={t("Der KI-Dienst schlägt passende Stellen vor; Sie prüfen jede einzeln")}>
+            <Sparkles size={14} /> {t("Stellen finden")}
+          </button>
+        </div>
+      )}
       <div className="inspector-actions">
         <button className="small" onClick={() => A.mergeCodeInteractive(id)}>
           <GitMerge size={14} /> {t("Zusammenführen")}

@@ -507,6 +507,22 @@ export function addDocuments(docs: { name: string; text: string; media?: MediaRe
   return ids;
 }
 
+/** Mehrere Stellen in einem Schritt codieren (z. B. geprüfte KI-Vorschläge) */
+export function addSegmentsBulk(codeId: ID, items: { documentId: ID; start: number; end: number; comment: string }[], label: string): number {
+  let n = 0;
+  update(label, (d) => {
+    if (!d.codes[codeId]) return;
+    const me = ensureCoder(d, getCoderIdentity()).id;
+    for (const it of items) {
+      const doc = d.documents[it.documentId];
+      if (!doc) continue;
+      const [start, end] = trimRange(doc.text, it.start, it.end);
+      if (end > start && addSegment(d.segments, doc.id, codeId, start, end, it.comment, me)) n++;
+    }
+  });
+  return n;
+}
+
 export function setDocumentOriginal(id: ID, original: OriginalRef | undefined) {
   update(original ? t("Original-PDF verknüpft") : t("Original-PDF entfernt"), (p) => {
     const d = p.documents[id];

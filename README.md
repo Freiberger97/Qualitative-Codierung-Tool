@@ -201,6 +201,24 @@ Weitere Funktionen:
 - **Die Aufnahme bleibt im Browser:** Audio- und Videodateien werden nur in diesem Browser gespeichert (IndexedDB), nicht in der Projektdatei, der Sicherung, dem gemeinsamen Ordner oder Google Drive. Das schont Speicherplatz und Datenschutz. Im Projekt steht nur der Dateiname. Wer im Team dieselbe Stelle hören möchte, verknüpft die eigene Kopie der Datei einmal über *Datei auswählen …*; weichen Name oder Größe ab, fragt QualiCode nach. *Aufnahme entfernen* löscht die Verknüpfung und die Datei im Browser.
 - Eine automatische Spracherkennung ist nicht eingebaut. Für lokale, datenschutzfreundliche Transkription eignen sich z. B. [noScribe](https://github.com/kaixxx/noScribe) oder Whisper. Deren VTT- oder SRT-Ausgabe lässt sich direkt einlesen.
 
+### KI-Assistenz (optional, mit selbst gewähltem Dienst)
+
+Ohne Einrichtung ist nichts davon sichtbar, und es werden keine Daten gesendet. Unter *Projektmenü → KI-Assistenz …* wählen Sie den Dienst:
+
+- **OpenAI-kompatible Schnittstelle:** ein Modell auf dem eigenen Rechner (z. B. [Ollama](https://ollama.com) oder LM Studio), ein von der Hochschule oder dem Rechenzentrum betriebener Dienst, vLLM oder OpenAI. Anzugeben sind Adresse (bis `/v1`), Modell und bei Bedarf ein Schlüssel. Ollama muss Anfragen aus dem Browser erlauben, z. B. `OLLAMA_ORIGINS=https://ihre-adresse ollama serve`.
+- **Anthropic (Claude):** mit eigenem API-Schlüssel; voreingestellt ist `claude-opus-5-5`, das Modell lässt sich ändern. Lehnt ein Modell eine Anfrage aus Sicherheitsgründen ab, übernimmt automatisch ein anderes Claude-Modell (serverseitige Ausweichlösung).
+
+Einstellungen und Schlüssel bleiben auf dem Gerät (IndexedDB), nicht im Projekt und nicht im gemeinsamen Ordner. *Verbindung testen* prüft die Angaben.
+
+Funktionen – jede nur auf Knopfdruck, jeder Vorschlag wird vor der Übernahme geprüft:
+
+- **Codes vorschlagen:** *KI* im Schnellcodier-Fenster schlägt bis zu drei passende Codes aus dem Kategoriensystem vor, mit Begründung. Passt keiner, kommt ein Vorschlag für einen neuen Code.
+- **Stellen finden** (Code-Menü oder Detailbereich eines Codes): Der Dienst liest das aktuelle Dokument oder alle Dokumente absatzweise und schlägt Stellen für diesen Code vor. Mitgesendet werden Definition, Ankerbeispiele und Kodierregeln; Interviewer-Beiträge lassen sich auslassen. Vor dem Start nennt QualiCode die Zahl der Anfragen und die Textmenge. In der Prüfliste haken Sie ab, was codiert werden soll. Übernommene Stellen tragen den Kommentar *KI-Vorschlag (Modell): Begründung*, sind also auffindbar, und der Schritt lässt sich rückgängig machen.
+- **Definition entwerfen:** Aus den codierten Stellen entstehen Entwürfe für Definition, Kodierregeln (mit Abgrenzung zu Nachbarkategorien) und ein wörtliches Ankerbeispiel. Sie wählen, was übernommen wird, und können es vorher bearbeiten.
+- **KI-Entwurf in der Themenmatrix:** fasst die codierten Stellen eines Falls zu einer Kategorie zusammen, mit Fundstellen. Steht schon Text in der Zelle, wählen Sie *Anhängen* oder *Ersetzen*.
+
+**Datenschutz und Nachvollziehbarkeit:** Beim ersten Gebrauch in einem Projekt fragt QualiCode, ob Texte an den gewählten Dienst gehen dürfen. Die Freigabe gilt für dieses Projekt auf diesem Gerät, bei einem anderen Dienst wird erneut gefragt. Freigabe, übernommene Vorcodierungen und überarbeitete Definitionen werden automatisch im **Projektlogbuch** vermerkt (Dienst, Modell, Anzahl), damit der KI-Einsatz im Methodenteil beschrieben werden kann. Senden Sie Interviewdaten nur, wenn Einwilligung und Datenschutzkonzept das abdecken; am sichersten ist ein lokaler oder hauseigener Dienst nach der Anonymisierung. KI-Vorschläge ersetzen nicht die eigene Interpretation: Prüfen Sie sie am Material und dokumentieren Sie Abweichungen.
+
 ### Automatische Sicherung (jede Minute)
 
 Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede Minute ein Sicherungspunkt**, sofern sich seit dem letzten etwas geändert hat. Das Intervall lässt sich auf 2, 5 oder 10 Minuten ändern. Ein Klick auf „Gespeichert“ oben links öffnet die Übersicht.
@@ -307,7 +325,7 @@ Werden Änderungen anderer übernommen (über Drive oder einen gemeinsamen Ordne
 
 ## Datenschutz
 
-QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert.
+QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert. Nur wenn Sie die optionale **KI-Assistenz** einrichten und für ein Projekt freigeben, gehen auf Knopfdruck Textstellen an den von Ihnen gewählten Dienst (siehe oben). Aufnahmen und Original-PDFs bleiben im Browser des jeweiligen Geräts.
 
 ### Verschlüsselung mit Passwort
 

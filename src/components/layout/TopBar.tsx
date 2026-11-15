@@ -41,6 +41,7 @@ import {
   MessagesSquare,
   Filter,
   Languages,
+  Sparkles,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
@@ -72,6 +73,7 @@ import { exportTaguetteFile } from '../projects/TaguetteImport';
 import { importProjectInteractive } from '../projects/importProject';
 import { t as tr, getLang } from '../../i18n';
 import { switchLanguage } from '../../store/exportActions';
+import { showAiSettings } from '../ai/AiSettingsDialog';
 
 const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
   { id: 'document', label: tr("Codieren"), icon: <Highlighter size={15} />, title: tr("Dokumente lesen und codieren") },
@@ -340,6 +342,7 @@ export function TopBar() {
       { label: tr("Änderungsverlauf …"), icon: <ListChecks size={15} />, onClick: showChangelog },
       { label: encrypted ? tr("Verschlüsselung (eingeschaltet) …") : tr("Verschlüsselung …"), icon: <Lock size={15} />, onClick: showEncryptionDialog },
       { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
+      { label: tr("KI-Assistenz …"), icon: <Sparkles size={15} />, onClick: showAiSettings },
       { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
       { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
       { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
