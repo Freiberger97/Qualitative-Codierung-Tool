@@ -158,10 +158,21 @@ export function itemsToLines(items: TextItemLike[], page: number): PdfLine[] {
   return out;
 }
 
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
+let pdfjsPromise: Promise<PdfJs> | null = null;
+
+/** pdf.js erst bei Bedarf laden (einmalig) */
+export function loadPdfJs(): Promise<PdfJs> {
+  return (pdfjsPromise ??= (async () => {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+    return pdfjs;
+  })());
+}
+
 export async function pdfToText(data: ArrayBuffer): Promise<{ text: string; pages: number }> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false }).promise;
   try {
     const lines: PdfLine[] = [];

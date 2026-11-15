@@ -50,6 +50,7 @@ import { MediaBar } from '../media/MediaBar';
 import { seekMedia, useMediaDerived } from '../../store/mediaService';
 import { importTranscriptInteractive, linkMediaInteractive, unlinkMediaInteractive } from '../media/mediaActions';
 import { openTranscribe } from '../media/TranscribeDialog';
+import { PdfView } from './PdfView';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -306,6 +307,12 @@ function DocumentView({ doc }: { doc: QDocument }) {
     return m;
   }, [paras, marks]);
   const hasMedia = !!doc.media;
+  const [preferPdf, setPreferPdf] = useState(() => loadUiPref('global', 'pdfOriginal', false));
+  const showPdf = !!doc.original && preferPdf;
+  const setPdfMode = (on: boolean) => {
+    setPreferPdf(on);
+    saveUiPref('global', 'pdfOriginal', on);
+  };
   const playingPara = useMediaDerived(doc.id, (time) => {
     if (!hasMedia || time === null || !marks.length) return -1;
     const off = offsetAtTime(marks, time) ?? 0;
@@ -409,7 +416,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
       lastBottom = p.labelTop + 18;
     }
     setPositions(out);
-  }, [docSegs, fontSize, layoutTick, showLabels, doc.text]);
+  }, [docSegs, fontSize, layoutTick, showLabels, doc.text, showPdf]);
 
   useEffect(() => {
     const el = textRef.current;
@@ -423,7 +430,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [showPdf]);
 
   /* ---------- Zu Fundstelle scrollen ---------- */
   useEffect(() => {
@@ -431,7 +438,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
     const loc = locateOffset(textRef.current, focusTarget.start);
     const el = loc?.node.nodeType === Node.TEXT_NODE ? loc.node.parentElement : (loc?.node as HTMLElement | undefined);
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focusTarget, doc.id]);
+  }, [focusTarget, doc.id, showPdf]);
 
   /* ---------- Dynamische Hervorhebung (Hover / Auswahl) ---------- */
   const dynamicCss = useMemo(() => {
@@ -710,6 +717,16 @@ function DocumentView({ doc }: { doc: QDocument }) {
           </button>
         </div>
         <div className="toolbar-group">
+          {doc.original && (
+            <div className="segmented" role="group" aria-label={tr("Ansicht")}>
+              <button className={!showPdf ? 'active' : ''} onClick={() => setPdfMode(false)} title={tr("Text mit Codierstreifen")}>
+                {tr("Text")}
+              </button>
+              <button className={showPdf ? 'active' : ''} onClick={() => setPdfMode(true)} title={tr("Original-PDF im Seitenlayout")}>
+                {tr("PDF")}
+              </button>
+            </div>
+          )}
           <div className="segmented" role="group" aria-label={tr("Hervorhebung")}>
             <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')} title={tr("Alle Codierungen farbig hinterlegen")}>
               <Highlighter size={14} />
@@ -801,55 +818,59 @@ function DocumentView({ doc }: { doc: QDocument }) {
           }
         />
       )}
-      <div
-        className="viewer-scroll"
-        ref={scrollRef}
-        tabIndex={0}
-        aria-label={tr('Dokumenttext – Alt+Pfeiltasten wählen Absätze zum Codieren aus')}
-        onKeyDown={onViewerKey}
-      >
-        <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''} ${hasMedia ? 'media-doc' : ''}`} ref={contentRef} style={{ fontSize }}>
-          <style>{dynamicCss}</style>
-          <div
-            className="doc-text"
-            ref={textRef}
-            onMouseDown={onMouseDown}
-            onMouseUp={onMouseUp}
-            onKeyUp={onKeyUp}
-            onContextMenu={onContextMenu}
-            onDragStart={onDragStart}
-          >
-            {paras.map((p) => {
-              const inPending = docPending && docPending.start < Math.max(p.end, p.start + 1) && docPending.end > p.start;
-              return (
-                <ParagraphView
-                  key={p.index}
-                  para={p}
-                  text={doc.text}
-                  segs={segsByPara.get(p.index) ?? EMPTY}
-                  codes={project.codes}
-                  visible={visible}
-                  mode={mode}
-                  pStart={inPending ? Math.max(p.start, docPending.start) : -1}
-                  pEnd={inPending ? Math.min(p.end, docPending.end) : -1}
-                  interviewer={interviewerParas.has(p.index)}
-                  marks={marksByPara.get(p.index)}
-                  playing={follow && playingPara === p.index}
-                />
-              );
-            })}
+      {showPdf ? (
+        <PdfView doc={doc} segs={docSegs} codes={project.codes} visible={visible} onShowText={() => setPdfMode(false)} />
+      ) : (
+        <div
+          className="viewer-scroll"
+          ref={scrollRef}
+          tabIndex={0}
+          aria-label={tr('Dokumenttext – Alt+Pfeiltasten wählen Absätze zum Codieren aus')}
+          onKeyDown={onViewerKey}
+        >
+          <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''} ${hasMedia ? 'media-doc' : ''}`} ref={contentRef} style={{ fontSize }}>
+            <style>{dynamicCss}</style>
+            <div
+              className="doc-text"
+              ref={textRef}
+              onMouseDown={onMouseDown}
+              onMouseUp={onMouseUp}
+              onKeyUp={onKeyUp}
+              onContextMenu={onContextMenu}
+              onDragStart={onDragStart}
+            >
+              {paras.map((p) => {
+                const inPending = docPending && docPending.start < Math.max(p.end, p.start + 1) && docPending.end > p.start;
+                return (
+                  <ParagraphView
+                    key={p.index}
+                    para={p}
+                    text={doc.text}
+                    segs={segsByPara.get(p.index) ?? EMPTY}
+                    codes={project.codes}
+                    visible={visible}
+                    mode={mode}
+                    pStart={inPending ? Math.max(p.start, docPending.start) : -1}
+                    pEnd={inPending ? Math.min(p.end, docPending.end) : -1}
+                    interviewer={interviewerParas.has(p.index)}
+                    marks={marksByPara.get(p.index)}
+                    playing={follow && playingPara === p.index}
+                  />
+                );
+              })}
+            </div>
+            <Stripes
+              positions={positions}
+              columns={stripeCols}
+              codes={project.codes}
+              showLabels={showLabels}
+              selectedSegmentId={selectedSegmentId}
+              coders={multipleCoders ? project.coders : null}
+            />
+            {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} onExpand={setRange} />}
           </div>
-          <Stripes
-            positions={positions}
-            columns={stripeCols}
-            codes={project.codes}
-            showLabels={showLabels}
-            selectedSegmentId={selectedSegmentId}
-            coders={multipleCoders ? project.coders : null}
-          />
-          {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} onExpand={setRange} />}
         </div>
-      </div>
+      )}
     </div>
   );
 }

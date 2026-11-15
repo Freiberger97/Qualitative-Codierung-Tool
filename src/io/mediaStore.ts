@@ -31,3 +31,19 @@ export async function removeMedia(docId: string): Promise<void> {
   await del(docId, db());
   listeners.forEach((fn) => fn(docId));
 }
+
+/* Original-PDFs (Ansicht im Originallayout) – gleicher Speicher, eigener Schlüssel */
+const origKey = (docId: string) => `orig:${docId}`;
+
+export function saveOriginal(docId: string, file: Blob): Promise<void> {
+  return saveMedia(origKey(docId), file);
+}
+export function loadOriginal(docId: string): Promise<Blob | undefined> {
+  return loadMedia(origKey(docId));
+}
+export function removeOriginal(docId: string): Promise<void> {
+  return removeMedia(origKey(docId));
+}
+export function isOriginalKey(key: string, docId: string): boolean {
+  return key === origKey(docId);
+}

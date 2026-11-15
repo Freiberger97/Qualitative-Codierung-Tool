@@ -3876,3 +3876,127 @@ button.seg-time-badge {
   min-height: 46vh;
   line-height: 1.55;
 }
+
+/* ---------------- PDF im Originallayout ---------------- */
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.pdf-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #7a4b00;
+  margin-left: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  .pdf-warn {
+    color: #f2c879;
+  }
+}
+.pdf-scroll {
+  background: var(--bg);
+}
+.pdf-content {
+  position: relative;
+  padding: 24px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  min-width: max-content;
+}
+.pdf-page-row {
+  display: flex;
+  gap: 8px;
+}
+.pdf-page {
+  position: relative;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 20, 30, 0.18);
+  border-radius: 2px;
+}
+.pdf-page canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.pdf-hl-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pdf-hl {
+  position: absolute;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+.pdf-hl.pending {
+  background: rgba(61, 90, 128, 0.22);
+  outline: 1px dashed var(--accent);
+}
+
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+}
+.pdf-text-layer span {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  font-family: sans-serif;
+  cursor: text;
+}
+.pdf-text-layer span::selection {
+  background: rgba(61, 90, 128, 0.32);
+  color: transparent;
+}
+.pdf-page-no {
+  position: absolute;
+  bottom: -18px;
+  right: 0;
+}
+.pdf-lane {
+  position: relative;
+  width: 150px;
+  flex: none;
+}
+.pdf-label {
+  position: absolute;
+  left: 0;
+  max-width: 146px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 0 6px;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--muted);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.pdf-label.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pdf-status {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 640px;
+}

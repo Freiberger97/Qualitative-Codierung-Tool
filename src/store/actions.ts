@@ -1,4 +1,4 @@
-import type { Code, ID, LogCategory, LogEntry, MediaRef, Project } from '../model/types';
+import type { Code, ID, LogCategory, LogEntry, MediaRef, OriginalRef, Project } from '../model/types';
 import { nowIso, uid } from '../model/ids';
 import { nextRootColor } from '../model/colors';
 import { ensureCoder, UNASSIGNED } from '../model/coders';
@@ -494,16 +494,27 @@ export function applyCodeToRanges(codeId: ID, ranges: { documentId: ID; start: n
 /* Dokumente                                                           */
 /* ------------------------------------------------------------------ */
 
-export function addDocuments(docs: { name: string; text: string; media?: MediaRef }[], groupId: ID | null = null): ID[] {
+export function addDocuments(docs: { name: string; text: string; media?: MediaRef; original?: OriginalRef }[], groupId: ID | null = null): ID[] {
   const ids: ID[] = [];
   update(docs.length === 1 ? t("Dokument „{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), (p) => {
     for (const d of docs) {
       const doc = ops.addDocument(p, d.name, d.text, groupId);
       if (d.media) doc.media = d.media;
+      if (d.original) doc.original = d.original;
       ids.push(doc.id);
     }
   });
   return ids;
+}
+
+export function setDocumentOriginal(id: ID, original: OriginalRef | undefined) {
+  update(original ? t("Original-PDF verknüpft") : t("Original-PDF entfernt"), (p) => {
+    const d = p.documents[id];
+    if (!d) return;
+    if (original) d.original = original;
+    else delete d.original;
+    d.updatedAt = nowIso();
+  });
 }
 
 export function setDocumentMedia(id: ID, media: MediaRef | undefined) {

@@ -45,8 +45,17 @@ export interface QDocument {
   variables: Record<string, string>;
   /** Verknüpfte Audio-/Videodatei (die Datei selbst liegt nur im Browser des jeweiligen Geräts). */
   media?: MediaRef;
+  /** Original-PDF für die Ansicht im Originallayout (die Datei selbst liegt nur im Browser) */
+  original?: OriginalRef;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OriginalRef {
+  kind: 'pdf';
+  name: string;
+  size: number;
+  pages?: number;
 }
 
 export interface MediaRef {

@@ -12,6 +12,8 @@ export const DOCUMENT_ACCEPT = `${TEXT_ACCEPT},${MEDIA_ACCEPT}`;
 export interface ImportedDocument {
   name: string;
   text: string;
+  /** Seitenzahl bei PDF */
+  pages?: number;
 }
 
 export function baseName(filename: string): string {
@@ -216,6 +218,7 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
   const name = baseName(file.name);
   const buf = await file.arrayBuffer();
   let text: string;
+  let pages: number | undefined;
   switch (ext) {
     case 'docx': {
       const mammoth = await import('mammoth');
@@ -236,7 +239,9 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
       break;
     case 'pdf': {
       const { pdfToText } = await import('./pdf');
-      text = (await pdfToText(buf)).text;
+      const res = await pdfToText(buf);
+      text = res.text;
+      pages = res.pages;
       if (!text.trim())
         throw new Error(tr("Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln."));
       break;
@@ -245,5 +250,5 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
       text = decodeText(buf);
       if (looksLikeSubtitles(text)) text = cuesToTranscript(parseSubtitles(text));
   }
-  return { name, text: normalizeText(text, removeEmptyLines) };
+  return { name, text: normalizeText(text, removeEmptyLines), ...(pages ? { pages } : {}) };
 }

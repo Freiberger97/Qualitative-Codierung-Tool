@@ -303,6 +303,11 @@ export function sanitizeProject(p: Project): Project {
     d.memo ??= '';
     d.variables ??= {};
     if (d.groupId && !p.documentGroups[d.groupId]) d.groupId = null;
+    if (d.original !== undefined) {
+      const o = d.original;
+      if (!o || o.kind !== 'pdf' || typeof o.name !== 'string') delete d.original;
+      else o.size = Number(o.size) || 0;
+    }
     if (d.media !== undefined) {
       const m = d.media;
       if (!m || typeof m.name !== 'string' || (m.kind !== 'audio' && m.kind !== 'video')) delete d.media;

@@ -44,18 +44,20 @@ export async function deleteProject(id: string): Promise<void> {
   await del(projectKey(id), store);
   const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== id);
   await set(META_KEY, list, store);
-  // Aufnahmen dieses Projekts aus dem Browser löschen, sofern kein anderes Projekt sie nutzt
+  // Aufnahmen und Original-PDFs dieses Projekts aus dem Browser löschen, sofern kein anderes Projekt sie nutzt
   const mediaDocs = Object.values(doomed?.documents ?? {})
-    .filter((d) => d.media)
+    .filter((d) => d.media || d.original)
     .map((d) => d.id);
   if (!mediaDocs.length) return;
   const stillUsed = new Set<string>();
   for (const m of list) {
     const other = await get<Project>(projectKey(m.id), store).catch(() => undefined);
-    for (const d of Object.values(other?.documents ?? {})) if (d.media) stillUsed.add(d.id);
+    for (const d of Object.values(other?.documents ?? {})) if (d.media || d.original) stillUsed.add(d.id);
   }
-  const { removeMedia } = await import('./mediaStore');
-  await Promise.all(mediaDocs.filter((d) => !stillUsed.has(d)).map((d) => removeMedia(d).catch(() => undefined)));
+  const { removeMedia, removeOriginal } = await import('./mediaStore');
+  await Promise.all(
+    mediaDocs.filter((d) => !stillUsed.has(d)).flatMap((d) => [removeMedia(d).catch(() => undefined), removeOriginal(d).catch(() => undefined)]),
+  );
 }
 
 const LAST_KEY = 'qualicode:lastProject';

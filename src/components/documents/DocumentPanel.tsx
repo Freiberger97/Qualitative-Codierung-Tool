@@ -15,8 +15,11 @@ import {
   Headphones,
   Video,
   Mic,
+  FileType,
+  FileX,
 } from 'lucide-react';
-import type { ID, MediaRef, QDocument } from '../../model/types';
+import type { ID, MediaRef, OriginalRef, QDocument } from '../../model/types';
+import { saveOriginal } from '../../io/mediaStore';
 import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../../store/store';
 import { useProject, segmentsOfDocuments } from '../../store/derived';
 import { sortedDocuments, sortedGroups } from '../../model/projectOps';
@@ -27,6 +30,7 @@ import { pickFiles } from '../../io/download';
 import { DOCUMENT_ACCEPT, importDocumentFile, baseName } from '../../io/importDocs';
 import { attachMedia, mediaRefOf, linkMediaInteractive } from '../media/mediaActions';
 import { openTranscribe } from '../media/TranscribeDialog';
+import { linkOriginalInteractive, unlinkOriginalInteractive } from '../viewer/pdfActions';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
 
@@ -38,14 +42,16 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
   const textFiles = list.filter((f) => !mediaRefOf(f));
   const key = (f: File) => baseName(f.name).toLowerCase();
   const mediaByName = new Map(mediaFiles.map((f) => [key(f), f]));
-  const docs: { name: string; text: string; media?: MediaRef; file?: File }[] = [];
+  const docs: { name: string; text: string; media?: MediaRef; file?: File; original?: OriginalRef; pdf?: File }[] = [];
   for (const f of textFiles) {
     try {
-      const d = await importDocumentFile(f);
+      const { pages, ...d } = await importDocumentFile(f);
       const m = mediaByName.get(key(f));
+      // PDF: Original für die Ansicht im Originallayout aufheben
+      const orig = /\.pdf$/i.test(f.name) ? { original: { kind: 'pdf' as const, name: f.name, size: f.size, pages }, pdf: f } : {};
       if (!d.text.trim() && !m) toast(t("„{0}“ enthält keinen Text.", [f.name]), 'error');
       else {
-        docs.push(m ? { ...d, media: mediaRefOf(m)!, file: m } : d);
+        docs.push(m ? { ...d, ...orig, media: mediaRefOf(m)!, file: m } : { ...d, ...orig });
         if (m) mediaByName.delete(key(f));
       }
     } catch (e) {
@@ -55,10 +61,11 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
   for (const m of mediaByName.values()) docs.push({ name: baseName(m.name), text: '', media: mediaRefOf(m)!, file: m });
   if (!docs.length) return;
   const ids = A.addDocuments(
-    docs.map(({ name, text, media }) => ({ name, text, media })),
+    docs.map(({ name, text, media, original }) => ({ name, text, media, original })),
     groupId,
   );
   await Promise.all(docs.map((d, i) => (d.file && ids[i] ? attachMedia(ids[i], d.file) : Promise.resolve(true))));
+  await Promise.all(docs.map((d, i) => (d.pdf && ids[i] ? saveOriginal(ids[i], d.pdf).catch(() => undefined) : Promise.resolve())));
   if (ids[0]) openDocument(ids[0]);
   toast(docs.length === 1 ? t("„{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), 'success');
   const bare = docs.filter((d) => d.media && !d.text.trim()).length;
@@ -157,6 +164,14 @@ export function DocumentPanel() {
         onClick: () => void linkMediaInteractive(doc.id),
       },
       ...(doc.media ? [{ label: t("Transkribieren …"), icon: <Mic size={15} />, onClick: () => openTranscribe(doc.id) } as MenuItem] : []),
+      {
+        label: doc.original ? t("Anderes Original-PDF verknüpfen …") : t("Original-PDF verknüpfen …"),
+        icon: <FileType size={15} />,
+        onClick: () => void linkOriginalInteractive(doc.id),
+      },
+      ...(doc.original
+        ? [{ label: t("Original-PDF entfernen …"), icon: <FileX size={15} />, onClick: () => void unlinkOriginalInteractive(doc.id) } as MenuItem]
+        : []),
       { divider: true },
       { header: t("Verschieben nach") },
       ...(doc.groupId
