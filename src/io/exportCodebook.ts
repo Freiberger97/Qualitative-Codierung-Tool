@@ -5,6 +5,15 @@ import { paragraphLabel, splitParagraphs } from '../model/segments';
 import { toOutlineText, type OutlineSource } from '../model/outline';
 import { coderName } from '../model/coders';
 import { getSummary } from '../model/summaries';
+import { findTimeMarks, formatClock, segmentTimeRange } from '../model/timecodes';
+
+/** Aufnahmezeit eines Segments als Text („1:23–1:40“), leer ohne Zeitmarken */
+function segTime(text: string, start: number, end: number): { from: string; to: string } | null {
+  const marks = findTimeMarks(text);
+  if (!marks.length) return null;
+  const r = segmentTimeRange(marks, start, end);
+  return { from: formatClock(r.from), to: r.to === null ? '' : formatClock(r.to) };
+}
 
 /** Export des Kategoriensystems / Codierleitfadens in verschiedenen Formaten. */
 
@@ -146,7 +155,7 @@ export function codebookOutline(project: Project, withDescription = false): stri
 
 export function segmentsCsv(project: Project, segments: Segment[]): string {
   const paraCache = new Map<ID, ReturnType<typeof splitParagraphs>>();
-  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Gewicht', 'Codiert von', 'Anfang', 'Ende']];
+  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Gewicht', 'Codiert von', 'Anfang', 'Ende', 'Aufnahme von', 'Aufnahme bis']];
   for (const s of segments) {
     const d = project.documents[s.documentId];
     const c = project.codes[s.codeId];
@@ -164,6 +173,8 @@ export function segmentsCsv(project: Project, segments: Segment[]): string {
       coderName(project, s.coderId),
       s.start,
       s.end,
+      segTime(d.text, s.start, s.end)?.from ?? '',
+      segTime(d.text, s.start, s.end)?.to ?? '',
     ]);
   }
   return toCsv(rows);
@@ -178,8 +189,10 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
       if (!d || !c) return '';
       let paras = paraCache.get(d.id);
       if (!paras) paraCache.set(d.id, (paras = splitParagraphs(d.text)));
+      const time = segTime(d.text, s.start, s.end);
+      const timeLabel = time ? ` · Aufnahme ${time.from}${time.to ? `–${time.to}` : ''}` : '';
       return `<div class="seg" style="border-left-color:${c.color}">
-  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${s.weight !== undefined ? ` · Gewicht ${s.weight}` : ''}</div>
+  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${timeLabel}${s.weight !== undefined ? ` · Gewicht ${s.weight}` : ''}</div>
   <div class="txt">${para(d.text.slice(s.start, s.end))}</div>
   ${s.comment.trim() ? `<div class="cmt">Kommentar: ${para(s.comment)}</div>` : ''}
 </div>`;

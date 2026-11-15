@@ -21,6 +21,8 @@ import {
   CircleHelp,
   Palette,
   ClipboardCopy,
+  Clock,
+  Play,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { getAncestors, getChildren, getPath, topLevelSelection } from '../../model/codeTree';
@@ -39,6 +41,7 @@ import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
 import { t, locale } from '../../i18n';
+import { playSegment, segmentTimes } from '../media/mediaActions';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -355,6 +358,7 @@ function SegmentInspector({ id }: { id: ID }) {
   const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
   const others = (segmentsOfDocuments(project.segments).get(doc.id) ?? []).filter((s) => s.id !== id && overlaps(s, seg));
   const canAdjust = pending?.documentId === doc.id && (pending.start !== seg.start || pending.end !== seg.end);
+  const times = segmentTimes(doc.text, seg.start, seg.end);
 
   return (
     <div className="inspector-body">
@@ -378,6 +382,16 @@ function SegmentInspector({ id }: { id: ID }) {
       <button className="link small" onClick={() => showSegment(id)}>
         <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} {t("Wörter")}
       </button>
+      {times && (
+        <div className="seg-time small">
+          <Clock size={13} /> <span>{t("Aufnahme: {0}", [times.label])}</span>
+          {doc.media && (
+            <button className="small" onClick={() => playSegment(id)} title={t("Diese Stelle der Aufnahme abspielen")}>
+              <Play size={13} /> {t("Abspielen")}
+            </button>
+          )}
+        </div>
+      )}
 
       <Field label={t("Kommentar")} hint={t("Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).")}>
         <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder={t("Kommentar zum Segment …")} minRows={3} />

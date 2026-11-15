@@ -1,17 +1,20 @@
 import { t as tr } from '../i18n';
+import { cuesToTranscript, looksLikeSubtitles, MEDIA_EXTENSIONS, parseSubtitles } from '../model/timecodes';
 /**
  * Import von Textdokumenten (TXT, Markdown, DOCX, RTF, HTML, PDF) als Klartext.
  * Jeder Absatz wird zu einer Zeile, damit Absatznummern stimmen.
  */
 
-export const DOCUMENT_ACCEPT = '.txt,.md,.markdown,.text,.docx,.rtf,.html,.htm,.csv,.pdf';
+export const TEXT_ACCEPT = '.txt,.md,.markdown,.text,.docx,.rtf,.html,.htm,.csv,.pdf,.vtt,.srt';
+export const MEDIA_ACCEPT = `audio/*,video/*,${MEDIA_EXTENSIONS.map((e) => `.${e}`).join(',')}`;
+export const DOCUMENT_ACCEPT = `${TEXT_ACCEPT},${MEDIA_ACCEPT}`;
 
 export interface ImportedDocument {
   name: string;
   text: string;
 }
 
-function baseName(filename: string): string {
+export function baseName(filename: string): string {
   return filename.replace(/\.[^.]+$/, '');
 }
 
@@ -227,6 +230,10 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
     case 'htm':
       text = htmlToText(decodeText(buf));
       break;
+    case 'vtt':
+    case 'srt':
+      text = cuesToTranscript(parseSubtitles(decodeText(buf)));
+      break;
     case 'pdf': {
       const { pdfToText } = await import('./pdf');
       text = (await pdfToText(buf)).text;
@@ -236,6 +243,7 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
     }
     default:
       text = decodeText(buf);
+      if (looksLikeSubtitles(text)) text = cuesToTranscript(parseSubtitles(text));
   }
   return { name, text: normalizeText(text, removeEmptyLines) };
 }

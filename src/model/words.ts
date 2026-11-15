@@ -1,6 +1,7 @@
 import type { ID, Project } from './types';
 import { buildIndex, getDescendantIds } from './codeTree';
 import { interviewerTester } from './speakers';
+import { maskTimeMarks } from './timecodes';
 
 /** Häufige deutsche Funktionswörter (Stoppwörter) */
 export const GERMAN_STOPWORDS = new Set(
@@ -64,8 +65,9 @@ export function wordFrequencies(project: Project, opts: WordOptions = {}): { wor
       }
     }
     const isI = opts.skipInterviewer ? interviewerTester(project, d) : null;
+    const text = maskTimeMarks(d.text); // Zeitmarken nicht als Wörter zählen
     for (const [a, b] of ranges) {
-      const chunk = d.text.slice(a, b);
+      const chunk = text.slice(a, b);
       for (const m of chunk.matchAll(WORD_RE)) {
         const pos = a + m.index!;
         if (isI?.(pos)) continue;

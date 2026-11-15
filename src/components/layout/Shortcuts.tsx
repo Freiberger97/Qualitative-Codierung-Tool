@@ -40,6 +40,16 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
+    title: t("Audio und Video"),
+    items: [
+      [t("F4"), t("Wiedergabe / Pause (beim Fortsetzen ein Stück zurück; Umschalt+F4 ohne Rücksprung)")],
+      [t("Zeitmarke anklicken"), t("Aufnahme ab dieser Stelle abspielen")],
+      [t("F8 (beim Transkribieren)"), t("Zeitmarke an der Cursorposition einfügen")],
+      [t("F9 (beim Transkribieren)"), t("Aufnahme an die Cursorposition setzen")],
+      [t("Enter (beim Transkribieren)"), t("Neuer Absatz mit Zeitmarke am Ende (abschaltbar)")],
+    ],
+  },
+  {
     title: t("Allgemein"),
     items: [
       [t("Strg+Z"), t("Rückgängig")],

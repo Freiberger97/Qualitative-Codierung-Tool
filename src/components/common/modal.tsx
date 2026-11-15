@@ -9,16 +9,23 @@ interface ModalEntry {
   id: number;
   render: (close: (value: unknown) => void) => ReactNode;
   resolve: (value: unknown) => void;
+  canClose?: () => boolean | Promise<boolean>;
+}
+
+export interface ModalOptions {
+  /** Vor dem Schließen per Esc, Klick daneben oder Schließen-Knopf fragen (z. B. ungesicherte Änderungen) */
+  canClose?: () => boolean | Promise<boolean>;
 }
 
 const useModals = create<{ stack: ModalEntry[] }>(() => ({ stack: [] }));
 let counter = 0;
 
-export function openModal<T>(render: (close: (value: T | null) => void) => ReactNode): Promise<T | null> {
+export function openModal<T>(render: (close: (value: T | null) => void) => ReactNode, opts: ModalOptions = {}): Promise<T | null> {
   return new Promise((resolve) => {
     const id = ++counter;
     const entry: ModalEntry = {
       id,
+      canClose: opts.canClose,
       render: render as ModalEntry['render'],
       resolve: (v) => {
         useModals.setState((s) => ({ stack: s.stack.filter((e) => e.id !== id) }));
@@ -34,7 +41,14 @@ export function ModalHost() {
   return (
     <>
       {stack.map((e, i) => (
-        <ModalFrame key={e.id} onClose={() => e.resolve(null)} top={i === stack.length - 1}>
+        <ModalFrame
+          key={e.id}
+          onClose={() => {
+            if (!e.canClose) return e.resolve(null);
+            void Promise.resolve(e.canClose()).then((ok) => ok && e.resolve(null));
+          }}
+          top={i === stack.length - 1}
+        >
           {e.render(e.resolve)}
         </ModalFrame>
       ))}

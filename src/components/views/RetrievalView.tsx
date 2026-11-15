@@ -14,6 +14,7 @@ import { downloadText, safeFilename, copyToClipboard } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightBadge } from '../common/WeightInput';
+import { playSegment, segmentTimes } from '../media/mediaActions';
 import { t as tr } from '../../i18n';
 
 type GroupBy = 'code' | 'document' | 'weight';
@@ -431,6 +432,7 @@ export function RetrievalView() {
                         </span>
                         {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}
                         {groupBy !== 'weight' && <WeightBadge weight={s.weight} />}
+                        <SegTime docText={d.text} start={s.start} end={s.end} segmentId={s.id} hasMedia={!!d.media} />
                         <span className="seg-actions">
                           <button
                             className="icon-btn small"
@@ -469,5 +471,23 @@ export function RetrievalView() {
         </div>
       </section>
     </div>
+  );
+}
+
+function SegTime({ docText, start, end, segmentId, hasMedia }: { docText: string; start: number; end: number; segmentId: string; hasMedia: boolean }) {
+  const times = segmentTimes(docText, start, end);
+  if (!times) return null;
+  if (!hasMedia) return <span className="seg-time-badge muted small">⏱ {times.label}</span>;
+  return (
+    <button
+      className="seg-time-badge small"
+      title={tr("Diese Stelle der Aufnahme abspielen")}
+      onClick={(e) => {
+        e.stopPropagation();
+        playSegment(segmentId);
+      }}
+    >
+      ▶ {times.label}
+    </button>
   );
 }

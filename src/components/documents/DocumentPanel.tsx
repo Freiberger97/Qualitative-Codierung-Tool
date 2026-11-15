@@ -12,8 +12,11 @@ import {
   Trash2,
   FileEdit,
   FolderInput,
+  Headphones,
+  Video,
+  Mic,
 } from 'lucide-react';
-import type { ID, QDocument } from '../../model/types';
+import type { ID, MediaRef, QDocument } from '../../model/types';
 import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../../store/store';
 import { useProject, segmentsOfDocuments } from '../../store/derived';
 import { sortedDocuments, sortedGroups } from '../../model/projectOps';
@@ -21,27 +24,46 @@ import * as A from '../../store/actions';
 import { openMenu, type MenuItem } from '../common/Menu';
 import { promptDialog, openModal, ModalHeader } from '../common/modal';
 import { pickFiles } from '../../io/download';
-import { DOCUMENT_ACCEPT, importDocumentFile } from '../../io/importDocs';
+import { DOCUMENT_ACCEPT, importDocumentFile, baseName } from '../../io/importDocs';
+import { attachMedia, mediaRefOf, linkMediaInteractive } from '../media/mediaActions';
+import { openTranscribe } from '../media/TranscribeDialog';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
 
 export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null) {
   const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
   if (!list.length) return;
-  const docs: { name: string; text: string }[] = [];
-  for (const f of list) {
+  // Audio/Video: mit gleichnamigem Transkript verbinden (interview1.mp3 + interview1.docx), sonst eigenes Dokument
+  const mediaFiles = list.filter((f) => mediaRefOf(f));
+  const textFiles = list.filter((f) => !mediaRefOf(f));
+  const key = (f: File) => baseName(f.name).toLowerCase();
+  const mediaByName = new Map(mediaFiles.map((f) => [key(f), f]));
+  const docs: { name: string; text: string; media?: MediaRef; file?: File }[] = [];
+  for (const f of textFiles) {
     try {
       const d = await importDocumentFile(f);
-      if (!d.text.trim()) toast(t("„{0}“ enthält keinen Text.", [f.name]), 'error');
-      else docs.push(d);
+      const m = mediaByName.get(key(f));
+      if (!d.text.trim() && !m) toast(t("„{0}“ enthält keinen Text.", [f.name]), 'error');
+      else {
+        docs.push(m ? { ...d, media: mediaRefOf(m)!, file: m } : d);
+        if (m) mediaByName.delete(key(f));
+      }
     } catch (e) {
       toast(`${f.name}: ${(e as Error).message}`, 'error', { ms: 6000 });
     }
   }
+  for (const m of mediaByName.values()) docs.push({ name: baseName(m.name), text: '', media: mediaRefOf(m)!, file: m });
   if (!docs.length) return;
-  const ids = A.addDocuments(docs, groupId);
+  const ids = A.addDocuments(
+    docs.map(({ name, text, media }) => ({ name, text, media })),
+    groupId,
+  );
+  await Promise.all(docs.map((d, i) => (d.file && ids[i] ? attachMedia(ids[i], d.file) : Promise.resolve(true))));
   if (ids[0]) openDocument(ids[0]);
   toast(docs.length === 1 ? t("„{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), 'success');
+  const bare = docs.filter((d) => d.media && !d.text.trim()).length;
+  if (bare)
+    toast(t("Ohne Transkript: Über das Kopfhörer-Symbol über dem Text lässt sich eines einlesen oder schreiben."), 'info', { ms: 7000 });
 }
 
 export function newDocumentFromText() {
@@ -129,6 +151,12 @@ export function DocumentPanel() {
         },
       },
       { label: t("Text bearbeiten …"), icon: <FileEdit size={15} />, onClick: () => editDocumentText(doc.id) },
+      {
+        label: doc.media ? t("Andere Aufnahme verknüpfen …") : t("Aufnahme verknüpfen …"),
+        icon: <Headphones size={15} />,
+        onClick: () => void linkMediaInteractive(doc.id),
+      },
+      ...(doc.media ? [{ label: t("Transkribieren …"), icon: <Mic size={15} />, onClick: () => openTranscribe(doc.id) } as MenuItem] : []),
       { divider: true },
       { header: t("Verschieben nach") },
       ...(doc.groupId
@@ -219,7 +247,15 @@ export function DocumentPanel() {
         }}
         title={d.name}
       >
-        <FileText size={15} className="doc-icon" />
+        {d.media ? (
+          d.media.kind === 'video' ? (
+            <Video size={15} className="doc-icon" aria-label={t("mit Video")} />
+          ) : (
+            <Headphones size={15} className="doc-icon" aria-label={t("mit Audio")} />
+          )
+        ) : (
+          <FileText size={15} className="doc-icon" />
+        )}
         <span className="doc-name">{d.name}</span>
         {n > 0 && <span className="badge">{n}</span>}
         <button
@@ -244,7 +280,7 @@ export function DocumentPanel() {
           {t("Dokumente")}{' '} <span className="count">{total}</span>
         </h2>
         <div className="panel-actions">
-          <button className="icon-btn" title={t("Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML)")} onClick={() => importDocumentsInteractive()}>
+          <button className="icon-btn" title={t("Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML, VTT/SRT, Audio/Video)")} onClick={() => importDocumentsInteractive()}>
             <Upload size={16} />
           </button>
           <button className="icon-btn" title={t("Dokument aus eingefügtem Text erstellen")} onClick={newDocumentFromText}>

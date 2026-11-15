@@ -303,6 +303,14 @@ export function sanitizeProject(p: Project): Project {
     d.memo ??= '';
     d.variables ??= {};
     if (d.groupId && !p.documentGroups[d.groupId]) d.groupId = null;
+    if (d.media !== undefined) {
+      const m = d.media;
+      if (!m || typeof m.name !== 'string' || (m.kind !== 'audio' && m.kind !== 'video')) delete d.media;
+      else {
+        m.type = typeof m.type === 'string' ? m.type : '';
+        m.size = Number(m.size) || 0;
+      }
+    }
   }
   for (const s of Object.values(p.segments)) {
     const doc = p.documents[s.documentId];

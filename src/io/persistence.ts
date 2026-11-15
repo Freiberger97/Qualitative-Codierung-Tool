@@ -40,9 +40,22 @@ export async function saveProject(p: Project): Promise<void> {
 }
 
 export async function deleteProject(id: string): Promise<void> {
+  const doomed = await get<Project>(projectKey(id), store).catch(() => undefined);
   await del(projectKey(id), store);
   const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== id);
   await set(META_KEY, list, store);
+  // Aufnahmen dieses Projekts aus dem Browser löschen, sofern kein anderes Projekt sie nutzt
+  const mediaDocs = Object.values(doomed?.documents ?? {})
+    .filter((d) => d.media)
+    .map((d) => d.id);
+  if (!mediaDocs.length) return;
+  const stillUsed = new Set<string>();
+  for (const m of list) {
+    const other = await get<Project>(projectKey(m.id), store).catch(() => undefined);
+    for (const d of Object.values(other?.documents ?? {})) if (d.media) stillUsed.add(d.id);
+  }
+  const { removeMedia } = await import('./mediaStore');
+  await Promise.all(mediaDocs.filter((d) => !stillUsed.has(d)).map((d) => removeMedia(d).catch(() => undefined)));
 }
 
 const LAST_KEY = 'qualicode:lastProject';

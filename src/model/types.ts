@@ -43,8 +43,17 @@ export interface QDocument {
   memo: string;
   /** Dokumentvariablen / Fallmerkmale (z. B. Alter, Geschlecht). */
   variables: Record<string, string>;
+  /** Verknüpfte Audio-/Videodatei (die Datei selbst liegt nur im Browser des jeweiligen Geräts). */
+  media?: MediaRef;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MediaRef {
+  name: string;
+  type: string;
+  size: number;
+  kind: 'audio' | 'video';
 }
 
 export interface Segment {

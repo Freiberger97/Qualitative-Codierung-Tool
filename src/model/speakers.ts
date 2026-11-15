@@ -3,11 +3,11 @@ import { splitParagraphs, type Paragraph } from './segments';
 
 /**
  * Sprecher in Transkripten: Absätze, die mit einer Kennung wie „I:“, „B:“,
- * „B2:“, „Interviewerin:“ oder „Anna:“ beginnen (optional nach einer
+ * „B2:“, „Interviewerin:“, „Anna:“ oder „Anna Müller:“ beginnen (optional nach einer
  * Zeitmarke). Absätze ohne Kennung gehören zum vorherigen Beitrag.
  */
 
-const LABEL_RE = /^\s*(?:[#[(]?\d{1,2}:\d{2}(?::\d{2})?(?:[.,-]\d+)?[#\])]?\s+)?([A-ZÄÖÜ][\p{L}\d.-]{0,24}|[IB]\d*)\s?:\s+/u;
+const LABEL_RE = /^\s*(?:[#[(]?\d{1,2}:\d{2}(?::\d{2})?(?:[.,-]\d+)?[#\])]?\s+)?([A-ZÄÖÜ][\p{L}\d._-]{0,24}(?: [A-ZÄÖÜ][\p{L}.-]{0,24}){0,2}|[IB]\d*)\s?:\s+/u;
 const TYPICAL = /^(?:[IB]\d*|IP\d*|Interviewer(?:in)?|Befragte[rn]?|Moderator(?:in)?|Teilnehmer(?:in)?\s?\d*|TN\d*|P\d+)$/i;
 const INTERVIEWER_DEFAULT = /^(?:I\d*|Interviewer(?:in)?|Moderator(?:in)?)$/i;
 

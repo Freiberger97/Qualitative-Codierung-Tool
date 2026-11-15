@@ -16,6 +16,12 @@ import {
   Quote,
   Trash2,
   MousePointerClick,
+  Headphones,
+  Play,
+  Link2,
+  FileAudio,
+  Mic,
+  ListVideo,
 } from 'lucide-react';
 import type { Code, Coder, ID, Project, QDocument, Segment } from '../../model/types';
 import { coderName, initials } from '../../model/coders';
@@ -39,6 +45,11 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
 import { t as tr, locale } from '../../i18n';
+import { findTimeMarks, offsetAtTime, timeAt, formatClock, type TimeMark } from '../../model/timecodes';
+import { MediaBar } from '../media/MediaBar';
+import { seekMedia, useMediaDerived } from '../../store/mediaService';
+import { importTranscriptInteractive, linkMediaInteractive, unlinkMediaInteractive } from '../media/mediaActions';
+import { openTranscribe } from '../media/TranscribeDialog';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -58,10 +69,19 @@ interface ParagraphProps {
   pEnd: number;
   /** Beitrag der Interviewenden (kann abgeblendet werden) */
   interviewer?: boolean;
+  /** Zeitmarken in diesem Absatz */
+  marks?: readonly TimeMark[];
+  /** Absatz wird gerade abgespielt */
+  playing?: boolean;
 }
 
-const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, visible, mode, pStart, pEnd, interviewer }: ParagraphProps) {
+const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, visible, mode, pStart, pEnd, interviewer, marks, playing }: ParagraphProps) {
   const points = new Set<number>([para.start, para.end]);
+  if (marks)
+    for (const m of marks) {
+      points.add(Math.max(para.start, m.start));
+      points.add(Math.min(para.end, m.end));
+    }
   for (const s of segs) {
     if (s.start > para.start && s.start < para.end) points.add(s.start);
     if (s.end > para.start && s.end < para.end) points.add(s.end);
@@ -80,6 +100,7 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
     let cls = 'tx';
     for (const s of covering) cls += ` s-${s.id}`;
     if (pStart >= 0 && a >= pStart && b <= pEnd) cls += ' pending';
+    const mark = marks?.find((m) => m.start <= a && m.end >= b);
     let style: CSSProperties | undefined;
     if (mode !== 'none') {
       const vis = covering
@@ -94,8 +115,17 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
         cls += ' coded';
       }
     }
+    if (mark) cls += ' ts';
     spans.push(
-      <span key={a} data-s={a} className={cls} style={style}>
+      <span
+        key={a}
+        data-s={a}
+        className={cls}
+        style={style}
+        data-t={mark ? mark.t : undefined}
+        data-clock={mark && a === Math.max(para.start, mark.start) ? formatClock(mark.t) : undefined}
+        title={mark ? tr("Zeitmarke {0}", [formatClock(mark.t)]) : undefined}
+      >
         {text.slice(a, b)}
       </span>,
     );
@@ -107,7 +137,7 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
       </span>,
     );
   return (
-    <div className={interviewer ? 'para interviewer' : 'para'} data-pstart={para.start} data-pend={para.end}>
+    <div className={`para${interviewer ? ' interviewer' : ''}${playing ? ' playing' : ''}`} data-pstart={para.start} data-pend={para.end}>
       <span className="pnum" data-pindex={para.index} title={tr("Klicken: Absatz markieren · Umschalt+Klick: erweitern")}>
         {para.index + 1}
       </span>
@@ -262,6 +292,45 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const [layoutTick, setLayoutTick] = useState(0);
 
   const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
+  /* ---------- Zeitmarken und Aufnahme ---------- */
+  const marks = useMemo(() => findTimeMarks(doc.text), [doc.text]);
+  const marksByPara = useMemo(() => {
+    const m = new Map<number, TimeMark[]>();
+    let i = 0;
+    for (const p of paras) {
+      while (i < marks.length && marks[i].end <= p.start) i++;
+      const arr: TimeMark[] = [];
+      for (let j = i; j < marks.length && marks[j].start < p.end; j++) arr.push(marks[j]);
+      if (arr.length) m.set(p.index, arr);
+    }
+    return m;
+  }, [paras, marks]);
+  const hasMedia = !!doc.media;
+  const playingPara = useMediaDerived(doc.id, (time) => {
+    if (!hasMedia || time === null || !marks.length) return -1;
+    const off = offsetAtTime(marks, time) ?? 0;
+    // erster nicht leerer Absatz, der hinter der Zeitmarke noch Text hat
+    let lo = 0;
+    let hi = paras.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (paras[mid].end > off) {
+        found = mid;
+        hi = mid - 1;
+      } else lo = mid + 1;
+    }
+    while (found >= 0 && found < paras.length && paras[found].end <= paras[found].start) found++;
+    return found < paras.length ? found : -1;
+  });
+  const [follow, setFollow] = useState(() => loadUiPref('global', 'mediaFollow', true));
+  useEffect(() => {
+    if (!follow || playingPara < 0) return;
+    const el = textRef.current?.querySelector(`.para[data-pstart="${paras[playingPara]?.start}"]`);
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [playingPara, follow, paras]);
+  const playFrom = (offset: number) => seekMedia(doc.id, timeAt(marks, offset), true);
+
   const dimInterviewer = useStore((s) => s.dimInterviewer);
   const speakerRoles = project.speakerRoles;
   const interviewerParas = useMemo(() => {
@@ -460,6 +529,11 @@ function DocumentView({ doc }: { doc: QDocument }) {
 
   const onMouseUp = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('.pnum, .quick-code')) return;
+    const chip = (e.target as HTMLElement).closest('.tx.ts') as HTMLElement | null;
+    if (chip && hasMedia && e.button === 0 && window.getSelection()?.isCollapsed) {
+      seekMedia(doc.id, Number(chip.dataset.t), true);
+      return;
+    }
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) {
       if (docPending && e.button === 0) setPending(null);
@@ -504,9 +578,14 @@ function DocumentView({ doc }: { doc: QDocument }) {
     const st = useStore.getState();
     const p = st.project!;
     const pend = st.pending?.documentId === doc.id ? st.pending : null;
+    const playItem = (offset: number): MenuItem[] =>
+      hasMedia && marks.length
+        ? [{ label: tr("Ab hier abspielen ({0})", [formatClock(timeAt(marks, offset))]), icon: <Play size={15} />, onClick: () => playFrom(offset) }, { divider: true }]
+        : [];
     if (pend) {
       e.preventDefault();
       const items: MenuItem[] = [
+        ...playItem(pend.start),
         { header: tr("Markierung codieren") },
         ...st.recentCodeIds.slice(0, 6).map(
           (id) =>
@@ -547,9 +626,17 @@ function DocumentView({ doc }: { doc: QDocument }) {
       .filter((c) => c.startsWith('s-'))
       .map((c) => c.slice(2))
       .filter((id) => p.segments[id]);
-    if (!ids.length) return;
+    const spanOffset = Number(span.dataset.s);
+    if (!ids.length) {
+      const play = playItem(spanOffset).slice(0, 1);
+      if (play.length) {
+        e.preventDefault();
+        openMenu({ x: e.clientX, y: e.clientY }, play);
+      }
+      return;
+    }
     e.preventDefault();
-    const items: MenuItem[] = [{ header: tr("Codierungen an dieser Stelle") }];
+    const items: MenuItem[] = [...playItem(spanOffset), { header: tr("Codierungen an dieser Stelle") }];
     for (const id of ids) {
       const c = p.codes[p.segments[id].codeId];
       items.push({
@@ -666,6 +753,14 @@ function DocumentView({ doc }: { doc: QDocument }) {
             <Plus size={16} />
           </button>
           <span className="sep" />
+          <button
+            className={`icon-btn ${hasMedia ? 'toggled' : ''}`}
+            onClick={(e) => openMediaMenu(e.currentTarget, doc)}
+            title={tr("Audio und Video")}
+            aria-label={tr("Audio und Video")}
+          >
+            <Headphones size={16} />
+          </button>
           <button className="icon-btn" onClick={() => editDocumentText(doc.id)} title={tr("Text bearbeiten")}>
             <FileEdit size={16} />
           </button>
@@ -684,6 +779,28 @@ function DocumentView({ doc }: { doc: QDocument }) {
           </button>
         </div>
       )}
+      {hasMedia && (
+        <MediaBar
+          doc={doc}
+          extra={
+            marks.length ? (
+              <label className="check small" title={tr("Beim Abspielen den aktuellen Absatz hervorheben und mitscrollen")}>
+                <input
+                  type="checkbox"
+                  checked={follow}
+                  onChange={(e) => {
+                    setFollow(e.target.checked);
+                    saveUiPref('global', 'mediaFollow', e.target.checked);
+                  }}
+                />
+                <span>{tr("Mitlaufen")}</span>
+              </label>
+            ) : (
+              <span className="small muted">{tr("Keine Zeitmarken im Text")}</span>
+            )
+          }
+        />
+      )}
       <div
         className="viewer-scroll"
         ref={scrollRef}
@@ -691,7 +808,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
         aria-label={tr('Dokumenttext – Alt+Pfeiltasten wählen Absätze zum Codieren aus')}
         onKeyDown={onViewerKey}
       >
-        <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''}`} ref={contentRef} style={{ fontSize }}>
+        <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''} ${hasMedia ? 'media-doc' : ''}`} ref={contentRef} style={{ fontSize }}>
           <style>{dynamicCss}</style>
           <div
             className="doc-text"
@@ -716,6 +833,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
                   pStart={inPending ? Math.max(p.start, docPending.start) : -1}
                   pEnd={inPending ? Math.min(p.end, docPending.end) : -1}
                   interviewer={interviewerParas.has(p.index)}
+                  marks={marksByPara.get(p.index)}
+                  playing={follow && playingPara === p.index}
                 />
               );
             })}
@@ -736,3 +855,23 @@ function DocumentView({ doc }: { doc: QDocument }) {
 }
 
 const EMPTY: Segment[] = [];
+
+export function openMediaMenu(el: HTMLElement, doc: QDocument) {
+  const r = el.getBoundingClientRect();
+  const items: MenuItem[] = [
+    { header: tr("Audio und Video") },
+    {
+      label: doc.media ? tr("Andere Aufnahme verknüpfen …") : tr("Aufnahme verknüpfen …"),
+      icon: <Link2 size={15} />,
+      onClick: () => void linkMediaInteractive(doc.id),
+    },
+    { label: tr("Transkript einlesen (VTT, SRT, DOCX, TXT …) …"), icon: <ListVideo size={15} />, onClick: () => void importTranscriptInteractive(doc.id) },
+    { label: tr("Transkribieren …"), icon: <Mic size={15} />, disabled: !doc.media, onClick: () => openTranscribe(doc.id) },
+  ];
+  if (doc.media)
+    items.push(
+      { divider: true },
+      { label: tr("Aufnahme entfernen …"), icon: <FileAudio size={15} />, danger: true, onClick: () => void unlinkMediaInteractive(doc.id) },
+    );
+  openMenu({ x: r.left, y: r.bottom + 4 }, items);
+}
