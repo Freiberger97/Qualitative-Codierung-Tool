@@ -614,9 +614,13 @@ export async function deleteDocumentInteractive(id: ID) {
   const doc = p.documents[id];
   if (!doc) return;
   const n = Object.values(p.segments).filter((s) => s.documentId === id).length;
+  const base = n ? t("Das Dokument enthält {0} codierte Segmente, die ebenfalls gelöscht werden.", [n]) : t("Das Dokument wird aus dem Projekt entfernt.");
+  const files = doc.media || doc.original;
   const ok = await confirmDialog({
     title: t("„{0}“ löschen?", [doc.name]),
-    message: n ? t("Das Dokument enthält {0} codierte Segmente, die ebenfalls gelöscht werden.", [n]) : t("Das Dokument wird aus dem Projekt entfernt."),
+    message: files
+      ? `${base} ${t("Die verknüpfte Aufnahme bzw. das Original-PDF wird beim Schließen des Projekts aus diesem Browser gelöscht; bis dahin lässt sich das Löschen rückgängig machen.")}`
+      : base,
     confirmLabel: t("Löschen"),
     danger: true,
   });

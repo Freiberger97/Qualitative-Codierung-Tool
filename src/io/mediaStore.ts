@@ -1,4 +1,4 @@
-import { createStore, get, set, del, type UseStore } from 'idb-keyval';
+import { createStore, get, set, del, keys, type UseStore } from 'idb-keyval';
 
 /**
  * Audio- und Videodateien liegen nur im Browser des jeweiligen Geräts
@@ -46,4 +46,23 @@ export function removeOriginal(docId: string): Promise<void> {
 }
 export function isOriginalKey(key: string, docId: string): boolean {
   return key === origKey(docId);
+}
+
+/** Alle gespeicherten Schlüssel (für das Aufräumen verwaister Dateien) */
+export async function mediaKeys(): Promise<string[]> {
+  try {
+    return (await keys(db())).map(String);
+  } catch {
+    return [];
+  }
+}
+
+/** Dokument-ID zu einem Schlüssel (Aufnahme: ID, Original-PDF: orig:ID, Textcache: origText:ID) */
+export function docIdOfKey(key: string): string {
+  return key.replace(/^(?:orig|origText):/, '');
+}
+
+export async function removeKey(key: string): Promise<void> {
+  await del(key, db());
+  listeners.forEach((fn) => fn(key));
 }

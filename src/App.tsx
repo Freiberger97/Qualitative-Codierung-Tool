@@ -6,6 +6,7 @@ import { Workspace } from './components/layout/Workspace';
 import { ModalHost } from './components/common/modal';
 import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
+import { collectMediaGarbage } from './store/mediaGc';
 import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
@@ -82,6 +83,11 @@ export function App() {
   useAutosave();
   useGlobalShortcuts();
   useEffect(() => startBackupService(), []);
+  // verwaiste Aufnahmen/PDFs (aus früheren Sitzungen gelöschte Dokumente) aufräumen
+  useEffect(() => {
+    const id = setTimeout(() => void collectMediaGarbage(), 8000);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => startDriveService(), []);
   useEffect(() => startFolderService(), []);
   useEffect(() => startServiceWorker(), []);

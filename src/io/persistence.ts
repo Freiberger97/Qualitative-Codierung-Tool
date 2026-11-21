@@ -60,6 +60,17 @@ export async function deleteProject(id: string): Promise<void> {
   );
 }
 
+/** Dokument-IDs aller im Browser gespeicherten Projekte */
+export async function storedDocumentIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const list = (await get<ProjectMeta[]>(META_KEY, store)) ?? [];
+  for (const m of list) {
+    const p = await get<Project>(projectKey(m.id), store).catch(() => undefined);
+    for (const id of Object.keys(p?.documents ?? {})) ids.add(id);
+  }
+  return ids;
+}
+
 const LAST_KEY = 'qualicode:lastProject';
 
 export function rememberLastProject(id: string | null) {

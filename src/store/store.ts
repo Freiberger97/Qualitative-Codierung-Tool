@@ -188,6 +188,8 @@ export function openProject(project: Project) {
 export function closeProject() {
   setState({ project: null, past: [], future: [], ...initialUi });
   rememberLastProject(null);
+  // Aufnahmen/PDFs gelöschter Dokumente erst jetzt entfernen (Rückgängig ist nicht mehr möglich)
+  void import('./mediaGc').then((m) => m.collectMediaGarbage()).catch(() => undefined);
 }
 
 /* ------------------------------------------------------------------ */

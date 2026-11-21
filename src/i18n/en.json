@@ -376,6 +376,7 @@
  "Die Version im Browser wird überschrieben.": "The version in the browser will be overwritten.",
  "Die Werte werden nur in diesem Browser gespeichert. Administratoren können sie beim Build über": "These values are stored only in this browser. Administrators can preset them at build time via",
  "Die XML-Datei ist fehlerhaft.": "The XML file is malformed.",
+ "Die verknüpfte Aufnahme bzw. das Original-PDF wird beim Schließen des Projekts aus diesem Browser gelöscht; bis dahin lässt sich das Löschen rückgängig machen.": "The linked recording or original PDF is deleted from this browser when the project is closed; until then the deletion can be undone.",
  "Dienst": "Service",
  "Diese Stelle der Aufnahme abspielen": "Play this part of the recording",
  "Diesen Stand wiederherstellen (rückgängig machbar)": "Restore this state (can be undone)",
