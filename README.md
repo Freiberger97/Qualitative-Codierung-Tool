@@ -209,7 +209,7 @@ Ohne Einrichtung ist nichts davon sichtbar, und es werden keine Daten gesendet. 
 - **OpenAI-kompatible Schnittstelle:** ein Modell auf dem eigenen Rechner (z. B. [Ollama](https://ollama.com) oder LM Studio), ein von der Hochschule oder dem Rechenzentrum betriebener Dienst, vLLM oder OpenAI. Anzugeben sind Adresse (bis `/v1`), Modell und bei Bedarf ein Schlüssel. Ollama muss Anfragen aus dem Browser erlauben, z. B. `OLLAMA_ORIGINS=https://ihre-adresse ollama serve`.
 - **Anthropic (Claude):** mit eigenem API-Schlüssel; voreingestellt ist `claude-opus-5-5`, das Modell lässt sich ändern. Lehnt ein Modell eine Anfrage aus Sicherheitsgründen ab, übernimmt automatisch ein anderes Claude-Modell (serverseitige Ausweichlösung).
 
-Einstellungen und Schlüssel bleiben auf dem Gerät (IndexedDB), nicht im Projekt und nicht im gemeinsamen Ordner. An gemeinsam genutzten Rechnern lässt sich das Speichern des Schlüssels abwählen; er gilt dann nur, bis der Tab geschlossen wird. *Verbindung testen* prüft die Angaben.
+Die Claude-Bibliothek wird erst beim ersten Gebrauch geladen und nicht für den Offline-Betrieb vorgehalten; lokale Dienste wie Ollama funktionieren auch offline. Einstellungen und Schlüssel bleiben auf dem Gerät (IndexedDB), nicht im Projekt und nicht im gemeinsamen Ordner. An gemeinsam genutzten Rechnern lässt sich das Speichern des Schlüssels abwählen; er gilt dann nur, bis der Tab geschlossen wird. *Verbindung testen* prüft die Angaben.
 
 Funktionen – jede nur auf Knopfdruck, jeder Vorschlag wird vor der Übernahme geprüft:
 

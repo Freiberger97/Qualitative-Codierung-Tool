@@ -43,6 +43,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,wasm,woff2,webmanifest}'],
+        // Claude-SDK nicht vorhalten: wird nur mit Netz gebraucht (lokale KI-Dienste kommen ohne aus)
+        globIgnores: ['**/anthropic-sdk-*.js'],
         // sql.js-WASM und das Hauptbündel sind größer als die Voreinstellung (2 MB)
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
@@ -55,6 +57,10 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // .mjs (pdf.js-Worker) als .js ausliefern: ältere Webserver kennen den Dateityp sonst nicht
+        // das Claude-SDK bildet ohnehin ein eigenes, nur bei Bedarf geladenes Paket – hier nur umbenannt,
+        // damit es vom Offline-Vorhalten ausgenommen werden kann (manualChunks würde gemeinsame Hilfsfunktionen hineinziehen)
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => id.includes('node_modules/@anthropic-ai/sdk')) ? 'assets/anthropic-sdk-[hash].js' : 'assets/[name]-[hash].js',
         assetFileNames: (info) =>
           (info.names?.[0] ?? info.name ?? '').endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
       },

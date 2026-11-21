@@ -19,6 +19,11 @@ test('Produktionsversion ist installierbar und funktioniert offline', async ({ c
   expect(manifest.file_handlers[0].accept['application/x-qualicode-project']).toEqual(['.qcproj']);
   for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, PREVIEW).href)).ok()).toBe(true);
 
+  // Das Claude-SDK (nur mit Netz nutzbar) wird nicht vorgehalten
+  const sw = await (await page.request.get(new URL('sw.js', PREVIEW).href)).text();
+  expect(sw).not.toContain('anthropic-sdk');
+  expect(sw).toContain('pdf.worker');
+
   // Service Worker speichert alles vorab und meldet die Offline-Bereitschaft
   await expect(page.locator('.toast')).toContainText('ohne Internetverbindung', { timeout: 30_000 });
   await page.reload();
