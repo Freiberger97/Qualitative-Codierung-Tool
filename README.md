@@ -70,7 +70,7 @@ Technisch dient der deutsche Text als Schlüssel (`t('Code löschen')`), die eng
 
 Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Querformat):
 
-- **Markieren und codieren per Finger:** Text wie gewohnt markieren. Das Schnellcodier-Fenster erscheint, ohne die Bildschirmtastatur zu öffnen; Codes werden einfach angetippt. Erst wenn Sie in das Suchfeld tippen, erscheint die Tastatur.
+- **Markieren und codieren per Finger:** Text wie gewohnt markieren – im Text wie in der PDF-Ansicht. Das Schnellcodier-Fenster erscheint, ohne die Bildschirmtastatur zu öffnen; Codes werden einfach angetippt. Erst wenn Sie in das Suchfeld tippen, erscheint die Tastatur.
 - **Langes Drücken** auf einen Code öffnet sein Menü (ersetzt den Rechtsklick).
 - **Mehrere Codes:** *Mehrere auswählen …* im Code-Menü startet den Auswahlmodus. Jedes Antippen wählt einen Code aus oder ab, *Fertig* beendet den Modus; dazwischen stehen alle Sammelaktionen bereit.
 - Größere Bedienflächen bei Touch-Bedienung. Eingabefelder nutzen mindestens 16 px Schrift, damit iPadOS nicht hineinzoomt.

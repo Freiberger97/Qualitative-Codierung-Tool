@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { collectErrors, openSample } from './helpers';
+import path from 'node:path';
+import { collectErrors, openSample, newProject } from './helpers';
 
 test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
 
@@ -39,5 +40,29 @@ test('Tablet: per Touch markieren und codieren, langes Drücken, Auswahlmodus', 
   await expect(page.locator('.multi-banner')).toContainText('1 Code ausgewählt');
   await page.locator('.multi-banner button', { hasText: 'Fertig' }).tap();
   await expect(page.locator('.multi-banner')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Tablet: im PDF per Touch markieren und codieren', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(path.resolve('tests', 'fixtures', 'interview_f.pdf'));
+  await expect(page.locator('.para')).toHaveCount(9);
+  await page.getByRole('button', { name: 'PDF', exact: true }).tap();
+  const line = page.locator('.pdf-text-layer span', { hasText: /^I: Wie hat sich Ihre Arbeit/ }).first();
+  await expect(line).toBeAttached();
+  await line.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+  await line.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const s = getSelection()!;
+    s.removeAllRanges();
+    s.addRange(r);
+  });
+  await expect(page.locator('.quick-code')).toBeVisible();
+  await page.locator('.quick-code input').fill('Wandel');
+  await page.locator('.quick-code .qc-item', { hasText: 'als neuen Code' }).tap();
+  await expect(page.locator('.pdf-label')).toHaveText(['Wandel']);
   expect(errors).toEqual([]);
 });

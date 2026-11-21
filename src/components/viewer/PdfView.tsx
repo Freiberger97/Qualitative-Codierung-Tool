@@ -10,6 +10,7 @@ import { loadOriginal, onMediaChange, isOriginalKey } from '../../io/mediaStore'
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { useStore, setPending, select } from '../../store/store';
 import { QuickCode } from './QuickCode';
+import { usingTouch } from '../touch';
 import { linkOriginalInteractive } from './pdfActions';
 import { t } from '../../i18n';
 
@@ -204,19 +205,42 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
     return { start, end, rect: range.getBoundingClientRect() };
   }, [align, doc.text]);
 
+  /** aktuelle Markierung im PDF als Textbereich übernehmen (öffnet das Schnellcodier-Fenster) */
+  const capture = useCallback((): boolean => {
+    const r = docRangeOfSelection();
+    if (!r || !contentRef.current) return false;
+    const content = contentRef.current.getBoundingClientRect();
+    setPending({
+      documentId: doc.id,
+      start: r.start,
+      end: r.end,
+      rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
+    });
+    return true;
+  }, [docRangeOfSelection, doc.id]);
+
+  // Tablet: Markierungen per Finger lösen kein mouseup aus – über selectionchange erkennen
+  useEffect(() => {
+    let timer: number | undefined;
+    const onSel = () => {
+      if (!usingTouch()) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.anchorNode || !contentRef.current?.contains(sel.anchorNode)) return;
+        capture();
+      }, 350);
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => {
+      document.removeEventListener('selectionchange', onSel);
+      window.clearTimeout(timer);
+    };
+  }, [capture]);
+
   const onMouseUp = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('.quick-code, .pdf-label')) return;
-    const r = docRangeOfSelection();
-    const content = contentRef.current!.getBoundingClientRect();
-    if (r) {
-      setPending({
-        documentId: doc.id,
-        start: r.start,
-        end: r.end,
-        rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
-      });
-      return;
-    }
+    if (capture()) return;
     if (e.button !== 0) return;
     // Klick auf codierten Text wählt das Segment
     const pos = caretAt(e.clientX, e.clientY);
