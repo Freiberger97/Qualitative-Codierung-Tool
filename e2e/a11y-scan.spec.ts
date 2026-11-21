@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import path from 'node:path';
 import { openSample, collectErrors, newProject } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -31,6 +32,41 @@ test('Barrierefreiheit: keine WCAG-Verstöße in den Ansichten', async ({ page }
   await page.locator('.menu-item', { hasText: 'Verschlüsselung' }).click();
   await page.waitForTimeout(500); // Einblendung abwarten (sonst misst axe halbtransparente Farben)
   found.push(...(await violations(page, 'Dialog Verschlüsselung')));
+  expect(found).toEqual([]);
+});
+
+test.describe('dunkles Farbschema', () => {
+  test.use({ colorScheme: 'dark' });
+  test('Barrierefreiheit: keine WCAG-Verstöße im dunklen Farbschema', async ({ page }) => {
+    test.setTimeout(180_000);
+    const found: string[] = [];
+    await page.goto('/');
+    found.push(...(await violations(page, 'Start (dunkel)')));
+    await openSample(page);
+    found.push(...(await violations(page, 'Codieren (dunkel)')));
+    for (const tab of ['Codebuch', 'Segmente', 'Matrix', 'Zusammenfassen', 'Themen', 'Überschneidungen', 'Suche', 'Memos', 'Intercoder']) {
+      await page.locator('.view-tab', { hasText: tab }).click();
+      await page.waitForTimeout(300);
+      found.push(...(await violations(page, `${tab} (dunkel)`)));
+    }
+    await page.locator('.brand').click();
+    await page.locator('.menu-item', { hasText: 'KI-Assistenz' }).click();
+    await page.waitForTimeout(500);
+    found.push(...(await violations(page, 'KI-Dialog (dunkel)')));
+    expect(found).toEqual([]);
+  });
+});
+
+test('Barrierefreiheit: leeres Projekt und PDF-Ansicht', async ({ page }) => {
+  const found: string[] = [];
+  await newProject(page);
+  found.push(...(await violations(page, 'leeres Projekt')));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(path.resolve('tests', 'fixtures', 'interview_f.pdf'));
+  await expect(page.locator('.para').first()).toBeVisible();
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(page.locator('.pdf-text-layer span').first()).toBeAttached();
+  found.push(...(await violations(page, 'PDF-Ansicht')));
   expect(found).toEqual([]);
 });
 

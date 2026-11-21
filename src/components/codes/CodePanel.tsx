@@ -696,7 +696,8 @@ export function CodePanel() {
         className={`panel-body code-tree ${drop?.id === 'root' ? 'drop-inside' : ''}`}
         ref={treeRef}
         tabIndex={0}
-        role="tree"
+        // ohne Einträge ist es (noch) kein Baum: ein leerer „tree“ verletzt die ARIA-Regeln
+        role={rows.length ? 'tree' : 'region'}
         aria-label={t("Codesystem")}
         onKeyDown={onKeyDown}
         onDragOver={(e) => {
