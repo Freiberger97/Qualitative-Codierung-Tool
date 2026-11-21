@@ -284,6 +284,7 @@
  "Das Dokument hat": "The document has",
  "Das Dokument wird aus dem Projekt entfernt.": "The document will be removed from the project.",
  "Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.": "The code system is locked (by {0}). Coding is still possible.",
+ "Das Kategoriensystem ist von {0} gesperrt – Definitionen lassen sich nicht ändern.": "The category system is locked by {0} – definitions cannot be changed.",
  "Das Kategoriensystem wurde von {0} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.": "The code system was locked by {0}. Only unlock it after checking with them – this will be recorded in the log.",
  "Das Original „{0}“ ist in diesem Browser nicht vorhanden. Original-PDFs werden nicht mit dem Projekt weitergegeben; verknüpfen Sie Ihre eigene Kopie.": "The original “{0}” is not available in this browser. Original PDFs are not shared along with the project; link your own copy.",
  "Das PDF konnte im Browser nicht gespeichert werden: {0}": "The PDF could not be stored in the browser: {0}",

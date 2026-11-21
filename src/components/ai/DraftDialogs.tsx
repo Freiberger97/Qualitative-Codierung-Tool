@@ -10,6 +10,8 @@ import * as A from '../../store/actions';
 import { openModal, ModalHeader, choiceDialog } from '../common/modal';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { coderFilterHint, requireAi } from './AiSettingsDialog';
+import { mayEditCodebook } from '../../model/codebookLock';
+import { getCoderIdentity } from '../../io/participant';
 import { viewProjectNow } from '../../store/derived';
 import { t } from '../../i18n';
 
@@ -17,7 +19,19 @@ import { t } from '../../i18n';
 /* Definition, Kodierregeln und Ankerbeispiel entwerfen                 */
 /* ------------------------------------------------------------------ */
 
+/** Ist das Kategoriensystem von jemand anderem gesperrt, wird nichts gesendet. */
+export function definitionDraftBlocked(): string | null {
+  const lock = useStore.getState().project?.codebookLock;
+  if (lock && !mayEditCodebook(lock, getCoderIdentity().id)) return t("Das Kategoriensystem ist von {0} gesperrt – Definitionen lassen sich nicht ändern.", [lock.byName]);
+  return null;
+}
+
 export async function openDefinitionDraft(codeId: ID) {
+  const blocked = definitionDraftBlocked();
+  if (blocked) {
+    toast(blocked, 'info', { ms: 6000 });
+    return;
+  }
   const s = await requireAi();
   if (!s) return;
   void openModal<void>((close) => <DefinitionDraft codeId={codeId} settings={s} close={() => close(null)} />);

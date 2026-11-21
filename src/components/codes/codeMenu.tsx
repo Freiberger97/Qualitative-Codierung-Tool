@@ -32,7 +32,7 @@ import { copyToClipboard } from '../../io/download';
 import { t } from '../../i18n';
 import { isAiConfigured } from '../ai/AiSettingsDialog';
 import { openAutocode } from '../ai/AutocodeDialog';
-import { openDefinitionDraft } from '../ai/DraftDialogs';
+import { definitionDraftBlocked, openDefinitionDraft } from '../ai/DraftDialogs';
 
 /** Menü für mehrere ausgewählte Codes */
 export function openMultiCodeMenu(ids: ID[], x: number, y: number) {
@@ -101,7 +101,12 @@ export function openCodeMenu(id: ID, x: number, y: number) {
       ? ([
           { divider: true },
           { label: t("Mit KI Stellen finden …"), icon: <Sparkles size={15} />, onClick: () => void openAutocode(id) },
-          { label: t("Definition mit KI entwerfen …"), icon: <Sparkles size={15} />, onClick: () => void openDefinitionDraft(id) },
+          {
+            label: t("Definition mit KI entwerfen …"),
+            icon: <Sparkles size={15} />,
+            disabled: !!definitionDraftBlocked(),
+            onClick: () => void openDefinitionDraft(id),
+          },
         ] as MenuItem[])
       : []),
     { divider: true },

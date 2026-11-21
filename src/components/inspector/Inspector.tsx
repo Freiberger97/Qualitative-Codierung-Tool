@@ -45,7 +45,7 @@ import { t, locale } from '../../i18n';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { openAutocode } from '../ai/AutocodeDialog';
-import { openDefinitionDraft } from '../ai/DraftDialogs';
+import { definitionDraftBlocked, openDefinitionDraft } from '../ai/DraftDialogs';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -112,6 +112,8 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
 function CodeInspector({ id }: { id: ID }) {
   const aiOn = useAiConfigured();
   const project = useViewProject();
+  useStore((s) => s.project?.codebookLock); // neu zeichnen, wenn sich die Sperre ändert
+  const lockedHint = definitionDraftBlocked();
   const freqs = useFrequencies();
   const code = project.codes[id];
   const f = freqs.get(id);
@@ -264,7 +266,12 @@ function CodeInspector({ id }: { id: ID }) {
 
       {aiOn && (
         <div className="inspector-actions">
-          <button className="small" onClick={() => void openDefinitionDraft(id)} title={t("Definition, Kodierregeln und Ankerbeispiel aus den codierten Stellen entwerfen lassen")}>
+          <button
+            className="small"
+            onClick={() => void openDefinitionDraft(id)}
+            disabled={!!lockedHint}
+            title={lockedHint ?? t("Definition, Kodierregeln und Ankerbeispiel aus den codierten Stellen entwerfen lassen")}
+          >
             <Sparkles size={14} /> {t("Definition entwerfen")}
           </button>
           <button className="small" onClick={() => void openAutocode(id)} title={t("Der KI-Dienst schlägt passende Stellen vor; Sie prüfen jede einzeln")}>

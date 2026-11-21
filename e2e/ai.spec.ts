@@ -109,3 +109,31 @@ test('KI-Assistenz mit eigenem Dienst: einrichten, Codes vorschlagen, Stellen pr
   expect(calls.length).toBeGreaterThanOrEqual(4);
   expect(errors).toEqual([]);
 });
+
+test('KI-Definitionsentwurf ist bei fremder Sperre des Kategoriensystems gesperrt', async ({ page }) => {
+  const errors = collectErrors(page);
+  const calls: string[] = [];
+  await fakeLlm(page, calls);
+  await openSample(page);
+  await page.locator('.brand').click();
+  await page.locator('.menu-item', { hasText: 'KI-Assistenz' }).click();
+  await page.getByLabel('Adresse (bis einschließlich /v1)').fill('https://llm.test/v1');
+  await page.getByLabel('Modell').fill('test-modell');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  // Sperre setzen, dann als andere Person öffnen
+  await page.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await page.locator('.menu-item', { hasText: 'Kategoriensystem sperren' }).click();
+  await page.locator('.modal input').fill('Leitung');
+  await page.keyboard.press('Enter');
+  await page.locator('.modal button.primary', { hasText: 'Sperren' }).click();
+  await page.evaluate(() => localStorage.setItem('qualicode:participant', JSON.stringify({ id: 'andere-person', name: 'Ben' })));
+  await page.reload();
+  await expect(page.locator('.code-panel .codebook-lock.foreign')).toBeVisible();
+  await page.locator('.code-row', { hasText: 'Isolation' }).first().click({ button: 'right' });
+  await expect(page.locator('.menu-item', { hasText: 'Definition mit KI entwerfen' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.locator('.code-row', { hasText: 'Isolation' }).first().click();
+  await expect(page.locator('.inspector-body button', { hasText: 'Definition entwerfen' })).toBeDisabled();
+  expect(calls).toEqual([]);
+  expect(errors).toEqual([]);
+});
