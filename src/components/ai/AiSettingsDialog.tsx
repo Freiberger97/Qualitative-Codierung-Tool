@@ -26,14 +26,22 @@ import { getCoderIdentity } from '../../io/participant';
 
 let configured = false;
 let version = 0;
+const subscribers = new Set<() => void>();
+/** Einstellungen (neu) lesen und alle Ansichten benachrichtigen – auch beim ersten Laden nach dem Start */
 const refresh = () =>
   void loadAiSettings().then((s) => {
     configured = !!s;
     version++;
+    subscribers.forEach((fn) => fn());
   });
 refresh();
 onAiSettingsChange(refresh);
-const subscribe = (fn: () => void) => onAiSettingsChange(() => setTimeout(fn, 0));
+const subscribe = (fn: () => void) => {
+  subscribers.add(fn);
+  return () => {
+    subscribers.delete(fn);
+  };
+};
 
 /** Hinweis, wenn nur die Codierungen bestimmter Personen zählen (unabhängiges Codieren) */
 export function coderFilterHint(): string | null {
