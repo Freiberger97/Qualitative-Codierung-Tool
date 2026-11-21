@@ -7,6 +7,8 @@ import * as A from '../../store/actions';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { MediaBar, mediaRewind, setMediaRewind } from './MediaBar';
+import { activePlayer, seekMedia, togglePlay } from '../../store/mediaService';
+import { MOD } from '../keys';
 import { t, locale } from '../../i18n';
 
 const ENDS_WITH_MARK = /#\d{1,2}:\d{2}:\d{2}(?:-\d)?#\s*$/;
@@ -57,9 +59,12 @@ function clearDraft(projectId: string, docId: ID) {
   }
 }
 
+
 /**
- * Transkribieren mit Abspieler: F4 Wiedergabe/Pause, F8 Zeitmarke einfügen,
- * F9 Aufnahme an die Cursorposition; Enter setzt auf Wunsch eine Zeitmarke ans Absatzende.
+ * Transkribieren mit Abspieler: F4 oder Esc Wiedergabe/Pause, F8 oder Strg/⌘+J
+ * Zeitmarke einfügen, F9 oder Strg/⌘+K Aufnahme an die Cursorposition; Enter
+ * setzt auf Wunsch eine Zeitmarke ans Absatzende. Die Alternativen ohne
+ * Funktionstasten sind für Laptops und Macs gedacht (dort meist nur mit Fn).
  */
 export function openTranscribe(docId: ID) {
   const project = useStore.getState().project;
@@ -67,6 +72,10 @@ export function openTranscribe(docId: ID) {
   if (!project || !doc?.media) return;
   const projectId = project.id;
   const guard = { dirty: false };
+  // Abspieler im Dokument anhalten; der Editor beginnt an derselben Stelle und gibt sie beim Schließen zurück
+  const outer = activePlayer(docId);
+  const position = { t: outer?.currentTime ?? 0 };
+  outer?.pause();
   const canClose = async () =>
     !guard.dirty ||
     confirmDialog({
@@ -77,7 +86,14 @@ export function openTranscribe(docId: ID) {
     });
   void openModal<string>(
     (close) => (
-      <Transcribe projectId={projectId} doc={doc} guard={guard} close={close} cancel={() => void canClose().then((ok) => ok && close(null))} />
+      <Transcribe
+        projectId={projectId}
+        doc={doc}
+        guard={guard}
+        position={position}
+        close={close}
+        cancel={() => void canClose().then((ok) => ok && close(null))}
+      />
     ),
     { canClose },
   ).then((text) => {
@@ -85,6 +101,8 @@ export function openTranscribe(docId: ID) {
     clearDraft(projectId, docId);
     const cur = useStore.getState().project?.documents[docId];
     if (text !== null && cur && text !== cur.text) A.setDocumentText(docId, text);
+    // nach dem Abbau des Editors: Abspieler im Dokument auf die letzte Position setzen (ohne abzuspielen)
+    setTimeout(() => seekMedia(docId, position.t, false), 0);
   });
 }
 
@@ -92,12 +110,14 @@ function Transcribe({
   projectId,
   doc,
   guard,
+  position,
   close,
   cancel,
 }: {
   projectId: string;
   doc: QDocument;
   guard: { dirty: boolean };
+  position: { t: number };
   close: (v: string | null) => void;
   cancel: () => void;
 }) {
@@ -159,10 +179,16 @@ function Transcribe({
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'F8') {
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Esc spielt im Editor ab/hält an (wie oTranscribe) – der Dialog schließt über die Knöpfe
+      e.preventDefault();
+      e.stopPropagation();
+      if (player.current) togglePlay(player.current, mediaRewind());
+    } else if (e.key === 'F8' || (mod && e.code === 'KeyJ')) {
       e.preventDefault();
       mark();
-    } else if (e.key === 'F9') {
+    } else if (e.key === 'F9' || (mod && e.code === 'KeyK')) {
       e.preventDefault();
       const el = player.current;
       if (el) el.currentTime = timeAt(findTimeMarks(text), e.currentTarget.selectionStart);
@@ -207,10 +233,23 @@ function Transcribe({
             </button>
           </div>
         )}
-        <MediaBar doc={doc} onElement={(el) => void (player.current = el)} />
+        <MediaBar
+          doc={doc}
+          onElement={(el) => {
+            player.current = el;
+            if (!el) return;
+            // an der Stelle des Abspielers im Dokument beginnen; Position laufend merken
+            const start = () => {
+              if (position.t > 0) el.currentTime = position.t;
+            };
+            if (el.readyState >= 1) start();
+            else el.addEventListener('loadedmetadata', start, { once: true });
+            el.addEventListener('timeupdate', () => void (position.t = el.currentTime));
+          }}
+        />
         <div className="transcribe-options small">
-          <button className="small" onClick={mark} title={t("Zeitmarke an der Cursorposition einfügen (F8)")}>
-            <Clock size={14} /> {t("Zeitmarke (F8)")}
+          <button className="small" onClick={mark} title={t("Zeitmarke an der Cursorposition einfügen (F8 oder {0}J)", [MOD])}>
+            <Clock size={14} /> {t("Zeitmarke")}
           </button>
           <label className="check">
             <input
@@ -224,7 +263,7 @@ function Transcribe({
             <span>{t("Enter setzt eine Zeitmarke ans Absatzende")}</span>
           </label>
           <label className="check">
-            <span>{t("Rücksprung bei F4:")}</span>
+            <span>{t("Rücksprung beim Fortsetzen:")}</span>
             <select
               className="small"
               value={rewind}
@@ -253,7 +292,7 @@ function Transcribe({
           placeholder={t("I: Erste Frage …\nB: Antwort …")}
         />
         <p className="small muted">
-          {t("F4 Wiedergabe/Pause · F8 Zeitmarke · F9 Aufnahme an die Cursorposition · Sprecher am Absatzanfang, z. B. „I:“ und „B:“. Zeitmarken im f4-Format (#00:01:23-4#) lesen auch f4analyse und MAXQDA.")}{' '}
+          {t("Esc oder F4 Wiedergabe/Pause · {0}J oder F8 Zeitmarke · {0}K oder F9 Aufnahme an die Cursorposition · Sprecher am Absatzanfang, z. B. „I:“ und „B:“. Zeitmarken im f4-Format (#00:01:23-4#) lesen auch f4analyse und MAXQDA.", [MOD])}{' '}
           {t("Ungespeicherter Text wird als Entwurf in diesem Browser aufbewahrt.")}
         </p>
       </div>

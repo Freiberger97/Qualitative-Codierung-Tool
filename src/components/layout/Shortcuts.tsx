@@ -1,5 +1,6 @@
 import { openModal, ModalHeader } from '../common/modal';
 import { t } from '../../i18n';
+import { MOD } from '../keys';
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
@@ -44,8 +45,9 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     items: [
       [t("F4"), t("Wiedergabe / Pause (beim Fortsetzen ein Stück zurück; Umschalt+F4 ohne Rücksprung)")],
       [t("Zeitmarke anklicken"), t("Aufnahme ab dieser Stelle abspielen")],
-      [t("F8 (beim Transkribieren)"), t("Zeitmarke an der Cursorposition einfügen")],
-      [t("F9 (beim Transkribieren)"), t("Aufnahme an die Cursorposition setzen")],
+      [t("Esc oder F4 (beim Transkribieren)"), t("Wiedergabe / Pause")],
+      [t("{0}J oder F8 (beim Transkribieren)", [MOD]), t("Zeitmarke an der Cursorposition einfügen")],
+      [t("{0}K oder F9 (beim Transkribieren)", [MOD]), t("Aufnahme an die Cursorposition setzen")],
       [t("Enter (beim Transkribieren)"), t("Neuer Absatz mit Zeitmarke am Ende (abschaltbar)")],
     ],
   },

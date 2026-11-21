@@ -91,8 +91,8 @@ test('Aufnahme mit Transkript: Zeitmarken, Segmente abspielen, Transkribieren', 
   await page.keyboard.type('Befragte: Gut, meistens.');
   await area.press('Enter');
   await expect(area).toHaveValue(/Befragte: Gut, meistens\. #00:00:19-0#\n$/);
-  // Esc mit ungesicherten Änderungen fragt nach
-  await page.keyboard.press('Escape');
+  // Schließen mit ungesicherten Änderungen fragt nach (Esc im Textfeld steuert dagegen die Wiedergabe)
+  await page.locator('.modal-header').getByRole('button', { name: 'Schließen' }).click();
   await expect(page.getByRole('dialog', { name: 'Änderungen verwerfen?' })).toBeVisible();
   await page.getByRole('button', { name: 'Abbrechen' }).last().click();
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -149,5 +149,49 @@ test('Transkribieren: ungesicherter Text übersteht das Neuladen als Entwurf', a
   await page.locator('.menu-item', { hasText: 'Transkribieren …' }).click();
   await expect(page.locator('.transcribe-text')).toHaveValue('I: Erste Frage, noch nicht gespeichert.');
   await expect(page.locator('.transcribe-draft')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Transkribieren ohne Funktionstasten; Abspieler im Dokument hält an und übernimmt die Position', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles([{ name: 'Gespräch.wav', mimeType: 'audio/wav', buffer: wav(20) }]);
+  const outer = page.locator('.viewer audio');
+  await expect(outer).toBeVisible();
+  await expect.poll(() => outer.evaluate((a: HTMLAudioElement) => a.readyState)).toBeGreaterThan(0);
+  await outer.evaluate((a: HTMLAudioElement) => {
+    a.currentTime = 6;
+    void a.play();
+  });
+  await page.getByRole('button', { name: 'Audio und Video' }).click();
+  await page.locator('.menu-item', { hasText: 'Transkribieren …' }).click();
+  // Abspieler im Dokument pausiert, der Editor beginnt an derselben Stelle
+  expect(await outer.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
+  const inner = page.locator('.modal audio');
+  await expect.poll(() => inner.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThanOrEqual(5.9);
+
+  const area = page.locator('.transcribe-text');
+  await area.fill('I: Frage');
+  // Strg+J: Zeitmarke; Esc: Wiedergabe/Pause, ohne den Dialog zu schließen
+  await inner.evaluate((a: HTMLAudioElement) => (a.currentTime = 12));
+  await area.press('End');
+  await area.press('Control+j');
+  await expect(area).toHaveValue(/^I: Frage #00:00:12-0# $/);
+  await area.press('Escape');
+  await expect(page.locator('.modal')).toBeVisible();
+  await expect.poll(() => inner.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
+  await area.press('Escape');
+  await expect.poll(() => inner.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
+  // Strg+K: Aufnahme an die Cursorposition (Zeitmarke davor: 12 s)
+  await inner.evaluate((a: HTMLAudioElement) => (a.currentTime = 2));
+  await area.press('End');
+  await area.press('Control+k');
+  await expect.poll(() => inner.evaluate((a: HTMLAudioElement) => Math.round(a.currentTime))).toBe(12);
+  await inner.evaluate((a: HTMLAudioElement) => (a.currentTime = 15));
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  // Abspieler im Dokument steht jetzt an der letzten Position des Editors
+  await expect.poll(() => outer.evaluate((a: HTMLAudioElement) => Math.round(a.currentTime))).toBe(15);
   expect(errors).toEqual([]);
 });
