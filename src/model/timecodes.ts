@@ -7,8 +7,12 @@
  *   #00:01:23-4#   (f4/f5: Stunden:Minuten:Sekunden-Zehntel)
  *   #00:01:23#
  *   [00:01:23] [01:23] [00:01:23.456] (00:01:23)
- *   00:01:23       (nur am Absatzanfang, damit Uhrzeiten im Text nicht stören)
+ *   00:01:23       (nur am Absatzanfang)
  *
+ * Das f4-Format ist eindeutig und gilt immer. Die übrigen Formate sehen aus wie
+ * gewöhnliche Uhrzeiten („Treffen um (12:30)“); sie zählen nur, wenn ein Text
+ * mindestens drei davon enthält und sie überwiegend aufsteigen – so wie in
+ * einem Transkript.
  * QualiCode selbst schreibt das f4-Format ans Absatzende – das lesen auch
  * f4analyse und MAXQDA als Zeitmarke.
  */
@@ -40,15 +44,17 @@ export function findTimeMarks(text: string): TimeMark[] {
   for (const m of text.matchAll(HASH)) {
     if (Number(m[2]) < 60 && Number(m[3]) < 60) out.push({ start: m.index!, end: m.index! + m[0].length, t: seconds(m[1], m[2], m[3], m[4]) });
   }
+  const loose: TimeMark[] = [];
   for (const m of text.matchAll(BRACKET)) {
     if ((m[1] !== undefined && Number(m[2]) >= 60) || Number(m[3]) >= 60) continue;
-    out.push({ start: m.index!, end: m.index! + m[0].length, t: seconds(m[1], m[2], m[3], m[4]) });
+    loose.push({ start: m.index!, end: m.index! + m[0].length, t: seconds(m[1], m[2], m[3], m[4]) });
   }
   for (const m of text.matchAll(LINE_START)) {
     if (Number(m[3]) >= 60 || Number(m[4]) >= 60) continue;
     const start = m.index! + m[1].length;
-    out.push({ start, end: m.index! + m[0].length, t: seconds(m[2], m[3], m[4], m[5]) });
+    loose.push({ start, end: m.index! + m[0].length, t: seconds(m[2], m[3], m[4], m[5]) });
   }
+  if (looksLikeTranscript(loose)) out.push(...loose);
   out.sort((a, b) => a.start - b.start);
   // Überlappungen (z. B. „[00:01:23]“ zusätzlich am Zeilenanfang) entfernen
   const clean: TimeMark[] = [];
@@ -57,6 +63,15 @@ export function findTimeMarks(text: string): TimeMark[] {
   if (cache.size > 200) cache.clear();
   cache.set(text, clean);
   return clean;
+}
+
+/** mindestens drei Marken, überwiegend (≥ 80 %) aufsteigend */
+function looksLikeTranscript(marks: TimeMark[]): boolean {
+  if (marks.length < 3) return false;
+  const sorted = [...marks].sort((a, b) => a.start - b.start);
+  let rising = 0;
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].t >= sorted[i - 1].t) rising++;
+  return rising / (sorted.length - 1) >= 0.8;
 }
 
 export function hasTimeMarks(text: string): boolean {

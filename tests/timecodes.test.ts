@@ -24,6 +24,17 @@ describe('Zeitmarken', () => {
     expect(text.slice(marks[3].start, marks[3].end)).toBe('00:02:00');
   });
 
+  it('hält Uhrzeiten in gewöhnlichem Text nicht für Zeitmarken', () => {
+    expect(findTimeMarks('Wir trafen uns (12:30) am Bahnhof. Die Sitzung dauerte bis [14:05].')).toEqual([]);
+    expect(findTimeMarks('10:30:00 Uhr begann die Beobachtung im Büro.')).toEqual([]);
+    // drei Uhrzeiten durcheinander: kein Transkript
+    expect(findTimeMarks('(17:00) Abend\n(09:00) Morgen\n(12:30) Mittag\n(08:15) früh')).toEqual([]);
+    // f4-Marken gelten immer, auch einzeln
+    expect(findTimeMarks('B: Ja. #00:00:05-0#').map((m) => m.t)).toEqual([5]);
+    // aufsteigende Klammermarken wie bei noScribe
+    expect(findTimeMarks('[00:00:01] I: Frage\n[00:00:04] B: Antwort\n[00:00:09] I: Danke').map((m) => m.t)).toEqual([1, 4, 9]);
+  });
+
   it('ignoriert ungültige Zeiten', () => {
     expect(findTimeMarks('#00:75:00-0# [12:99]')).toEqual([]);
   });
