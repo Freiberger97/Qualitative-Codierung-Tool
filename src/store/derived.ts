@@ -81,6 +81,13 @@ export function filterSegments(segments: Project['segments'], filter: ID[] | nul
  * Projekt für die Anzeige: Segmente ggf. auf die gewählten Personen
  * eingeschränkt. Änderungen laufen weiterhin über das vollständige Projekt.
  */
+/** Projekt mit nur den sichtbaren Codierungen (Filter „Codierende“) – ohne Hook, z. B. für Dialoge */
+export function viewProjectNow(): Project | null {
+  const { project, coderFilter } = useStore.getState();
+  if (!project) return null;
+  return coderFilter ? { ...project, segments: filterSegments(project.segments, coderFilter) } : project;
+}
+
 export function useViewProject(): Project {
   const project = useProject();
   const filter = useStore((s) => s.coderFilter);

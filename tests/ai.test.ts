@@ -195,3 +195,17 @@ describe('KI: OpenAI-kompatibler Dienst (Ollama, Hochschul-Dienst)', () => {
     await expect(aiJson(settings, { system: 'S', user: 'U', schema: SCHEMA }, failing)).rejects.toMatchObject({ kind: 'network' });
   });
 });
+
+describe('KI: unabhängiges Codieren', () => {
+  it('gleicht Vorschläge nur mit den sichtbaren Codierungen ab', async () => {
+    const { filterSegments } = await import('../src/store/derived');
+    const { p, doc, zeit } = sample();
+    const [chunk] = chunkDocument(p, doc, false);
+    const res = resolveAutocode(doc, chunk, { matches: [{ paragraph: 2, quote: '', reason: '' }] });
+    // eine andere Person hat die Stelle schon codiert
+    addSegment(p.segments, doc.id, zeit.id, res[0].start, res[0].end, '', 'andere');
+    expect(withoutExisting(p, zeit.id, res)).toHaveLength(0);
+    const mine = { ...p, segments: filterSegments(p.segments, ['ich']) };
+    expect(withoutExisting(mine, zeit.id, res)).toHaveLength(1);
+  });
+});

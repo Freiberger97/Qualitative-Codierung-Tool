@@ -9,7 +9,8 @@ import { useStore, toast } from '../../store/store';
 import * as A from '../../store/actions';
 import { openModal, ModalHeader, choiceDialog } from '../common/modal';
 import { AutoTextarea } from '../common/AutoTextarea';
-import { requireAi } from './AiSettingsDialog';
+import { coderFilterHint, requireAi } from './AiSettingsDialog';
+import { viewProjectNow } from '../../store/derived';
 import { t } from '../../i18n';
 
 /* ------------------------------------------------------------------ */
@@ -32,7 +33,7 @@ function DefinitionDraft({ codeId, settings, close }: { codeId: ID; settings: Ai
 
   useEffect(() => {
     const ctrl = new AbortController();
-    const project = useStore.getState().project!;
+    const project = viewProjectNow()!; // nur sichtbare Codierungen (unabhängiges Codieren)
     aiJson<DefinitionResult>(settings, { ...definitionPrompt(project, codeId), effort: 'medium', signal: ctrl.signal })
       .then((r) =>
         setDraft({ description: String(r.definition ?? '').trim(), codingRules: String(r.codingRules ?? '').trim(), anchorExamples: String(r.anchorExample ?? '').trim() }),
@@ -78,6 +79,7 @@ function DefinitionDraft({ codeId, settings, close }: { codeId: ID; settings: Ai
               <AutoTextarea value={draft[f]} onChange={(v) => setDraft({ ...draft, [f]: v })} minRows={2} ariaLabel={labels[f]} />
             </div>
           ))}
+        {coderFilterHint() && <p className="small muted">{coderFilterHint()}</p>}
         <p className="small muted">{t("Ein Entwurf – bitte prüfen und an Ihr Verständnis der Kategorie anpassen.")}</p>
       </div>
       <div className="modal-footer">
@@ -97,7 +99,7 @@ function DefinitionDraft({ codeId, settings, close }: { codeId: ID; settings: Ai
 export async function draftCaseSummary(docId: ID, codeId: ID): Promise<void> {
   const s = await requireAi();
   if (!s) return;
-  const project = useStore.getState().project!;
+  const project = viewProjectNow()!; // nur sichtbare Codierungen (unabhängiges Codieren)
   let text: string;
   try {
     const r = await aiJson<{ summary: string }>(s, { ...summaryPrompt(project, docId, codeId), effort: 'medium' });

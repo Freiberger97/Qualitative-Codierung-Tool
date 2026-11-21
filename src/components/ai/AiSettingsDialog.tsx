@@ -17,6 +17,8 @@ import { useStore, toast } from '../../store/store';
 import * as A from '../../store/actions';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { t } from '../../i18n';
+import { coderName } from '../../model/coders';
+import { getCoderIdentity } from '../../io/participant';
 
 /* ------------------------------------------------------------------ */
 /* Zustand: ist ein Dienst eingerichtet?                               */
@@ -32,6 +34,14 @@ const refresh = () =>
 refresh();
 onAiSettingsChange(refresh);
 const subscribe = (fn: () => void) => onAiSettingsChange(() => setTimeout(fn, 0));
+
+/** Hinweis, wenn nur die Codierungen bestimmter Personen zählen (unabhängiges Codieren) */
+export function coderFilterHint(): string | null {
+  const { project, coderFilter } = useStore.getState();
+  if (!project || !coderFilter) return null;
+  const names = coderFilter.map((id) => coderName(project, id, getCoderIdentity())).join(', ');
+  return t("Es zählen nur die Codierungen von {0} (Filter „Codierende“), damit unabhängiges Codieren unbeeinflusst bleibt.", [names]);
+}
 
 /** ohne Hook, z. B. für Menüs */
 export const isAiConfigured = () => configured;

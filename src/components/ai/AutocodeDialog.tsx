@@ -10,7 +10,8 @@ import { allDocumentsOrdered } from '../../model/projectOps';
 import { useStore, toast } from '../../store/store';
 import * as A from '../../store/actions';
 import { openModal, ModalHeader } from '../common/modal';
-import { requireAi } from './AiSettingsDialog';
+import { coderFilterHint, requireAi } from './AiSettingsDialog';
+import { viewProjectNow } from '../../store/derived';
 import { t, tn } from '../../i18n';
 
 /**
@@ -74,7 +75,8 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
       setProgress({ done: i + 1, total: chunks.length });
     }
     running.current = false;
-    const fresh = withoutExisting(useStore.getState().project!, codeId, found);
+    // nur gegen sichtbare Codierungen abgleichen: beim unabhängigen Codieren zählen fremde nicht
+    const fresh = withoutExisting(viewProjectNow()!, codeId, found);
     setProposals(fresh.map((p, k) => ({ ...p, key: `${p.docId}-${p.start}-${k}`, checked: true })));
     setErrors(errs);
     setPhase('review');
@@ -116,6 +118,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
                 <AlertTriangle size={13} /> {t("Die Kategorie hat noch keine Definition – die Vorschläge werden dadurch ungenauer. Definition, Ankerbeispiele und Kodierregeln werden mitgesendet.")}
               </p>
             )}
+            {coderFilterHint() && <p className="small muted">{coderFilterHint()}</p>}
             <fieldset className="ai-provider">
               <legend className="field-label">{t("Material")}</legend>
               {activeDoc && project.documents[activeDoc] && (

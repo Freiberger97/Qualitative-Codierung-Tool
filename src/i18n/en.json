@@ -468,6 +468,7 @@
  "Erstellen": "Create",
  "Ersten Code anlegen": "Create first code",
  "Es gibt kein Dokument, in dem beide Personen codiert haben. Entfernen Sie den Haken bei „nur von beiden codierte Dokumente“ oder lassen Sie beide dieselben Dokumente codieren.": "There is no document that both coders have coded. Uncheck “only documents coded by both” or have both coders code the same documents.",
+ "Es zählen nur die Codierungen von {0} (Filter „Codierende“), damit unabhängiges Codieren unbeeinflusst bleibt.": "Only codings by {0} count (“Coders” filter), so independent coding stays unaffected.",
  "Esc": "Esc",
  "Export": "Export",
  "Export fehlgeschlagen: {0}": "Export failed: {0}",
