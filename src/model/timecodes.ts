@@ -155,6 +155,38 @@ export function maskTimeMarks(text: string): string {
   return out + text.slice(pos);
 }
 
+const maskCache = new Map<string, string>();
+/** wie maskTimeMarks, für ganze Dokumente zwischengespeichert (für Wortzählungen) */
+export function maskedText(text: string): string {
+  const hit = maskCache.get(text);
+  if (hit !== undefined) return hit;
+  const masked = maskTimeMarks(text);
+  if (maskCache.size > 50) maskCache.clear();
+  maskCache.set(text, masked);
+  return masked;
+}
+
+/**
+ * Text eines Bereichs zum Lesen und Exportieren: Zeitmarken werden zu „[1:23]“
+ * (compact) oder ganz entfernt (strip, z. B. für Ankerbeispiele). Die Marken
+ * werden im ganzen Dokument gesucht, damit die Erkennung dieselbe ist wie in
+ * der Dokumentansicht.
+ */
+export function readableRange(docText: string, start: number, end: number, mode: 'compact' | 'strip' = 'compact'): string {
+  const marks = findTimeMarks(docText).filter((m) => m.end > start && m.start < end);
+  if (!marks.length) return docText.slice(start, end);
+  let out = '';
+  let pos = start;
+  for (const m of marks) {
+    out += docText.slice(pos, Math.max(pos, m.start));
+    // nur ganz enthaltene Marken anzeigen, angeschnittene weglassen
+    if (mode === 'compact' && m.start >= start && m.end <= end) out += `[${formatClock(m.t)}]`;
+    pos = Math.max(pos, m.end);
+  }
+  out += docText.slice(pos, end);
+  return mode === 'strip' ? out.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/gm, '').trim() : out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Untertitel (WebVTT, SRT) → Transkript                               */
 /* ------------------------------------------------------------------ */

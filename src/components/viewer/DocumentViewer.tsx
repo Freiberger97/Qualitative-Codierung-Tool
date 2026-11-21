@@ -45,7 +45,7 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
 import { t as tr, locale } from '../../i18n';
-import { findTimeMarks, offsetAtTime, timeAt, formatClock, type TimeMark } from '../../model/timecodes';
+import { findTimeMarks, offsetAtTime, timeAt, formatClock, maskedText, type TimeMark } from '../../model/timecodes';
 import { MediaBar } from '../media/MediaBar';
 import { seekMedia, useMediaDerived } from '../../store/mediaService';
 import { importTranscriptInteractive, linkMediaInteractive, unlinkMediaInteractive } from '../media/mediaActions';
@@ -672,7 +672,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const docs = allDocumentsOrdered(project);
   const idx = docs.findIndex((d) => d.id === doc.id);
   const stripeCols = useMemo(() => layoutStripes(docSegs).columns, [docSegs]);
-  const words = useMemo(() => wordCount(doc.text), [doc.text]);
+  const words = useMemo(() => wordCount(maskedText(doc.text)), [doc.text]);
   const multipleCoders = useMemo(() => new Set(docSegs.map((x) => x.coderId ?? '')).size > 1, [docSegs]);
   const coderFilter = useStore((s) => s.coderFilter);
 

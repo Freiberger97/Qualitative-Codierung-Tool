@@ -4,6 +4,7 @@ import type { ID } from '../../model/types';
 import { aiJson } from '../../ai/client';
 import { serviceLabel, type AiSettings } from '../../ai/settings';
 import { estimateCost, PRICES_AS_OF } from '../../ai/cost';
+import { readableRange } from '../../model/timecodes';
 import { autocodePrompt, chunkDocument, resolveAutocode, withoutExisting, type AutocodeResult, type Chunk, type ProposedSegment } from '../../ai/tasks';
 import { listSpeakers } from '../../model/speakers';
 import { getPath } from '../../model/codeTree';
@@ -197,7 +198,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
                 <ul className="autocode-list">
                   {proposals.map((p) => {
                     const doc = project.documents[p.docId];
-                    const text = doc?.text.slice(p.start, p.end) ?? '';
+                    const text = doc ? readableRange(doc.text, p.start, p.end) : '';
                     return (
                       <li key={p.key} className={p.checked ? '' : 'off'}>
                         <label className="check">

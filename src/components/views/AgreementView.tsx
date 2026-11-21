@@ -21,6 +21,7 @@ import { createSampleProject } from '../../model/sample';
 import { getCoderIdentity } from '../../io/participant';
 import { CoderBadge, askMyName } from '../collab/CoderMenu';
 import { t as tr } from '../../i18n';
+import { readableRange } from '../../model/timecodes';
 
 const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
 const kap = (v: number | null) => (v === null ? '–' : v.toFixed(2).replace('.', ','));
@@ -374,7 +375,7 @@ export function AgreementView() {
                           {d.bestOverlap > 0 ? tr("nur {0} % Überlappung mit {1}", [Math.round(d.bestOverlap * 100), nameOf(other)]) : tr("keine Entsprechung bei {0}", [nameOf(other)])}
                         </span>
                       </div>
-                      <div className="seg-text">{clipText(doc.text.slice(s.start, s.end), 400)}</div>
+                      <div className="seg-text">{clipText(readableRange(doc.text, s.start, s.end), 400)}</div>
                       <div className="irr-actions">
                         <button
                           className="small"

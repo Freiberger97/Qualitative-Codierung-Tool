@@ -17,6 +17,7 @@ import { AutoTextarea } from '../common/AutoTextarea';
 import { WeightBadge } from '../common/WeightInput';
 import { CoderBadge } from '../collab/CoderMenu';
 import { t, tn } from '../../i18n';
+import { readableRange } from '../../model/timecodes';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { draftCaseSummary } from '../ai/DraftDialogs';
 
@@ -385,7 +386,7 @@ function CellDetail({
                       </button>
                     </span>
                   </div>
-                  <div className="seg-text">{doc.text.slice(s.start, s.end)}</div>
+                  <div className="seg-text">{readableRange(doc.text, s.start, s.end)}</div>
                 </article>
               ))
             )

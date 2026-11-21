@@ -14,6 +14,7 @@ import { choiceDialog, confirmDialog, promptDialog } from '../components/common/
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
 import { t, tn } from '../i18n';
+import { readableRange } from '../model/timecodes';
 
 const state = () => useStore.getState();
 const project = () => state().project!;
@@ -465,7 +466,7 @@ export function addAnchorExample(segmentId: ID) {
   const s = p.segments[segmentId];
   if (!s) return;
   const doc = p.documents[s.documentId];
-  const quote = `„${doc.text.slice(s.start, s.end).replace(/\s+/g, ' ').trim()}“ (${segmentReference(segmentId)})`;
+  const quote = `„${readableRange(doc.text, s.start, s.end, 'strip').replace(/\s+/g, ' ').trim()}“ (${segmentReference(segmentId)})`;
   update(t("Ankerbeispiel übernommen"), (d) => {
     const c = d.codes[s.codeId];
     c.anchorExamples = c.anchorExamples.trim() ? `${c.anchorExamples.trim()}\n\n${quote}` : quote;

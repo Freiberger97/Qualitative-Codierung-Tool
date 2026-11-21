@@ -13,6 +13,7 @@ import { downloadText, safeFilename } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { t } from '../../i18n';
+import { readableRange } from '../../model/timecodes';
 
 interface Prefs {
   codeId: ID | '';
@@ -164,7 +165,7 @@ export function MayringView() {
                             <Crosshair size={12} />
                           </button>
                         </div>
-                        <div className="seg-text">{d.text.slice(s.start, s.end)}</div>
+                        <div className="seg-text">{readableRange(d.text, s.start, s.end)}</div>
                       </td>
                       <td>
                         <AutoTextarea value={s.paraphrase ?? ''} onChange={(v) => A.setSegmentAnalysis(s.id, 'paraphrase', v)} minRows={2} ariaLabel="Paraphrase" placeholder={t("Inhalt in eigenen, knappen Worten")} />

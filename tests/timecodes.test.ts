@@ -11,7 +11,10 @@ import {
   cuesToTranscript,
   looksLikeSubtitles,
   mediaKindOf,
+  readableRange,
+  maskedText,
 } from '../src/model/timecodes';
+import { wordCount } from '../src/model/stats';
 import { documentSpeakers } from '../src/model/speakers';
 import type { QDocument } from '../src/model/types';
 
@@ -75,6 +78,19 @@ describe('Zeitmarken', () => {
     const masked = maskTimeMarks(text);
     expect(masked.length).toBe(text.length);
     expect(masked.replace(/\s+/g, ' ')).toBe('Hallo Welt');
+  });
+
+  it('zeigt Zeitmarken in Zitaten und Exporten lesbar an oder entfernt sie', () => {
+    const text = 'I: Frage #00:00:04-0#\nB: Antwort mit Inhalt. #00:01:12-5#\nI: Nächste';
+    const a = text.indexOf('B:');
+    const b = text.indexOf('\nI: Nächste');
+    expect(readableRange(text, a, b)).toBe('B: Antwort mit Inhalt. [1:12]');
+    expect(readableRange(text, a, b, 'strip')).toBe('B: Antwort mit Inhalt.');
+    // angeschnittene Marke fällt weg
+    expect(readableRange(text, a, b - 4)).toBe('B: Antwort mit Inhalt. ');
+    // Wortzählung ohne Zeitmarken, Positionen bleiben erhalten
+    expect(wordCount(maskedText(text))).toBe(8); // ohne die beiden Zeitmarken
+    expect(maskedText(text).length).toBe(text.length);
   });
 
   it('Sprechererkennung funktioniert mit Zeitmarken', () => {

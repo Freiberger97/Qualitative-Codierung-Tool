@@ -9,6 +9,7 @@ import { useProject, codePreorder } from '../../store/derived';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { downloadText, safeFilename } from '../../io/download';
 import { t } from '../../i18n';
+import { readableRange } from '../../model/timecodes';
 
 interface MemoItem {
   key: string;
@@ -73,7 +74,7 @@ export function MemosView() {
           key: `s${s.id}`,
           kind: 'segment',
           title: c?.name ?? t("Segment"),
-          subtitle: `${d.name}, ${paragraphLabel(paras, s.start, s.end)} – „${clipText(d.text.slice(s.start, s.end), 90)}“`,
+          subtitle: `${d.name}, ${paragraphLabel(paras, s.start, s.end)} – „${clipText(readableRange(d.text, s.start, s.end), 90)}“`,
           text: s.comment,
           color: c?.color,
           onOpen: () => showSegment(s.id),

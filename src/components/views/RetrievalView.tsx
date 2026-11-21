@@ -16,6 +16,7 @@ import { CoderBadge } from '../collab/CoderMenu';
 import { WeightBadge } from '../common/WeightInput';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { t as tr } from '../../i18n';
+import { readableRange } from '../../model/timecodes';
 
 type GroupBy = 'code' | 'document' | 'weight';
 
@@ -128,7 +129,7 @@ export function RetrievalView() {
             const text = results
               .map((s) => {
                 const d = project.documents[s.documentId];
-                return `[${getPath(project.codes, s.codeId)}] ${d.name}, ${paragraphLabel(parasOf(d.id), s.start, s.end)}\n${d.text.slice(s.start, s.end)}`;
+                return `[${getPath(project.codes, s.codeId)}] ${d.name}, ${paragraphLabel(parasOf(d.id), s.start, s.end)}\n${readableRange(d.text, s.start, s.end)}`;
               })
               .join('\n\n');
             const ok = await copyToClipboard(text);
@@ -456,7 +457,7 @@ export function RetrievalView() {
                           </button>
                         </span>
                       </div>
-                      <div className="seg-text">{d.text.slice(s.start, s.end)}</div>
+                      <div className="seg-text">{readableRange(d.text, s.start, s.end)}</div>
                       {s.comment.trim() && (
                         <div className="seg-comment">
                           <MessageSquareText size={12} /> {s.comment}

@@ -5,7 +5,7 @@ import { paragraphLabel, splitParagraphs } from '../model/segments';
 import { toOutlineText, type OutlineSource } from '../model/outline';
 import { coderName } from '../model/coders';
 import { getSummary } from '../model/summaries';
-import { findTimeMarks, formatClock, segmentTimeRange } from '../model/timecodes';
+import { findTimeMarks, formatClock, readableRange, segmentTimeRange } from '../model/timecodes';
 
 /** Aufnahmezeit eines Segments als Text („1:23–1:40“), leer ohne Zeitmarken */
 function segTime(text: string, start: number, end: number): { from: string; to: string } | null {
@@ -167,7 +167,7 @@ export function segmentsCsv(project: Project, segments: Segment[]): string {
       paragraphLabel(paras, s.start, s.end),
       c.name,
       getPath(project.codes, c.id, ' > '),
-      d.text.slice(s.start, s.end),
+      readableRange(d.text, s.start, s.end),
       s.comment,
       s.weight ?? '',
       coderName(project, s.coderId),
@@ -193,7 +193,7 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
       const timeLabel = time ? ` · Aufnahme ${time.from}${time.to ? `–${time.to}` : ''}` : '';
       return `<div class="seg" style="border-left-color:${c.color}">
   <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${timeLabel}${s.weight !== undefined ? ` · Gewicht ${s.weight}` : ''}</div>
-  <div class="txt">${para(d.text.slice(s.start, s.end))}</div>
+  <div class="txt">${para(readableRange(d.text, s.start, s.end))}</div>
   ${s.comment.trim() ? `<div class="cmt">Kommentar: ${para(s.comment)}</div>` : ''}
 </div>`;
     })

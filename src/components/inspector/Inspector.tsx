@@ -42,6 +42,7 @@ import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
 import { t, locale } from '../../i18n';
+import { maskedText, readableRange } from '../../model/timecodes';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { openAutocode } from '../ai/AutocodeDialog';
@@ -251,7 +252,7 @@ function CodeInspector({ id }: { id: ID }) {
                   <span className="mini-seg-src">
                     {d?.name}, {paragraphLabel(splitParagraphs(d?.text ?? ''), s.start, s.end)}
                   </span>
-                  <span className="mini-seg-text">{clipText(d?.text.slice(s.start, s.end) ?? '', 140)}</span>
+                  <span className="mini-seg-text">{clipText(d ? readableRange(d.text, s.start, s.end) : '', 140)}</span>
                 </button>
               );
             })}
@@ -393,7 +394,7 @@ function SegmentInspector({ id }: { id: ID }) {
         <strong>{code.name}</strong>
       </button>
       <blockquote className="seg-quote" style={{ borderLeftColor: code.color }}>
-        {doc.text.slice(seg.start, seg.end)}
+        {readableRange(doc.text, seg.start, seg.end)}
       </blockquote>
       <div className="seg-coder-line">
         <CoderBadge project={project} id={seg.coderId} withName />
@@ -402,7 +403,7 @@ function SegmentInspector({ id }: { id: ID }) {
         </span>
       </div>
       <button className="link small" onClick={() => showSegment(id)}>
-        <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(doc.text.slice(seg.start, seg.end))} {t("Wörter")}
+        <FileText size={13} /> {doc.name}, {paragraphLabel(paras, seg.start, seg.end)} · {wordCount(maskedText(doc.text).slice(seg.start, seg.end))} {t("Wörter")}
       </button>
       {times && (
         <div className="seg-time small">
@@ -494,7 +495,7 @@ function DocumentInspector({ id }: { id: ID }) {
           <span>{t("Absätze")}</span>
         </div>
         <div>
-          <strong>{wordCount(doc.text).toLocaleString(locale())}</strong>
+          <strong>{wordCount(maskedText(doc.text)).toLocaleString(locale())}</strong>
           <span>{t("Wörter")}</span>
         </div>
         <div>
