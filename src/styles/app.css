@@ -4111,3 +4111,8 @@ button.seg-time-badge {
 .transcribe-draft span {
   flex: 1 1 260px;
 }
+.anonymize-linked > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

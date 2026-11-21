@@ -55,3 +55,25 @@ test('PDF im Originallayout: markieren, codieren, Segment im Text wiederfinden',
   await expect(page.locator('.pdf-label')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test('Anonymisieren entfernt auf Wunsch das Original-PDF, das noch die echten Namen zeigt', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(fixture('interview_f.pdf'));
+  await expect(page.locator('.para')).toHaveCount(9);
+  await expect(page.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+  await page.locator('.brand').click();
+  await page.locator('.menu-item', { hasText: 'Anonymisieren' }).click();
+  const row = page.locator('.anon-table tbody tr').first();
+  await row.locator('input[aria-label="Original"]').fill('Homeoffice');
+  await row.locator('input[aria-label="Pseudonym"]').fill('[Ort]');
+  const warning = page.locator('.anonymize-linked');
+  await expect(warning).toContainText('Verknüpfte Dateien werden nicht anonymisiert');
+  await expect(warning.locator('input[type=checkbox]').first()).toBeChecked();
+  await page.locator('.modal-footer button', { hasText: 'Ersetzen' }).click();
+  await page.locator('.modal button.danger', { hasText: 'Ersetzen' }).last().click();
+  await expect(page.locator('.doc-text')).toContainText('[Ort]');
+  await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

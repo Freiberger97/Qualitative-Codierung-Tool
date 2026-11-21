@@ -4,7 +4,9 @@ import { anonymizeProject, countHits, mappingCsv, parseMappingCsv, suggestReplac
 import { useStore, update, toast } from '../../store/store';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { downloadText, pickFiles, safeFilename, dateStamp } from '../../io/download';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
+import type { ID } from '../../model/types';
+import { removeMedia, removeOriginal } from '../../io/mediaStore';
 
 /** Entwurf bleibt nur bis zum Neuladen erhalten – die Zuordnung gehört nicht ins Projekt. */
 let draft: Replacement[] = [];
@@ -28,6 +30,21 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
   const active = rules.filter((r) => r.find.trim());
   const { counts, documents } = useMemo(() => countHits(project, rules, { includeNotes }), [project, rules, includeNotes]);
   const total = counts.reduce((a, b) => a + b, 0);
+  // Dokumente mit Original-PDF oder Aufnahme, in denen ersetzt wird: diese Dateien bleiben unverändert
+  const linked = useMemo(() => {
+    const pdf: ID[] = [];
+    const media: ID[] = [];
+    for (const d of Object.values(project.documents)) {
+      if (!d.original && !d.media) continue;
+      const hits = countHits({ ...project, documents: { [d.id]: d } }, rules, { includeNotes: false }).counts.reduce((a, b) => a + b, 0);
+      if (!hits) continue;
+      if (d.original) pdf.push(d.id);
+      if (d.media) media.push(d.id);
+    }
+    return { pdf, media };
+  }, [project, rules]);
+  const [dropPdf, setDropPdf] = useState(true);
+  const [dropMedia, setDropMedia] = useState(false);
   const missingPseudonym = active.some((r) => !r.replace.trim());
 
   const apply = async () => {
@@ -40,11 +57,19 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
     });
     if (!ok) return;
     let res = { counts: [] as number[], documents: 0, removedSegments: 0 };
+    const pdfIds = dropPdf ? linked.pdf : [];
+    const mediaIds = dropMedia ? linked.media : [];
     update(t("Anonymisiert"), (p) => {
       res = anonymizeProject(p, rules, { includeNotes });
+      for (const id of pdfIds) if (p.documents[id]) delete p.documents[id].original;
+      for (const id of mediaIds) if (p.documents[id]) delete p.documents[id].media;
     });
+    // die Dateien selbst sofort aus dem Browser löschen – sie enthalten die echten Namen
+    await Promise.all([...pdfIds.map((id) => removeOriginal(id).catch(() => undefined)), ...mediaIds.map((id) => removeMedia(id).catch(() => undefined))]);
     const n = res.counts.reduce((a, b) => a + b, 0);
     toast(t("{0} Stellen in {1} Dokument(en) ersetzt", [n, res.documents]), 'success', { undo: true });
+    if (pdfIds.length || mediaIds.length)
+      toast(t("Original-PDFs: {0} entfernt, Aufnahmen: {1} entfernt (nicht rückgängig zu machen).", [pdfIds.length, mediaIds.length]), 'info', { ms: 7000 });
     close();
   };
 
@@ -167,6 +192,26 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
           <input type="checkbox" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} />
           <span>{t("Auch in Dokumentnamen, Memos, Kommentaren, Zusammenfassungen und Codedefinitionen (z. B. Ankerbeispiele) ersetzen")}</span>
         </label>
+        {(linked.pdf.length > 0 || linked.media.length > 0) && (
+          <div className="enc-warning small anonymize-linked">
+            <AlertTriangle size={15} />
+            <div>
+              <strong>{t("Verknüpfte Dateien werden nicht anonymisiert.")}</strong>
+              {linked.pdf.length > 0 && (
+                <label className="check">
+                  <input type="checkbox" checked={dropPdf} onChange={(e) => setDropPdf(e.target.checked)} />
+                  <span>{tn("Original-PDF des betroffenen Dokuments entfernen ({0}) – es zeigt weiterhin die echten Namen.", "Original-PDFs der betroffenen Dokumente entfernen ({0}) – sie zeigen weiterhin die echten Namen.", linked.pdf.length)}</span>
+                </label>
+              )}
+              {linked.media.length > 0 && (
+                <label className="check">
+                  <input type="checkbox" checked={dropMedia} onChange={(e) => setDropMedia(e.target.checked)} />
+                  <span>{tn("Aufnahme des betroffenen Dokuments entfernen ({0}) – Namen und Stimmen bleiben darin erkennbar.", "Aufnahmen der betroffenen Dokumente entfernen ({0}) – Namen und Stimmen bleiben darin erkennbar.", linked.media.length)}</span>
+                </label>
+              )}
+            </div>
+          </div>
+        )}
         {missingPseudonym && (
           <p className="small form-error">
             <AlertTriangle size={13} /> {t("Bei mindestens einem Eintrag fehlt das Pseudonym – die Stelle würde gelöscht.")}
