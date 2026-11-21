@@ -4116,3 +4116,6 @@ button.seg-time-badge {
   flex-direction: column;
   gap: 4px;
 }
+.pdf-progress {
+  width: min(360px, 100%);
+}

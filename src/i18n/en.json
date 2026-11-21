@@ -1110,6 +1110,7 @@
  "Text markieren, Code tippen, Enter. Codierstreifen zeigen alle Codierungen am Rand.": "Select text, type a code, press Enter. Coding stripes show all codings in the margin.",
  "Text mit Codierstreifen": "Text with coding stripes",
  "Text und PDF stimmen kaum überein ({0} %).": "Text and PDF barely match ({0} %).",
+ "Text wird ausgelesen: Seite {0} von {1} …": "Reading text: page {0} of {1} …",
  "Texte an den KI-Dienst senden?": "Send texts to the AI service?",
  "Texte im Unterordner können ohne Ordnerzugriff nicht gelesen werden": "Texts in the subfolder cannot be read without folder access",
  "Textstelle": "Text passage",

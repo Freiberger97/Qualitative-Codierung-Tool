@@ -35,14 +35,30 @@ export async function removeMedia(docId: string): Promise<void> {
 /* Original-PDFs (Ansicht im Originallayout) – gleicher Speicher, eigener Schlüssel */
 const origKey = (docId: string) => `orig:${docId}`;
 
-export function saveOriginal(docId: string, file: Blob): Promise<void> {
+export async function saveOriginal(docId: string, file: Blob): Promise<void> {
+  await del(textKey(docId), db()).catch(() => undefined); // anderes PDF: Textcache ungültig
   return saveMedia(origKey(docId), file);
 }
 export function loadOriginal(docId: string): Promise<Blob | undefined> {
   return loadMedia(origKey(docId));
 }
-export function removeOriginal(docId: string): Promise<void> {
+export async function removeOriginal(docId: string): Promise<void> {
+  await del(textKey(docId), db()).catch(() => undefined);
   return removeMedia(origKey(docId));
+}
+
+/* ausgelesener PDF-Text als Zwischenspeicher: lange PDFs öffnen beim zweiten Mal sofort */
+const textKey = (docId: string) => `origText:${docId}`;
+
+export async function loadOriginalText<T>(docId: string): Promise<T | undefined> {
+  try {
+    return await get<T>(textKey(docId), db());
+  } catch {
+    return undefined;
+  }
+}
+export async function saveOriginalText(docId: string, value: unknown): Promise<void> {
+  await set(textKey(docId), value, db()).catch(() => undefined);
 }
 export function isOriginalKey(key: string, docId: string): boolean {
   return key === origKey(docId);

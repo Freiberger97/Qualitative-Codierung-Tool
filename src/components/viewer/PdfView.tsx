@@ -6,9 +6,9 @@ import { alignPdf, type PdfPiece } from '../../model/pdfAlign';
 import { trimRange } from '../../model/segments';
 import { withAlpha } from '../../model/colors';
 import { loadPdfJs } from '../../io/pdf';
-import { loadOriginal, onMediaChange, isOriginalKey } from '../../io/mediaStore';
+import { loadOriginal, loadOriginalText, saveOriginalText, onMediaChange, isOriginalKey } from '../../io/mediaStore';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
-import { useStore, setPending, select } from '../../store/store';
+import { useStore, setPending, select, type HighlightMode } from '../../store/store';
 import { QuickCode } from './QuickCode';
 import { usingTouch } from '../touch';
 import { linkOriginalInteractive } from './pdfActions';
@@ -28,7 +28,6 @@ interface TextItem {
 }
 
 interface PageInfo {
-  proxy: PDFPageProxy;
   width: number;
   height: number;
   firstItem: number;
@@ -41,10 +40,32 @@ interface Loaded {
   items: TextItem[];
 }
 
-type LoadState = { state: 'loading' } | { state: 'missing' } | { state: 'error'; message: string } | { state: 'ready'; data: Loaded };
+type LoadState =
+  | { state: 'loading'; done?: number; total?: number }
+  | { state: 'missing' }
+  | { state: 'error'; message: string }
+  | { state: 'ready'; data: Loaded };
+
+/** Zwischenspeicher des ausgelesenen Textes (pro Dokument im Browser) */
+interface TextCache {
+  size: number;
+  numPages: number;
+  pages: { width: number; height: number; items: TextItem[] }[];
+}
 
 const LANE = 150; // Randspalte für Codenamen
 const PAD = 24;
+const BATCH = 6; // Seiten, die gleichzeitig ausgelesen werden
+
+/** Seiten erst bei Bedarf laden (lange PDFs) und je Dokument nur einmal */
+const pageCache = new WeakMap<PDFDocumentProxy, Map<number, Promise<PDFPageProxy>>>();
+function getPage(pdf: PDFDocumentProxy, n: number): Promise<PDFPageProxy> {
+  let m = pageCache.get(pdf);
+  if (!m) pageCache.set(pdf, (m = new Map()));
+  let p = m.get(n);
+  if (!p) m.set(n, (p = pdf.getPage(n)));
+  return p;
+}
 
 function useOriginalPdf(docId: ID): LoadState {
   const [res, setRes] = useState<LoadState>({ state: 'loading' });
@@ -52,7 +73,7 @@ function useOriginalPdf(docId: ID): LoadState {
   useEffect(() => onMediaChange((key) => isOriginalKey(key, docId) && setVersion((v) => v + 1)), [docId]);
   useEffect(() => {
     let alive = true;
-    let loaded: Loaded | null = null;
+    let pdf: PDFDocumentProxy | null = null;
     setRes({ state: 'loading' });
     void (async () => {
       const blob = await loadOriginal(docId);
@@ -60,32 +81,49 @@ function useOriginalPdf(docId: ID): LoadState {
       if (!blob) return setRes({ state: 'missing' });
       try {
         const pdfjs = await loadPdfJs();
-        const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
-        const pages: PageInfo[] = [];
-        const items: TextItem[] = [];
-        for (let n = 1; n <= pdf.numPages; n++) {
-          const proxy = await pdf.getPage(n);
-          const vp = proxy.getViewport({ scale: 1 });
-          const content = await proxy.getTextContent();
-          const pageItems = content.items
-            .filter((i) => 'str' in i)
-            .map((i) => {
-              const it = i as { str: string; transform: number[]; width: number };
-              return { str: it.str, transform: it.transform, width: it.width, page: n };
-            });
-          pages.push({ proxy, width: vp.width, height: vp.height, firstItem: items.length, items: pageItems });
-          items.push(...pageItems);
+        pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+        if (!alive) return;
+        let cache = await loadOriginalText<TextCache>(docId);
+        if (!cache || cache.size !== blob.size || cache.numPages !== pdf.numPages) {
+          // Text aller Seiten auslesen (für die Zuordnung zum Dokumenttext) – in Paketen, mit Fortschritt
+          const pages: TextCache['pages'] = [];
+          for (let first = 1; first <= pdf.numPages; first += BATCH) {
+            const nums = Array.from({ length: Math.min(BATCH, pdf.numPages - first + 1) }, (_, k) => first + k);
+            const batch = await Promise.all(
+              nums.map(async (n) => {
+                const page = await getPage(pdf!, n);
+                const vp = page.getViewport({ scale: 1 });
+                const content = await page.getTextContent();
+                const items = content.items
+                  .filter((i) => 'str' in i)
+                  .map((i) => {
+                    const it = i as { str: string; transform: number[]; width: number };
+                    return { str: it.str, transform: it.transform, width: it.width, page: n };
+                  });
+                return { width: vp.width, height: vp.height, items };
+              }),
+            );
+            pages.push(...batch);
+            if (!alive) return;
+            setRes({ state: 'loading', done: pages.length, total: pdf.numPages });
+          }
+          cache = { size: blob.size, numPages: pdf.numPages, pages };
+          void saveOriginalText(docId, cache);
         }
-        loaded = { pdf, pages, items };
-        if (alive) setRes({ state: 'ready', data: loaded });
-        else void pdf.destroy();
+        const items: TextItem[] = [];
+        const infos: PageInfo[] = cache.pages.map((p) => {
+          const info = { width: p.width, height: p.height, firstItem: items.length, items: p.items };
+          items.push(...p.items);
+          return info;
+        });
+        if (alive) setRes({ state: 'ready', data: { pdf, pages: infos, items } });
       } catch (e) {
         if (alive) setRes({ state: 'error', message: (e as Error).message });
       }
     })();
     return () => {
       alive = false;
-      if (loaded) void loaded.pdf.destroy();
+      if (pdf) void pdf.destroy();
     };
   }, [docId, version]);
   return res;
@@ -97,39 +135,59 @@ interface Mark {
   pieces: PdfPiece[];
   label?: string;
   selected?: boolean;
+  /** ohne Farbfläche (Hervorhebung „keine“) */
+  plain?: boolean;
 }
 
-export function PdfView({ doc, segs, codes, visible, onShowText }: { doc: QDocument; segs: Segment[]; codes: Record<ID, Code>; visible: Set<ID> | null; onShowText: () => void }) {
+interface ViewProps {
+  doc: QDocument;
+  segs: Segment[];
+  codes: Record<ID, Code>;
+  visible: Set<ID> | null;
+  /** Hervorhebung wie in der Textansicht: alle, nur ausgewählter Code, keine (nur Randbeschriftung) */
+  mode: HighlightMode;
+  /** Schnellcodier-Fenster beim Markieren öffnen */
+  quickEnabled: boolean;
+}
+
+export function PdfView({ onShowText, ...props }: ViewProps & { onShowText: () => void }) {
+  const { doc } = props;
   const res = useOriginalPdf(doc.id);
-  if (res.state === 'ready') return <PdfPages doc={doc} data={res.data} segs={segs} codes={codes} visible={visible} />;
+  if (res.state === 'ready') return <PdfPages {...props} data={res.data} />;
   return (
     <div className="pdf-status">
-      {res.state === 'loading' && <p className="muted">{t("Original wird geladen …")}</p>}
+      {res.state === 'loading' && (
+        <p className="muted" aria-live="polite">
+          {res.total ? t('Text wird ausgelesen: Seite {0} von {1} …', [res.done ?? 0, res.total]) : t('Original wird geladen …')}
+        </p>
+      )}
+      {res.state === 'loading' && res.total ? <progress max={res.total} value={res.done ?? 0} className="pdf-progress" /> : null}
       {res.state === 'error' && (
         <p className="form-error">
-          <AlertTriangle size={15} /> {t("Das PDF ließ sich nicht öffnen: {0}", [res.message])}
+          <AlertTriangle size={15} /> {t('Das PDF ließ sich nicht öffnen: {0}', [res.message])}
         </p>
       )}
       {res.state === 'missing' && (
         <>
           <p>
-            {t("Das Original „{0}“ ist in diesem Browser nicht vorhanden. Original-PDFs werden nicht mit dem Projekt weitergegeben; verknüpfen Sie Ihre eigene Kopie.", [
-              doc.original?.name ?? 'PDF',
-            ])}
+            {t(
+              'Das Original „{0}“ ist in diesem Browser nicht vorhanden. Original-PDFs werden nicht mit dem Projekt weitergegeben; verknüpfen Sie Ihre eigene Kopie.',
+              [doc.original?.name ?? 'PDF'],
+            )}
           </p>
           <button className="primary small" onClick={() => void linkOriginalInteractive(doc.id)}>
-            <Link2 size={14} /> {t("PDF auswählen …")}
+            <Link2 size={14} /> {t('PDF auswählen …')}
           </button>
         </>
       )}
       <button className="small" onClick={onShowText}>
-        <FileText size={14} /> {t("Zur Textansicht")}
+        <FileText size={14} /> {t('Zur Textansicht')}
       </button>
     </div>
   );
 }
 
-function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: Loaded; segs: Segment[]; codes: Record<ID, Code>; visible: Set<ID> | null }) {
+function PdfPages({ doc, data, segs, codes, visible, mode, quickEnabled }: ViewProps & { data: Loaded }) {
   const pending = useStore((s) => s.pending);
   const selection = useStore((s) => s.selection);
   const focusTarget = useStore((s) => s.focusTarget);
@@ -175,20 +233,28 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
     for (const s of segs) {
       const c = codes[s.codeId];
       if (!c || (visible && !visible.has(s.codeId))) continue;
-      add({ segId: s.id, color: c.color, pieces: align.toPdf(s.start, s.end), label: c.name, selected: s.id === selectedSegId });
+      add({
+        segId: s.id,
+        color: c.color,
+        pieces: align.toPdf(s.start, s.end),
+        label: c.name,
+        selected: s.id === selectedSegId,
+        plain: mode === 'none',
+      });
     }
     if (docPending) add({ segId: null, color: '', pieces: align.toPdf(docPending.start, docPending.end) });
     return m;
-  }, [segs, codes, visible, align, data, selectedSegId, docPending]);
+  }, [segs, codes, visible, align, data, selectedSegId, docPending, mode]);
 
-  // zur Fundstelle springen („Im Dokument zeigen“)
-  useEffect(() => {
-    if (!focusTarget || focusTarget.documentId !== doc.id) return;
+  // zur Fundstelle springen („Im Dokument zeigen“): erst zur Seite, dann – sobald sie gezeichnet ist – zur Zeile
+  const focus = useMemo(() => {
+    if (!focusTarget || focusTarget.documentId !== doc.id) return null;
     const [first] = align.toPdf(focusTarget.start, focusTarget.end);
-    if (!first) return;
-    const page = data.items[first.item].page;
-    contentRef.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'start' });
+    return first ? { page: data.items[first.item].page, item: first.item, nonce: focusTarget.nonce } : null;
   }, [focusTarget, doc.id, align, data]);
+  useEffect(() => {
+    if (focus) contentRef.current?.querySelector(`[data-page="${focus.page}"]`)?.scrollIntoView({ block: 'start' });
+  }, [focus]);
 
   const docRangeOfSelection = useCallback((): { start: number; end: number; rect: DOMRect } | null => {
     const sel = window.getSelection();
@@ -214,7 +280,12 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
       documentId: doc.id,
       start: r.start,
       end: r.end,
-      rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
+      rect: {
+        left: r.rect.left - content.left,
+        right: r.rect.right - content.left,
+        top: r.rect.top - content.top,
+        bottom: r.rect.bottom - content.top,
+      },
     });
     return true;
   }, [docRangeOfSelection, doc.id]);
@@ -246,7 +317,11 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
     const pos = caretAt(e.clientX, e.clientY);
     const p = pos && pointOf(pos.node, pos.offset, 'start');
     const at = p && align.toDoc(p.item, p.char, p.item, p.char + 1);
-    const hit = at ? segs.filter((s) => s.start <= at.start && s.end >= at.end && (!visible || visible.has(s.codeId))).sort((x, y) => x.end - x.start - (y.end - y.start))[0] : null;
+    const hit = at
+      ? segs
+          .filter((s) => s.start <= at.start && s.end >= at.end && (!visible || visible.has(s.codeId)))
+          .sort((x, y) => x.end - x.start - (y.end - y.start))[0]
+      : null;
     if (hit) select({ kind: 'segment', id: hit.id });
     else if (docPending) setPending(null);
   };
@@ -268,29 +343,42 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
   return (
     <>
       <div className="pdf-toolbar">
-        <button className="icon-btn" title={t("Verkleinern")} aria-label={t("Verkleinern")} onClick={() => setZoomPref(Math.max(0.4, +(scale - 0.1).toFixed(2)))}>
+        <button
+          className="icon-btn"
+          title={t('Verkleinern')}
+          aria-label={t('Verkleinern')}
+          onClick={() => setZoomPref(Math.max(0.4, +(scale - 0.1).toFixed(2)))}
+        >
           <Minus size={15} />
         </button>
         <span className="small muted zoom-label">{Math.round(scale * 100)} %</span>
-        <button className="icon-btn" title={t("Vergrößern")} aria-label={t("Vergrößern")} onClick={() => setZoomPref(Math.min(3, +(scale + 0.1).toFixed(2)))}>
+        <button
+          className="icon-btn"
+          title={t('Vergrößern')}
+          aria-label={t('Vergrößern')}
+          onClick={() => setZoomPref(Math.min(3, +(scale + 0.1).toFixed(2)))}
+        >
           <Plus size={15} />
         </button>
-        <button className={`icon-btn ${zoom === 0 ? 'toggled' : ''}`} title={t("Seitenbreite")} aria-label={t("Seitenbreite")} onClick={() => setZoomPref(0)}>
+        <button
+          className={`icon-btn ${zoom === 0 ? 'toggled' : ''}`}
+          title={t('Seitenbreite')}
+          aria-label={t('Seitenbreite')}
+          onClick={() => setZoomPref(0)}
+        >
           <Maximize size={15} />
         </button>
-        <span className="small muted">
-          {t("{0} Seiten · Markieren und codieren wie im Text", [data.pages.length])}
-        </span>
+        <span className="small muted">{t('{0} Seiten · Markieren und codieren wie im Text', [data.pages.length])}</span>
         {coverage < 0.97 && (
-          <span className="small pdf-warn" title={t("Nur übereinstimmende Stellen lassen sich im PDF markieren und anzeigen.")}>
+          <span className="small pdf-warn" title={t('Nur übereinstimmende Stellen lassen sich im PDF markieren und anzeigen.')}>
             <AlertTriangle size={13} />{' '}
             {coverage < 0.5
-              ? t("Text und PDF stimmen kaum überein ({0} %).", [Math.round(coverage * 100)])
-              : t("Der Text wurde nach dem Import geändert (z. B. anonymisiert); das PDF zeigt den ursprünglichen Inhalt.")}
+              ? t('Text und PDF stimmen kaum überein ({0} %).', [Math.round(coverage * 100)])
+              : t('Der Text wurde nach dem Import geändert (z. B. anonymisiert); das PDF zeigt den ursprünglichen Inhalt.')}
           </span>
         )}
       </div>
-      <div className="viewer-scroll pdf-scroll" ref={scrollRef} tabIndex={0} aria-label={t("Original-PDF")}>
+      <div className="viewer-scroll pdf-scroll" ref={scrollRef} tabIndex={0} aria-label={t('Original-PDF')}>
         <div className="pdf-content" ref={contentRef} onMouseUp={onMouseUp}>
           {data.pages.map((p, k) => (
             <PdfPage
@@ -299,10 +387,14 @@ function PdfPages({ doc, data, segs, codes, visible }: { doc: QDocument; data: L
               n={k + 1}
               scale={scale}
               marks={marksByPage.get(k + 1) ?? NO_MARKS}
+              pdf={data.pdf}
+              focus={focus?.page === k + 1 ? focus : null}
               onLabel={(id) => select({ kind: 'segment', id })}
             />
           ))}
-          {docPending && qc && <QuickCode top={qc.top} left={qc.left} above={qc.above} onExpand={(start, end) => setPending({ ...docPending, start, end })} />}
+          {docPending && qc && quickEnabled && (
+            <QuickCode top={qc.top} left={qc.left} above={qc.above} onExpand={(start, end) => setPending({ ...docPending, start, end })} />
+          )}
         </div>
       </div>
     </>
@@ -323,7 +415,8 @@ function pointOf(node: Node, offset: number, which: 'start' | 'end'): { item: nu
   if (which === 'start') {
     for (let k = offset; k < kids.length; k++) if (kids[k].dataset?.i) return { item: Number(kids[k].dataset.i), char: 0 };
   } else {
-    for (let k = Math.min(offset, kids.length) - 1; k >= 0; k--) if (kids[k].dataset?.i) return { item: Number(kids[k].dataset.i), char: kids[k].textContent?.length ?? 0 };
+    for (let k = Math.min(offset, kids.length) - 1; k >= 0; k--)
+      if (kids[k].dataset?.i) return { item: Number(kids[k].dataset.i), char: kids[k].textContent?.length ?? 0 };
   }
   return null;
 }
@@ -344,9 +437,9 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
 let measureCtx: CanvasRenderingContext2D | null = null;
 
 /** Eigene Textebene: ein Span je Textstück, Breite an das PDF angepasst */
-async function buildTextLayer(el: HTMLDivElement, info: PageInfo, scale: number) {
+async function buildTextLayer(el: HTMLDivElement, info: PageInfo, proxy: PDFPageProxy, scale: number) {
   const { Util } = await loadPdfJs();
-  const viewport = info.proxy.getViewport({ scale });
+  const viewport = proxy.getViewport({ scale });
   measureCtx ??= document.createElement('canvas').getContext('2d');
   const frag = document.createDocumentFragment();
   info.items.forEach((it, k) => {
@@ -385,6 +478,7 @@ interface Rect {
   color: string;
   segId: ID | null;
   selected?: boolean;
+  plain?: boolean;
 }
 
 const PdfPage = memo(function PdfPage({
@@ -392,12 +486,16 @@ const PdfPage = memo(function PdfPage({
   n,
   scale,
   marks,
+  pdf,
+  focus,
   onLabel,
 }: {
   info: PageInfo;
   n: number;
   scale: number;
   marks: Mark[];
+  pdf: PDFDocumentProxy;
+  focus: { item: number; nonce: number } | null;
   onLabel: (segId: ID) => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -430,19 +528,23 @@ const PdfPage = memo(function PdfPage({
       return;
     }
     let cancelled = false;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const viewport = info.proxy.getViewport({ scale });
-    cv.width = Math.floor(viewport.width * dpr);
-    cv.height = Math.floor(viewport.height * dpr);
-    const ctx = cv.getContext('2d');
-    const task = ctx ? info.proxy.render({ canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }) : null;
-    task?.promise.catch(() => undefined);
-    void buildTextLayer(tl, info, scale).then(() => !cancelled && setLayerVersion((v) => v + 1));
+    let task: ReturnType<PDFPageProxy['render']> | null = null;
+    void getPage(pdf, n).then((proxy) => {
+      if (cancelled) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const viewport = proxy.getViewport({ scale });
+      cv.width = Math.floor(viewport.width * dpr);
+      cv.height = Math.floor(viewport.height * dpr);
+      const ctx = cv.getContext('2d');
+      task = ctx ? proxy.render({ canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }) : null;
+      task?.promise.catch(() => undefined);
+      void buildTextLayer(tl, info, proxy, scale).then(() => !cancelled && setLayerVersion((v) => v + 1));
+    });
     return () => {
       cancelled = true;
       task?.cancel();
     };
-  }, [near, scale, info]);
+  }, [near, scale, info, pdf, n]);
 
   // Hervorhebungen aus den Zeichenbereichen der Textebene messen
   useLayoutEffect(() => {
@@ -473,12 +575,23 @@ const PdfPage = memo(function PdfPage({
             color: m.color,
             segId: m.segId,
             selected: m.selected,
+            plain: m.plain,
           }),
         );
       }
     });
     setRects(out);
   }, [marks, layerVersion, near]);
+
+  // Fundstelle mittig ins Bild holen, sobald die Textebene steht
+  const focused = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focus || focused.current === focus.nonce || !layerVersion) return;
+    const span = layer.current?.querySelector(`[data-i="${focus.item}"]`);
+    if (!span) return;
+    focused.current = focus.nonce;
+    span.scrollIntoView({ block: 'center' });
+  }, [focus, layerVersion]);
 
   // Codenamen in der Randspalte (erste Zeile des Segments, ohne Überlappung)
   const labels = useMemo(() => {
@@ -502,20 +615,22 @@ const PdfPage = memo(function PdfPage({
       <div className="pdf-page" ref={wrap} style={{ width: w, height: h }}>
         <canvas ref={canvas} style={{ width: w, height: h }} />
         <div className="pdf-hl-layer" aria-hidden="true">
-          {rects.map((r) => (
-            <div
-              key={r.key}
-              className={`pdf-hl ${r.segId ? '' : 'pending'} ${r.selected ? 'selected' : ''}`}
-              style={{
-                left: r.left,
-                top: r.top,
-                width: r.width,
-                height: r.height,
-                background: r.segId ? withAlpha(r.color, r.selected ? 0.55 : 0.3) : undefined,
-                boxShadow: r.segId ? `inset 0 -2px 0 ${r.color}` : undefined,
-              }}
-            />
-          ))}
+          {rects
+            .filter((r) => !r.plain || r.selected)
+            .map((r) => (
+              <div
+                key={r.key}
+                className={`pdf-hl ${r.segId ? '' : 'pending'} ${r.selected ? 'selected' : ''}`}
+                style={{
+                  left: r.left,
+                  top: r.top,
+                  width: r.width,
+                  height: r.height,
+                  background: r.segId ? withAlpha(r.color, r.selected ? 0.55 : 0.3) : undefined,
+                  boxShadow: r.segId ? `inset 0 -2px 0 ${r.color}` : undefined,
+                }}
+              />
+            ))}
         </div>
         <div className="pdf-text-layer" ref={layer} />
         <span className="pdf-page-no small muted">{n}</span>

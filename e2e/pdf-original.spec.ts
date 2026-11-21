@@ -77,3 +77,66 @@ test('Anonymisieren entfernt auf Wunsch das Original-PDF, das noch die echten Na
   await expect(page.getByRole('button', { name: 'PDF', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('PDF-Ansicht: Hervorhebungsmodus, Schnellcodier-Schalter, Sprung zur Fundstelle, Textcache', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles(fixture('interview_f.pdf'));
+  await expect(page.locator('.para')).toHaveCount(9);
+  // im Text den letzten Absatz codieren (liegt im PDF weiter unten)
+  await page.locator('.para').last().locator('.pnum').click();
+  await page.keyboard.type('Ende');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.stripe')).toHaveCount(1);
+  await page.locator('.stripe').click();
+  const lastPara = (await page.locator('.seg-quote').textContent())!.trim().slice(0, 12);
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(page.locator('.pdf-page').first()).toBeVisible();
+
+  // „Im Dokument zeigen“ holt die Stelle ins Bild (Seiten weiter unten werden erst dann gezeichnet)
+  await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo(0, 0));
+  await page.getByRole('button', { name: 'Im Dokument zeigen' }).click();
+  await expect(page.locator('.pdf-text-layer span', { hasText: lastPara }).first()).toBeInViewport();
+  await expect(page.locator('.pdf-label')).toHaveText(['Ende']);
+
+  // Hervorhebung „keine“: nur noch Randbeschriftung (und das ausgewählte Segment)
+  await page.locator('.pdf-scroll').click({ position: { x: 5, y: 5 } });
+  await page.getByTitle('Keine Hervorhebung (nur Codierstreifen)').click();
+  await expect(page.locator('.pdf-hl:not(.selected):not(.pending)')).toHaveCount(0);
+  await expect(page.locator('.pdf-label')).toHaveCount(1);
+  await page.getByTitle('Alle Codierungen farbig hinterlegen').click();
+  await expect(page.locator('.pdf-hl').first()).toBeAttached();
+
+  // Schnellcodier-Fenster abgeschaltet: Markieren öffnet es nicht
+  await page.getByTitle('Schnellcodier-Fenster beim Markieren öffnen').click();
+  await page.locator('.pdf-scroll').evaluate((el) => el.scrollTo(0, 0));
+  const line = page.locator('.pdf-text-layer span', { hasText: /^I: Wie hat sich Ihre Arbeit/ }).first();
+  await expect(line).toBeAttached();
+  await line.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+  });
+  await page.locator('.pdf-content').dispatchEvent('mouseup', { button: 0 });
+  await page.waitForTimeout(300);
+  await expect(page.locator('.quick-code')).toHaveCount(0);
+  await expect(page.locator('.pdf-hl.pending').first()).toBeAttached();
+  await page.getByTitle('Schnellcodier-Fenster beim Markieren öffnen').click();
+
+  // ausgelesener Text ist zwischengespeichert
+  const cached = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const req = indexedDB.open('qualicode-media');
+        req.onsuccess = () => {
+          const keys = req.result.transaction('files').objectStore('files').getAllKeys();
+          keys.onsuccess = () => resolve(keys.result.some((k) => String(k).startsWith('origText:')));
+        };
+      }),
+  );
+  expect(cached).toBe(true);
+  expect(errors).toEqual([]);
+});

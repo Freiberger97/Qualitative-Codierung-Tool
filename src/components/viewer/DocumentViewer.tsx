@@ -819,7 +819,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
         />
       )}
       {showPdf ? (
-        <PdfView doc={doc} segs={docSegs} codes={project.codes} visible={visible} onShowText={() => setPdfMode(false)} />
+        <PdfView doc={doc} segs={docSegs} codes={project.codes} visible={visible} mode={mode} quickEnabled={quickEnabled} onShowText={() => setPdfMode(false)} />
       ) : (
         <div
           className="viewer-scroll"
