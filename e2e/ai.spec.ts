@@ -73,6 +73,8 @@ test('KI-Assistenz mit eigenem Dienst: einrichten, Codes vorschlagen, Stellen pr
   // Stellen finden: Vorschläge prüfen, einen abwählen, Rest übernehmen
   await page.locator('.code-row', { hasText: 'Isolation' }).first().click({ button: 'right' });
   await page.locator('.menu-item', { hasText: 'Mit KI Stellen finden' }).click();
+  await expect(page.locator('.modal')).toContainText(/Geschätzt ≈ [\d.]+ Token Eingabe/);
+  await expect(page.locator('.modal')).toContainText('lokale Modelle (z. B. Ollama) kosten nichts');
   await page.getByRole('button', { name: 'Stellen suchen' }).click();
   const items = page.locator('.autocode-list li');
   await expect(items.first()).toBeVisible();

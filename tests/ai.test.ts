@@ -209,3 +209,17 @@ describe('KI: unabhängiges Codieren', () => {
     expect(withoutExisting(mine, zeit.id, res)).toHaveLength(1);
   });
 });
+
+describe('KI: Kostenschätzung', () => {
+  it('schätzt Token und Preis für bekannte Claude-Modelle', async () => {
+    const { estimateCost } = await import('../src/ai/cost');
+    const claude: AiSettings = { provider: 'anthropic', baseUrl: '', model: 'claude-opus-5-5', apiKey: 'k' };
+    const e = estimateCost(claude, 35_000, 4);
+    expect(e.inputTokens).toBe(10_000);
+    expect(e.outputTokens).toBe(6_000);
+    expect(e.usd).toBeCloseTo((10_000 * 4 + 6_000 * 20) / 1e6, 6);
+    // unbekanntes Modell oder eigener Dienst: nur Token
+    expect(estimateCost({ ...claude, model: 'claude-irgendwas' }, 3500, 1).usd).toBeNull();
+    expect(estimateCost({ provider: 'openai', baseUrl: 'http://x/v1', model: 'llama', apiKey: '' }, 3500, 1)).toEqual({ inputTokens: 1000, outputTokens: 600, usd: null });
+  });
+});

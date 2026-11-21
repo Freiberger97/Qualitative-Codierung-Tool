@@ -3,6 +3,7 @@ import { Sparkles, AlertTriangle, Loader2 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { aiJson } from '../../ai/client';
 import { serviceLabel, type AiSettings } from '../../ai/settings';
+import { estimateCost, PRICES_AS_OF } from '../../ai/cost';
 import { autocodePrompt, chunkDocument, resolveAutocode, withoutExisting, type AutocodeResult, type Chunk, type ProposedSegment } from '../../ai/tasks';
 import { listSpeakers } from '../../model/speakers';
 import { getPath } from '../../model/codeTree';
@@ -12,7 +13,7 @@ import * as A from '../../store/actions';
 import { openModal, ModalHeader } from '../common/modal';
 import { coderFilterHint, requireAi } from './AiSettingsDialog';
 import { viewProjectNow } from '../../store/derived';
-import { t, tn } from '../../i18n';
+import { t, tn, locale } from '../../i18n';
 
 /**
  * Vorcodieren mit KI: Der Dienst schlägt für einen Code passende Stellen vor,
@@ -52,6 +53,15 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
     [scope, skipInterviewer, project.documents],
   );
   const chars = chunks.reduce((n, c) => n + c.paras.reduce((m, p) => m + p.end - p.start, 0), 0);
+  // vollständige Anfragen (mit Anweisung und Kategorie) für die Kostenschätzung
+  const cost = useMemo(() => {
+    let promptChars = 0;
+    for (const c of chunks) {
+      const pr = autocodePrompt(project, codeId, project.documents[c.docId], c);
+      promptChars += pr.system.length + pr.user.length + JSON.stringify(pr.schema).length;
+    }
+    return estimateCost(settings, promptChars, chunks.length);
+  }, [chunks, project, codeId, settings]);
 
   const start = async () => {
     setPhase('running');
@@ -141,8 +151,18 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
             <p className="small muted">
               {tn("{0} Anfrage an {1}, rund {2} Zeichen Text.", "{0} Anfragen an {1}, rund {2} Zeichen Text.", chunks.length, [
                 serviceLabel(settings),
-                chars.toLocaleString(),
-              ])}
+                chars.toLocaleString(locale()),
+              ])}{' '}
+              {t("Geschätzt ≈ {0} Token Eingabe und ≈ {1} Token Ausgabe.", [cost.inputTokens.toLocaleString(locale()), cost.outputTokens.toLocaleString(locale())])}{' '}
+              {cost.usd !== null
+                ? t("Kosten etwa {0} US-$ (Listenpreis {1}, Stand {2}; ohne Gewähr).", [
+                    `${cost.usd < 0.01 ? '< ' : ''}${Math.max(cost.usd, 0.01).toLocaleString(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`,
+                    settings.model,
+                    PRICES_AS_OF,
+                  ])
+                : settings.provider === 'openai'
+                  ? t("Kosten je nach Dienst – lokale Modelle (z. B. Ollama) kosten nichts.")
+                  : t("Für dieses Modell ist kein Preis hinterlegt.")}
             </p>
           </>
         )}
