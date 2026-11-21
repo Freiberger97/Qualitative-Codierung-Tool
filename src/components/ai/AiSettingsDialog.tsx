@@ -7,6 +7,7 @@ import {
   loadAiSettings,
   onAiSettingsChange,
   saveAiSettings,
+  keyMissing,
   serviceKey,
   serviceLabel,
   type AiProvider,
@@ -71,6 +72,11 @@ export async function requireAi(): Promise<AiSettings | null> {
     showAiSettings();
     return null;
   }
+  if (keyMissing(s)) {
+    toast(t('Der API-Schlüssel gilt nur für eine Sitzung – bitte erneut eingeben.'), 'info', { ms: 6000 });
+    showAiSettings();
+    return null;
+  }
   const project = useStore.getState().project;
   if (!project) return null;
   if (loadUiPref(project.id, 'aiConsent', '') === serviceKey(s)) return s;
@@ -107,6 +113,7 @@ function AiSettingsBody({ close }: { close: () => void }) {
   const [baseUrl, setBaseUrl] = useState(DEFAULT_OPENAI_URL);
   const [model, setModel] = useState(DEFAULT_MODELS.openai);
   const [apiKey, setApiKey] = useState('');
+  const [rememberKey, setRememberKey] = useState(true);
   const [existing, setExisting] = useState<AiSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -119,6 +126,7 @@ function AiSettingsBody({ close }: { close: () => void }) {
       setBaseUrl(s.baseUrl || DEFAULT_OPENAI_URL);
       setModel(s.model);
       setApiKey(s.apiKey);
+      setRememberKey(s.rememberKey !== false);
     });
   }, []);
 
@@ -127,6 +135,7 @@ function AiSettingsBody({ close }: { close: () => void }) {
     baseUrl: baseUrl.trim(),
     model: model.trim(),
     apiKey: apiKey.trim(),
+    rememberKey,
   });
   const valid = model.trim() && (provider === 'anthropic' ? apiKey.trim() : /^https?:\/\//.test(baseUrl.trim()));
 
@@ -220,6 +229,12 @@ function AiSettingsBody({ close }: { close: () => void }) {
           {provider === 'anthropic' ? t('API-Schlüssel') : t('API-Schlüssel (falls nötig)')}
         </label>
         <input id="ai-key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+        {apiKey.trim() && (
+          <label className="check small">
+            <input type="checkbox" checked={rememberKey} onChange={(e) => setRememberKey(e.target.checked)} />
+            <span>{t('Schlüssel auf diesem Gerät speichern (nicht an gemeinsam genutzten Rechnern; sonst gilt er nur, bis der Tab geschlossen wird)')}</span>
+          </label>
+        )}
         {status && <p className={`small ${status.ok ? 'ok-text' : 'form-error'}`}>{status.text}</p>}
       </div>
       <div className="modal-footer">

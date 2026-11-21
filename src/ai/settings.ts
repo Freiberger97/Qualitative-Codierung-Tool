@@ -13,6 +13,27 @@ export interface AiSettings {
   baseUrl: string;
   model: string;
   apiKey: string;
+  /** false: Schlüssel nur für diese Sitzung (Tab), nicht dauerhaft auf dem Gerät */
+  rememberKey?: boolean;
+  /** ein Schlüssel ist eingerichtet (auch wenn er gerade nicht vorliegt) */
+  hasKey?: boolean;
+}
+
+const SESSION_KEY = 'qualicode:aiKey';
+function sessionKey(): string {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+function setSessionKey(v: string | null) {
+  try {
+    if (v) sessionStorage.setItem(SESSION_KEY, v);
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* ohne sessionStorage bleibt der Schlüssel nur im Speicher */
+  }
 }
 
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
@@ -34,7 +55,9 @@ export function onAiSettingsChange(fn: () => void): () => void {
 export async function loadAiSettings(): Promise<AiSettings | null> {
   if (cache !== undefined) return cache;
   try {
-    cache = (await get<AiSettings>('settings', db())) ?? null;
+    const stored = (await get<AiSettings>('settings', db())) ?? null;
+    // Schlüssel nur für diese Sitzung: liegt im sessionStorage des Tabs, nicht in IndexedDB
+    cache = stored && stored.rememberKey === false ? { ...stored, apiKey: sessionKey() } : stored;
   } catch {
     cache = null;
   }
@@ -42,10 +65,21 @@ export async function loadAiSettings(): Promise<AiSettings | null> {
 }
 
 export async function saveAiSettings(s: AiSettings | null): Promise<void> {
-  cache = s;
-  if (s) await set('settings', s, db());
-  else await del('settings', db());
+  cache = s ? { ...s, hasKey: !!s.apiKey } : null;
+  if (s) {
+    const remember = s.rememberKey !== false;
+    setSessionKey(remember ? null : s.apiKey);
+    await set('settings', { ...s, apiKey: remember ? s.apiKey : '', hasKey: !!s.apiKey }, db());
+  } else {
+    setSessionKey(null);
+    await del('settings', db());
+  }
   listeners.forEach((fn) => fn());
+}
+
+/** Schlüssel nötig, aber in dieser Sitzung (noch) nicht eingegeben */
+export function keyMissing(s: AiSettings): boolean {
+  return !!s.hasKey && !s.apiKey;
 }
 
 /** Lesbare Bezeichnung des Dienstes (für Hinweise und Einwilligung) */
