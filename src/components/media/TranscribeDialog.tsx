@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Clock, History } from 'lucide-react';
 import type { ID, QDocument } from '../../model/types';
 import { findTimeMarks, formatF4, timeAt } from '../../model/timecodes';
 import { useStore } from '../../store/store';
@@ -7,17 +7,65 @@ import * as A from '../../store/actions';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { MediaBar, mediaRewind, setMediaRewind } from './MediaBar';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 const ENDS_WITH_MARK = /#\d{1,2}:\d{2}:\d{2}(?:-\d)?#\s*$/;
+
+/* ------------------------------------------------------------------ */
+/* Entwurf: Ungespeicherte Arbeit übersteht Neuladen, Absturz und Schließen */
+/* ------------------------------------------------------------------ */
+
+interface Draft {
+  text: string;
+  /** Prüfsumme des Dokumenttexts, auf dem der Entwurf beruht */
+  base: string;
+  at: string;
+}
+
+const draftKey = (projectId: string, docId: ID) => `qualicode:transcribeDraft:${projectId}:${docId}`;
+
+/** schnelle Prüfsumme (FNV-1a) – nur um zu erkennen, ob sich der Text geändert hat */
+function checksum(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${s.length}:${(h >>> 0).toString(36)}`;
+}
+
+export function loadDraft(projectId: string, docId: ID): Draft | null {
+  try {
+    const raw = localStorage.getItem(draftKey(projectId, docId));
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+function saveDraft(projectId: string, docId: ID, text: string, baseText: string) {
+  try {
+    localStorage.setItem(draftKey(projectId, docId), JSON.stringify({ text, base: checksum(baseText), at: new Date().toISOString() } satisfies Draft));
+  } catch {
+    /* Speicher voll oder gesperrt – dann eben ohne Entwurf */
+  }
+}
+function clearDraft(projectId: string, docId: ID) {
+  try {
+    localStorage.removeItem(draftKey(projectId, docId));
+  } catch {
+    /* ignorieren */
+  }
+}
 
 /**
  * Transkribieren mit Abspieler: F4 Wiedergabe/Pause, F8 Zeitmarke einfügen,
  * F9 Aufnahme an die Cursorposition; Enter setzt auf Wunsch eine Zeitmarke ans Absatzende.
  */
 export function openTranscribe(docId: ID) {
-  const doc = useStore.getState().project?.documents[docId];
-  if (!doc?.media) return;
+  const project = useStore.getState().project;
+  const doc = project?.documents[docId];
+  if (!project || !doc?.media) return;
+  const projectId = project.id;
   const guard = { dirty: false };
   const canClose = async () =>
     !guard.dirty ||
@@ -28,32 +76,65 @@ export function openTranscribe(docId: ID) {
       danger: true,
     });
   void openModal<string>(
-    (close) => <Transcribe doc={doc} guard={guard} close={close} cancel={() => void canClose().then((ok) => ok && close(null))} />,
+    (close) => (
+      <Transcribe projectId={projectId} doc={doc} guard={guard} close={close} cancel={() => void canClose().then((ok) => ok && close(null))} />
+    ),
     { canClose },
   ).then((text) => {
+    // gespeichert oder bewusst verworfen: Entwurf wird nicht mehr gebraucht
+    clearDraft(projectId, docId);
     const cur = useStore.getState().project?.documents[docId];
     if (text !== null && cur && text !== cur.text) A.setDocumentText(docId, text);
   });
 }
 
 function Transcribe({
+  projectId,
   doc,
   guard,
   close,
   cancel,
 }: {
+  projectId: string;
   doc: QDocument;
   guard: { dirty: boolean };
   close: (v: string | null) => void;
   cancel: () => void;
 }) {
   const [text, setText] = useState(doc.text);
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    const d = loadDraft(projectId, doc.id);
+    return d && d.text !== doc.text ? d : null;
+  });
   const [enterMark, setEnterMark] = useState(() => loadUiPref('global', 'transcribeEnterMark', true));
   const [rewind, setRewind] = useState(mediaRewind);
   const player = useRef<HTMLMediaElement | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number | null>(null);
   guard.dirty = text !== doc.text;
+
+  // Entwurf laufend sichern (verzögert); ohne Änderungen gibt es keinen Entwurf
+  const latest = useRef(text);
+  latest.current = text;
+  useEffect(() => {
+    if (draft) return; // erst entscheiden: wiederherstellen oder verwerfen
+    const id = setTimeout(() => {
+      if (text !== doc.text) saveDraft(projectId, doc.id, text, doc.text);
+      else clearDraft(projectId, doc.id);
+    }, 700);
+    return () => clearTimeout(id);
+  }, [text, draft, projectId, doc.id, doc.text]);
+
+  // Tab schließen oder neu laden mit ungesichertem Text: sofort sichern und nachfragen
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (latest.current === doc.text) return;
+      saveDraft(projectId, doc.id, latest.current, doc.text);
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [projectId, doc.id, doc.text]);
 
   useLayoutEffect(() => {
     if (caret.current !== null && area.current) {
@@ -99,6 +180,33 @@ function Transcribe({
     <>
       <ModalHeader title={t("Transkribieren: {0}", [doc.name])} onClose={cancel} />
       <div className="modal-body transcribe">
+        {draft && (
+          <div className="hint warn small transcribe-draft" role="status">
+            <History size={14} />
+            <span>
+              {t("Ungesicherter Entwurf vom {0} gefunden.", [new Date(draft.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })])}{' '}
+              {draft.base !== checksum(doc.text) && t("Der Dokumenttext wurde seitdem geändert; beim Wiederherstellen wird er durch den Entwurf ersetzt.")}
+            </span>
+            <button
+              className="small primary"
+              onClick={() => {
+                setText(draft.text);
+                setDraft(null);
+              }}
+            >
+              {t("Wiederherstellen")}
+            </button>
+            <button
+              className="small"
+              onClick={() => {
+                clearDraft(projectId, doc.id);
+                setDraft(null);
+              }}
+            >
+              {t("Verwerfen")}
+            </button>
+          </div>
+        )}
         <MediaBar doc={doc} onElement={(el) => void (player.current = el)} />
         <div className="transcribe-options small">
           <button className="small" onClick={mark} title={t("Zeitmarke an der Cursorposition einfügen (F8)")}>
@@ -145,7 +253,8 @@ function Transcribe({
           placeholder={t("I: Erste Frage …\nB: Antwort …")}
         />
         <p className="small muted">
-          {t("F4 Wiedergabe/Pause · F8 Zeitmarke · F9 Aufnahme an die Cursorposition · Sprecher am Absatzanfang, z. B. „I:“ und „B:“. Zeitmarken im f4-Format (#00:01:23-4#) lesen auch f4analyse und MAXQDA.")}
+          {t("F4 Wiedergabe/Pause · F8 Zeitmarke · F9 Aufnahme an die Cursorposition · Sprecher am Absatzanfang, z. B. „I:“ und „B:“. Zeitmarken im f4-Format (#00:01:23-4#) lesen auch f4analyse und MAXQDA.")}{' '}
+          {t("Ungespeicherter Text wird als Entwurf in diesem Browser aufbewahrt.")}
         </p>
       </div>
       <div className="modal-footer">

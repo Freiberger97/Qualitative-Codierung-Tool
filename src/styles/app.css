@@ -4101,3 +4101,13 @@ button.seg-time-badge {
   border-radius: 6px;
   padding: 8px 10px;
 }
+.transcribe-draft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.transcribe-draft span {
+  flex: 1 1 260px;
+}

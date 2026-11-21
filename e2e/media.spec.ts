@@ -123,3 +123,31 @@ test('Aufnahme mit Transkript: Zeitmarken, Segmente abspielen, Transkribieren', 
   await expect(page.locator('.viewer audio')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Transkribieren: ungesicherter Text übersteht das Neuladen als Entwurf', async ({ page }) => {
+  const errors = collectErrors(page);
+  page.on('dialog', (d) => void d.accept()); // Rückfrage beim Verlassen bestätigen
+  await newProject(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles([{ name: 'Gespräch.wav', mimeType: 'audio/wav', buffer: wav(5) }]);
+  await expect(page.locator('.viewer audio')).toBeVisible();
+  await page.getByRole('button', { name: 'Audio und Video' }).click();
+  await page.locator('.menu-item', { hasText: 'Transkribieren …' }).click();
+  await page.locator('.transcribe-text').fill('I: Erste Frage, noch nicht gespeichert.');
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await expect(page.locator('.viewer audio')).toBeVisible();
+  await page.getByRole('button', { name: 'Audio und Video' }).click();
+  await page.locator('.menu-item', { hasText: 'Transkribieren …' }).click();
+  await expect(page.locator('.transcribe-draft')).toContainText('Ungesicherter Entwurf');
+  await page.locator('.transcribe-draft').getByRole('button', { name: 'Wiederherstellen' }).click();
+  await expect(page.locator('.transcribe-text')).toHaveValue('I: Erste Frage, noch nicht gespeichert.');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.locator('.para')).toContainText(['I: Erste Frage, noch nicht gespeichert.']);
+  // nach dem Speichern gibt es keinen Entwurf mehr
+  await page.getByRole('button', { name: 'Audio und Video' }).click();
+  await page.locator('.menu-item', { hasText: 'Transkribieren …' }).click();
+  await expect(page.locator('.transcribe-text')).toHaveValue('I: Erste Frage, noch nicht gespeichert.');
+  await expect(page.locator('.transcribe-draft')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
