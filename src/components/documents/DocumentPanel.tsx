@@ -28,13 +28,14 @@ import { openMenu, type MenuItem } from '../common/Menu';
 import { promptDialog, openModal, ModalHeader } from '../common/modal';
 import { pickFiles } from '../../io/download';
 import { DOCUMENT_ACCEPT, importDocumentFile, baseName } from '../../io/importDocs';
-import { attachMedia, mediaRefOf, linkMediaInteractive } from '../media/mediaActions';
+import { attachMedia, mediaRefOf, linkMediaInteractive, offerLinkInPlace } from '../media/mediaActions';
+import type { MediaFileHandle } from '../../io/mediaHandles';
 import { openTranscribe } from '../media/TranscribeDialog';
 import { linkOriginalInteractive, unlinkOriginalInteractive } from '../viewer/pdfActions';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
 
-export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null) {
+export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null, handles?: Map<File, MediaFileHandle>) {
   const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
   if (!list.length) return;
   // Audio/Video: mit gleichnamigem Transkript verbinden (interview1.mp3 + interview1.docx), sonst eigenes Dokument
@@ -64,13 +65,35 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
     docs.map(({ name, text, media, original }) => ({ name, text, media, original })),
     groupId,
   );
-  await Promise.all(docs.map((d, i) => (d.file && ids[i] ? attachMedia(ids[i], d.file) : Promise.resolve(true))));
+  // Aufnahmen: große wo möglich ohne Kopie verknüpfen (eine Rückfrage je Datei), sonst in den Browser kopieren
+  for (let i = 0; i < docs.length; i++) {
+    const d = docs[i];
+    if (!d.file || !ids[i]) continue;
+    const handle = handles?.get(d.file) ?? null;
+    if (handle) await attachMedia(ids[i], d.file, handle);
+    else if (!(await offerLinkInPlace(ids[i], d.file))) await attachMedia(ids[i], d.file);
+  }
   await Promise.all(docs.map((d, i) => (d.pdf && ids[i] ? saveOriginal(ids[i], d.pdf).catch(() => undefined) : Promise.resolve())));
   if (ids[0]) openDocument(ids[0]);
   toast(docs.length === 1 ? t("„{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), 'success');
   const bare = docs.filter((d) => d.media && !d.text.trim()).length;
   if (bare)
     toast(t("Ohne Transkript: Über das Kopfhörer-Symbol über dem Text lässt sich eines einlesen oder schreiben."), 'info', { ms: 7000 });
+}
+
+/** Gezogene Dateien mit Verweisen (Chrome/Edge), damit große Aufnahmen nicht kopiert werden müssen */
+async function dropWithHandles(dt: DataTransfer): Promise<{ files: File[]; handles: Map<File, MediaFileHandle> }> {
+  const files = Array.from(dt.files);
+  const handles = new Map<File, MediaFileHandle>();
+  const items = Array.from(dt.items).filter((it) => it.kind === 'file');
+  const withHandle = items as (DataTransferItem & { getAsFileSystemHandle?: () => Promise<MediaFileHandle | null> })[];
+  // Verweise müssen noch während des Ereignisses angefordert werden
+  const pending = withHandle.map((it) => it.getAsFileSystemHandle?.().catch(() => null) ?? Promise.resolve(null));
+  const resolved = await Promise.all(pending);
+  resolved.forEach((h, i) => {
+    if (h && h.kind === 'file' && files[i]) handles.set(files[i], h);
+  });
+  return { files, handles };
 }
 
 export function newDocumentFromText() {
@@ -225,7 +248,7 @@ export function DocumentPanel() {
       A.moveDocument(docId, groupId, index);
       return;
     }
-    if (e.dataTransfer.files.length) void importDocumentsInteractive(Array.from(e.dataTransfer.files), groupId);
+    if (e.dataTransfer.files.length) void dropWithHandles(e.dataTransfer).then(({ files, handles }) => importDocumentsInteractive(files, groupId, handles));
   };
 
   const allowDrop = (e: DragEvent, key: string) => {

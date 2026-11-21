@@ -1,4 +1,5 @@
 import { createStore, get, set, del, keys, type UseStore } from 'idb-keyval';
+import type { MediaFileHandle } from './mediaHandles';
 
 /**
  * Audio- und Videodateien liegen nur im Browser des jeweiligen Geräts
@@ -14,20 +15,43 @@ export function onMediaChange(fn: (docId: string) => void): () => void {
   return () => listeners.delete(fn);
 }
 
+/** zuletzt gespeicherte Einträge dieser Sitzung (erspart das erneute Lesen großer Einträge und Verweise) */
+const memory = new Map<string, MediaEntry>();
+
 export async function saveMedia(docId: string, file: Blob): Promise<void> {
   await set(docId, file, db());
+  memory.set(docId, file);
   listeners.forEach((fn) => fn(docId));
 }
 
-export async function loadMedia(docId: string): Promise<Blob | undefined> {
+/** Verweis auf eine Datei auf dem Rechner (große Aufnahmen, keine Kopie) */
+export interface MediaLink {
+  kind: 'link';
+  handle: MediaFileHandle;
+  name: string;
+  size: number;
+}
+export type MediaEntry = Blob | MediaLink;
+
+export async function saveMediaLink(docId: string, handle: MediaFileHandle, file: File): Promise<void> {
+  const entry: MediaLink = { kind: 'link', handle, name: file.name, size: file.size };
+  await set(docId, entry, db());
+  memory.set(docId, entry);
+  listeners.forEach((fn) => fn(docId));
+}
+
+export async function loadMediaEntry(docId: string): Promise<MediaEntry | undefined> {
+  const hit = memory.get(docId);
+  if (hit) return hit;
   try {
-    return await get<Blob>(docId, db());
+    return await get<MediaEntry>(docId, db());
   } catch {
     return undefined;
   }
 }
 
 export async function removeMedia(docId: string): Promise<void> {
+  memory.delete(docId);
   await del(docId, db());
   listeners.forEach((fn) => fn(docId));
 }
@@ -39,8 +63,9 @@ export async function saveOriginal(docId: string, file: Blob): Promise<void> {
   await del(textKey(docId), db()).catch(() => undefined); // anderes PDF: Textcache ungültig
   return saveMedia(origKey(docId), file);
 }
-export function loadOriginal(docId: string): Promise<Blob | undefined> {
-  return loadMedia(origKey(docId));
+export async function loadOriginal(docId: string): Promise<Blob | undefined> {
+  const entry = await loadMediaEntry(origKey(docId));
+  return entry instanceof Blob ? entry : undefined;
 }
 export async function removeOriginal(docId: string): Promise<void> {
   await del(textKey(docId), db()).catch(() => undefined);
@@ -79,6 +104,7 @@ export function docIdOfKey(key: string): string {
 }
 
 export async function removeKey(key: string): Promise<void> {
+  memory.delete(key);
   await del(key, db());
   listeners.forEach((fn) => fn(key));
 }

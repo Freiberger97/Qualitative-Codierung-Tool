@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { loadMedia, onMediaChange } from '../io/mediaStore';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { loadMediaEntry, onMediaChange } from '../io/mediaStore';
+import { handleAccess, type MediaFileHandle } from '../io/mediaHandles';
 
 /**
  * Verbindung zwischen Abspielern (MediaBar) und dem Rest der Oberfläche:
@@ -122,33 +123,69 @@ export function useMediaDerived<T>(docId: string, derive: (t: number | null) => 
   return useSyncExternalStore(subscribeTime, () => derive(mediaTime(docId)));
 }
 
-export type MediaState = 'none' | 'loading' | 'missing' | 'ready';
+/**
+ * none: keine Aufnahme verknüpft · missing: Datei nicht im Browser · moved: verknüpfte Datei
+ * auf dem Rechner nicht mehr gefunden · permission: Zugriff muss bestätigt werden
+ */
+export type MediaState = 'none' | 'loading' | 'missing' | 'moved' | 'permission' | 'ready';
 
-/** Objekt-URL der lokal gespeicherten Mediendatei eines Dokuments. */
-export function useMediaUrl(docId: string, linked: boolean): { url: string | null; state: MediaState } {
-  const [res, setRes] = useState<{ url: string | null; state: MediaState }>({ url: null, state: linked ? 'loading' : 'none' });
+export interface MediaUrl {
+  url: string | null;
+  state: MediaState;
+  /** ohne Kopie verknüpft (Datei liegt auf dem Rechner) */
+  linkedInPlace: boolean;
+  /** Zugriff auf die verknüpfte Datei erbitten (nur nach einem Klick möglich) */
+  requestAccess: () => Promise<void>;
+}
+
+/** Objekt-URL der Aufnahme eines Dokuments – aus dem Browser oder als Verweis auf die Datei auf dem Rechner. */
+export function useMediaUrl(docId: string, linked: boolean): MediaUrl {
+  const [res, setRes] = useState<{ url: string | null; state: MediaState; linkedInPlace: boolean }>({
+    url: null,
+    state: linked ? 'loading' : 'none',
+    linkedInPlace: false,
+  });
   const [version, setVersion] = useState(0);
+  const handleRef = useRef<MediaFileHandle | null>(null);
   useEffect(() => onMediaChange((id) => id === docId && setVersion((v) => v + 1)), [docId]);
   useEffect(() => {
     if (!linked) {
-      setRes({ url: null, state: 'none' });
+      setRes({ url: null, state: 'none', linkedInPlace: false });
       return;
     }
     let alive = true;
     let url: string | null = null;
-    setRes({ url: null, state: 'loading' });
-    void loadMedia(docId).then((blob) => {
+    setRes({ url: null, state: 'loading', linkedInPlace: false });
+    void (async () => {
+      const entry = await loadMediaEntry(docId);
       if (!alive) return;
-      if (!blob) setRes({ url: null, state: 'missing' });
+      if (!entry) return setRes({ url: null, state: 'missing', linkedInPlace: false });
+      let blob: Blob;
+      if (entry instanceof Blob) blob = entry;
       else {
-        url = URL.createObjectURL(blob);
-        setRes({ url, state: 'ready' });
+        handleRef.current = entry.handle;
+        const access = await handleAccess(entry.handle);
+        if (!alive) return;
+        if (access !== 'granted') return setRes({ url: null, state: 'permission', linkedInPlace: true });
+        try {
+          blob = await entry.handle.getFile();
+        } catch {
+          if (alive) setRes({ url: null, state: 'moved', linkedInPlace: true });
+          return;
+        }
       }
-    });
+      if (!alive) return;
+      url = URL.createObjectURL(blob);
+      setRes({ url, state: 'ready', linkedInPlace: !(entry instanceof Blob) });
+    })();
     return () => {
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
   }, [docId, linked, version]);
-  return res;
+  const requestAccess = useCallback(async () => {
+    const h = handleRef.current;
+    if (h && (await handleAccess(h, true)) === 'granted') setVersion((v) => v + 1);
+  }, []);
+  return { ...res, requestAccess };
 }

@@ -195,3 +195,33 @@ test('Transkribieren ohne Funktionstasten; Abspieler im Dokument hält an und ü
   await expect.poll(() => outer.evaluate((a: HTMLAudioElement) => Math.round(a.currentTime))).toBe(15);
   expect(errors).toEqual([]);
 });
+
+test('Große Aufnahme ohne Kopie verknüpfen (Datei bleibt auf dem Rechner)', async ({ page }) => {
+  const errors = collectErrors(page);
+  // Grenze für „groß“ herabsetzen und den Dateidialog durch eine echte Datei im privaten Dateisystem ersetzen
+  await page.addInitScript(() => {
+    localStorage.setItem('qualicode:largeMediaBytes', '1000');
+    (window as unknown as { showOpenFilePicker: () => Promise<unknown[]> }).showOpenFilePicker = async () => {
+      const dir = await navigator.storage.getDirectory();
+      return [await dir.getFileHandle('Gross.wav')];
+    };
+  });
+  await newProject(page);
+  const audio = wav(5);
+  await page.evaluate(async (bytes) => {
+    const dir = await navigator.storage.getDirectory();
+    const w = await (await dir.getFileHandle('Gross.wav', { create: true })).createWritable();
+    await w.write(new Uint8Array(bytes));
+    await w.close();
+  }, Array.from(audio));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
+  await chooser.setFiles([{ name: 'Gross.wav', mimeType: 'audio/wav', buffer: audio }]);
+  await expect(page.getByRole('dialog', { name: 'Große Aufnahme ohne Kopie verknüpfen?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ohne Kopie verknüpfen' }).click();
+  await expect(page.locator('.viewer audio')).toBeVisible();
+  await expect(page.locator('.media-linked')).toBeVisible();
+  await expect.poll(() => page.locator('.viewer audio').evaluate((a: HTMLAudioElement) => a.readyState)).toBeGreaterThan(0);
+  // Hinweis: Neuladen lässt sich hier nicht prüfen – headless Chromium stürzt beim Lesen von Verweisen auf das
+  // private Testdateisystem aus IndexedDB ab. Zugriffsbestätigung und verschobene Dateien prüft tests/mediaLink.test.ts.
+  expect(errors).toEqual([]);
+});

@@ -3,7 +3,8 @@ import { findTimeMarks, formatClock, mediaKindOf, segmentTimeRange } from '../..
 import { useStore, toast, showSegment } from '../../store/store';
 import { seekMedia } from '../../store/mediaService';
 import * as A from '../../store/actions';
-import { saveMedia, removeMedia } from '../../io/mediaStore';
+import { saveMedia, saveMediaLink, removeMedia } from '../../io/mediaStore';
+import { largeMediaBytes, linkInPlaceSupported, pickMediaHandle, type MediaFileHandle } from '../../io/mediaHandles';
 import { pickFiles } from '../../io/download';
 import { MEDIA_ACCEPT, TEXT_ACCEPT, importDocumentFile } from '../../io/importDocs';
 import { confirmDialog } from '../common/modal';
@@ -16,15 +17,19 @@ export function mediaRefOf(file: File): MediaRef | null {
 
 const sizeLabel = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(0.1, n / 1e6).toFixed(1)} MB`);
 
-/** Datei auf diesem Gerät speichern; dem Dokument die Verknüpfung eintragen. */
-export async function attachMedia(docId: ID, file: File): Promise<boolean> {
+/**
+ * Datei für dieses Gerät hinterlegen und dem Dokument die Verknüpfung eintragen.
+ * Mit `handle` (große Datei, Chrome/Edge) wird nur ein Verweis gespeichert, keine Kopie.
+ */
+export async function attachMedia(docId: ID, file: File, handle?: MediaFileHandle | null): Promise<boolean> {
   const ref = mediaRefOf(file);
   if (!ref) {
     toast(t("„{0}“ ist keine Audio- oder Videodatei.", [file.name]), 'error');
     return false;
   }
   try {
-    await saveMedia(docId, file);
+    if (handle && file.size >= largeMediaBytes()) await saveMediaLink(docId, handle, file);
+    else await saveMedia(docId, file);
   } catch (e) {
     toast(t("Die Mediendatei konnte im Browser nicht gespeichert werden: {0}", [(e as Error).message]), 'error', { ms: 8000 });
     return false;
@@ -34,10 +39,11 @@ export async function attachMedia(docId: ID, file: File): Promise<boolean> {
   return true;
 }
 
-export async function linkMediaInteractive(docId: ID, given?: File) {
+export async function linkMediaInteractive(docId: ID, given?: File, givenHandle?: MediaFileHandle | null) {
   const doc = useStore.getState().project?.documents[docId];
   if (!doc) return;
   const file = given ?? (await pickFiles(MEDIA_ACCEPT))[0];
+  const handle = givenHandle ?? null;
   if (!file) return;
   if (doc.media && (doc.media.name !== file.name || doc.media.size !== file.size)) {
     const ok = await confirmDialog({
@@ -52,7 +58,39 @@ export async function linkMediaInteractive(docId: ID, given?: File) {
     });
     if (!ok) return;
   }
-  if (await attachMedia(docId, file)) toast(t("„{0}“ verknüpft", [file.name]), 'success');
+  // große Datei ohne Verweis (Dateiauswahl): wo möglich ohne Kopie verknüpfen
+  if (!handle && (await offerLinkInPlace(docId, file))) {
+    toast(t("„{0}“ ohne Kopie verknüpft (die Datei bleibt auf dem Rechner)", [file.name]), 'success');
+    return;
+  }
+  if (await attachMedia(docId, file, handle))
+    toast(
+      handle && file.size >= largeMediaBytes() ? t("„{0}“ ohne Kopie verknüpft (die Datei bleibt auf dem Rechner)", [file.name]) : t("„{0}“ verknüpft", [file.name]),
+      'success',
+    );
+}
+
+/**
+ * Nach dem Import: große Aufnahmen nicht in den Browser kopieren, sondern (wo möglich) nur
+ * verknüpfen. Die Auswahl im Importfenster liefert keinen Verweis, daher wird die Datei
+ * einmal im Dateidialog bestätigt.
+ */
+export async function offerLinkInPlace(docId: ID, file: File): Promise<boolean> {
+  if (!linkInPlaceSupported() || file.size < largeMediaBytes()) return false;
+  const ok = await confirmDialog({
+    title: t("Große Aufnahme ohne Kopie verknüpfen?"),
+    message: t("„{0}“ ist {1} groß. Statt sie in den Browser zu kopieren, kann QualiCode die Datei auf Ihrem Rechner verwenden – dafür wählen Sie sie gleich noch einmal aus. Verschieben Sie die Datei danach nicht; nach einem Neustart des Browsers wird der Zugriff einmal per Klick bestätigt.", [file.name, sizeLabel(file.size)]),
+    confirmLabel: t("Ohne Kopie verknüpfen"),
+    cancelLabel: t("In den Browser kopieren"),
+  });
+  if (!ok) return false;
+  const picked = await pickMediaHandle();
+  if (!picked) return false;
+  if (picked.file.name !== file.name || picked.file.size !== file.size) {
+    toast(t("Andere Datei ausgewählt – die Aufnahme wird stattdessen kopiert."), 'info', { ms: 6000 });
+    return false;
+  }
+  return attachMedia(docId, picked.file, picked.handle);
 }
 
 export async function unlinkMediaInteractive(docId: ID) {
