@@ -7,7 +7,7 @@ import { allDocumentsOrdered } from '../../model/projectOps';
 import { useStore, showSegment, select } from '../../store/store';
 import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { LevelSelect } from './MatrixView';
 import { t } from '../../i18n';
 
@@ -56,7 +56,7 @@ export function CooccurrenceView() {
   const exportCsv = () => {
     const out: (string | number)[][] = [['', ...rows.map((r) => r.code.name)]];
     rows.forEach((r, i) => out.push([r.code.name, ...m[i]]));
-    downloadText(toCsv(out), `Code-Ueberschneidungen_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8');
+    downloadText(toCsv(out), `${exportName('Code-Überschneidungen', project.name)}.csv`, 'text/csv;charset=utf-8');
   };
 
   return (

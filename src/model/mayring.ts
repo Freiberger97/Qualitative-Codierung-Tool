@@ -2,6 +2,9 @@ import type { ID, Project, Segment } from './types';
 import { addCode } from './projectOps';
 import { findSibling, getPath } from './codeTree';
 import { addSegment, paragraphLabel, splitParagraphs } from './segments';
+import { toCsv } from './csv';
+import { t, getLang } from '../i18n';
+import { readableRange } from './timecodes';
 
 /**
  * Zusammenfassende Inhaltsanalyse nach Mayring: Jede Analyseeinheit wird
@@ -72,7 +75,7 @@ function rows(project: Project, segments: Segment[]) {
         fall: d.name,
         stelle: paragraphLabel(paras, s.start, s.end),
         code: getPath(project.codes, s.codeId, ' > '),
-        text: d.text.slice(s.start, s.end),
+        text: readableRange(d.text, s.start, s.end),
         paraphrase: s.paraphrase ?? '',
         generalization: s.generalization ?? '',
         reduction: s.reduction ?? '',
@@ -81,10 +84,10 @@ function rows(project: Project, segments: Segment[]) {
 }
 
 export function mayringCsv(project: Project, segments: Segment[]): string {
-  const esc = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const head = ['Fall', 'Fundstelle', 'Code', 'Textstelle', 'Paraphrase', 'Generalisierung', 'Reduktion'];
-  const body = rows(project, segments).map((r) => [r.fall, r.stelle, r.code, r.text, r.paraphrase, r.generalization, r.reduction].map(esc).join(';'));
-  return '﻿' + [head.join(';'), ...body].join('\r\n');
+  return toCsv([
+    [t('Fall'), t('Fundstelle'), t('Code'), t('Textstelle'), t('Paraphrase'), t('Generalisierung'), t('Reduktion')],
+    ...rows(project, segments).map((r) => [r.fall, r.stelle, r.code, r.text, r.paraphrase, r.generalization, r.reduction]),
+  ]);
 }
 
 export function mayringHtml(project: Project, segments: Segment[], title: string): string {
@@ -94,11 +97,11 @@ export function mayringHtml(project: Project, segments: Segment[], title: string
     .map((r) => `<tr><td>${e(r.fall)}<br><small>${e(r.stelle)}</small></td><td>${e(r.text)}</td><td>${e(r.paraphrase)}</td><td>${e(r.generalization)}</td><td>${e(r.reduction)}</td></tr>`)
     .join('\n');
   const catList = cats.map((c) => `<li><b>${e(c.label)}</b> (${c.segments.length})${c.generalizations.length ? `: ${e(c.generalizations.join('; '))}` : ''}</li>`).join('');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${e(title)}</title>
+  return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${e(title)}</title>
 <style>body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;margin:24px}table{border-collapse:collapse;width:100%}
 th,td{border:1px solid #c8ced6;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eef1f5}small{color:#666}@page{size:landscape}</style>
-</head><body><h1>${e(title)}</h1>${project.abstractionLevel ? `<p><b>Abstraktionsniveau:</b> ${e(project.abstractionLevel)}</p>` : ''}
-<table><thead><tr><th>Fall</th><th>Textstelle</th><th>Paraphrase</th><th>Generalisierung</th><th>Reduktion</th></tr></thead><tbody>
+</head><body><h1>${e(title)}</h1>${project.abstractionLevel ? `<p><b>${e(t('Abstraktionsniveau'))}:</b> ${e(project.abstractionLevel)}</p>` : ''}
+<table><thead><tr><th>${t('Fall')}</th><th>${t('Textstelle')}</th><th>${t('Paraphrase')}</th><th>${t('Generalisierung')}</th><th>${t('Reduktion')}</th></tr></thead><tbody>
 ${trs}
-</tbody></table>${cats.length ? `<h2>Kategorien aus der Reduktion</h2><ul>${catList}</ul>` : ''}</body></html>`;
+</tbody></table>${cats.length ? `<h2>${e(t('Kategorien aus der Reduktion'))}</h2><ul>${catList}</ul>` : ''}</body></html>`;
 }

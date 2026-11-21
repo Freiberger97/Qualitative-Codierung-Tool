@@ -7,7 +7,7 @@ import { paragraphLabel, splitParagraphs, clipText } from '../../model/segments'
 import { select, showSegment } from '../../store/store';
 import { useProject, codePreorder } from '../../store/derived';
 import { allDocumentsOrdered } from '../../model/projectOps';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { t } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 
@@ -90,7 +90,7 @@ export function MemosView() {
   );
 
   const exportMd = () => {
-    const lines = [`# Memos: ${project.name}`, ''];
+    const lines = [`# ${t('Memos: {0}', [project.name])}`, ''];
     let last = '';
     for (const i of visible) {
       if (i.kind !== last) {
@@ -101,7 +101,7 @@ export function MemosView() {
       if (i.subtitle) lines.push(`*${i.subtitle}*`);
       lines.push('', i.text.trim(), '');
     }
-    downloadText(lines.join('\n'), `Memos_${safeFilename(project.name)}.md`, 'text/markdown;charset=utf-8');
+    downloadText(lines.join('\n'), `${exportName('Memos', project.name)}.md`, 'text/markdown;charset=utf-8');
   };
 
   let lastKind = '';

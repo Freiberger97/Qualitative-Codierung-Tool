@@ -1,5 +1,5 @@
 import { useStore, toast, closeProject } from './store';
-import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles } from '../io/download';
+import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles, exportName } from '../io/download';
 import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
 import { saveProject } from '../io/persistence';
@@ -38,7 +38,7 @@ export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
 
 export async function exportCodebook(format: CodebookFormat) {
   const p = project();
-  const name = `Codierleitfaden_${base()}`;
+  const name = exportName('Codierleitfaden', p.name);
   switch (format) {
     case 'word':
       downloadText(codebookHtml(p, { forWord: true }), `${name}.doc`, 'application/msword');

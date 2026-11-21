@@ -5,9 +5,9 @@ import { openModal, ModalHeader } from '../common/modal';
 import { useStore } from '../../store/store';
 import { importOutline } from '../../store/actions';
 import { getPath } from '../../model/codeTree';
-import { t } from '../../i18n';
+import { t, getLang } from '../../i18n';
 
-const EXAMPLE = `Arbeitsbedingungen :: Rahmenbedingungen der Erwerbsarbeit
+const EXAMPLE_DE = `Arbeitsbedingungen :: Rahmenbedingungen der Erwerbsarbeit
   Arbeitszeit
     Flexibilität
     Überstunden
@@ -18,6 +18,18 @@ Belastungen
 Ressourcen
   soziale Unterstützung
   Selbstorganisation`;
+const EXAMPLE_EN = `Working conditions :: General conditions of paid work
+  Working hours
+    Flexibility
+    Overtime
+  Place of work
+Strain
+  mental
+  physical
+Resources
+  social support
+  self-organization`;
+const example = () => (getLang() === 'en' ? EXAMPLE_EN : EXAMPLE_DE);
 
 function Preview({ nodes, depth = 0 }: { nodes: OutlineNode[]; depth?: number }) {
   return (
@@ -53,7 +65,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
             <div className="row-between">
               <label className="field-label">{t("Gliederung")}</label>
               {!text && (
-                <button className="link small" onClick={() => setText(EXAMPLE)}>
+                <button className="link small" onClick={() => setText(example())}>
                   {t("Beispiel einfügen")}
                 </button>
               )}

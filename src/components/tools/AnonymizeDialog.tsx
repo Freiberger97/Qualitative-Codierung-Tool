@@ -3,7 +3,7 @@ import { Plus, Trash2, Wand2, Download, Upload, UserX, AlertTriangle } from 'luc
 import { anonymizeProject, countHits, mappingCsv, parseMappingCsv, suggestReplacements, type Replacement, type Suggestion } from '../../model/anonymize';
 import { useStore, update, toast } from '../../store/store';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
-import { downloadText, pickFiles, safeFilename, dateStamp } from '../../io/download';
+import { downloadText, pickFiles, dateStamp, exportName } from '../../io/download';
 import { t, tn } from '../../i18n';
 import type { ID } from '../../model/types';
 import { removeMedia, removeOriginal } from '../../io/mediaStore';
@@ -74,7 +74,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
   };
 
   const downloadMapping = () =>
-    downloadText(mappingCsv(active, counts.filter((_, i) => rules[i].find.trim())), `Zuordnungsliste_${safeFilename(project.name)}_${dateStamp()}.csv`, 'text/csv;charset=utf-8');
+    downloadText(mappingCsv(active, counts.filter((_, i) => rules[i].find.trim())), `${exportName('Zuordnungsliste', project.name)}_${dateStamp()}.csv`, 'text/csv;charset=utf-8');
 
   const loadMapping = async () => {
     const [f] = await pickFiles('.csv,.txt');

@@ -6,7 +6,7 @@ import { allDocumentsOrdered, sortedGroups } from '../../model/projectOps';
 import { codePreorder } from '../../store/derived';
 import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { PALETTE } from '../../model/colors';
 import { t, locale } from '../../i18n';
 
@@ -101,7 +101,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
         <button
           className="small primary"
           disabled={!words.length}
-          onClick={() => downloadText(wordsCsv(project, words, docIds), `Worthaeufigkeiten_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8')}
+          onClick={() => downloadText(wordsCsv(project, words, docIds), `${exportName('Worthäufigkeiten', project.name)}.csv`, 'text/csv;charset=utf-8')}
         >
           <Download size={14} /> {t("CSV")}
         </button>

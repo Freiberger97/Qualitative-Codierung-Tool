@@ -102,8 +102,9 @@ export function CoderChip() {
       className={`coder-chip ${filter ? 'filtered' : ''}`}
       onClick={(e) => open(e.currentTarget)}
       title={
-        (me.name ? `Sie codieren als ${me.name}` : 'Noch kein Name eingetragen') +
-        (filter ? `\nSichtbar: nur ${filter.map((f) => coderName(project, f, me)).join(', ')}` : '\nSichtbar: Codierungen aller Personen')
+        (me.name ? t('Sie codieren als {0}', [me.name]) : t('Noch kein Name eingetragen')) +
+        '\n' +
+        (filter ? t('Sichtbar: nur {0}', [filter.map((f) => coderName(project, f, me)).join(', ')]) : t('Sichtbar: Codierungen aller Personen'))
       }
       aria-label={t("Codierende Person und Sichtbarkeit")}
     >

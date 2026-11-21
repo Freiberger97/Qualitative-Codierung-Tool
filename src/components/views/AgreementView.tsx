@@ -15,7 +15,7 @@ import { useStore, setCoderFilter, showSegment, toast, openProject } from '../..
 import { useProject, codeNumbers } from '../../store/derived';
 import * as A from '../../store/actions';
 import { toCsv } from '../../io/exportCodebook';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { saveProject } from '../../io/persistence';
 import { createSampleProject } from '../../model/sample';
 import { getCoderIdentity } from '../../io/participant';
@@ -151,7 +151,7 @@ export function AgreementView() {
     const t = result.total;
     out.push(['', tr('Gesamt'), t.segments.matchedA, t.segments.totalA, t.segments.matchedB, t.segments.totalB, f(t.segments.percent), f(t.paragraphs.percent), f(t.paragraphs.kappa), f(t.documents.percent), f(t.documents.kappa)]);
     out.push(['', tr('Kappa Segmente (Brennan & Prediger)'), f(t.segments.kappa)]);
-    downloadText(toCsv(out), `Intercoder_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8');
+    downloadText(toCsv(out), `${exportName('Intercoder', project.name)}.csv`, 'text/csv;charset=utf-8');
   };
 
   return (

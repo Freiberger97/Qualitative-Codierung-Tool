@@ -1,5 +1,6 @@
 import type { ID, Segment } from './types';
 import { uid, nowIso } from './ids';
+import { t } from '../i18n';
 
 export interface Paragraph {
   index: number; // 0-basiert
@@ -52,7 +53,7 @@ export function paragraphAt(paras: Paragraph[], offset: number): number {
 export function paragraphLabel(paras: Paragraph[], start: number, end: number): string {
   const a = paragraphAt(paras, start) + 1;
   const b = paragraphAt(paras, Math.max(start, end - 1)) + 1;
-  return a === b ? `Abs. ${a}` : `Abs. ${a}–${b}`;
+  return a === b ? t('Abs. {0}', [a]) : t('Abs. {0}–{1}', [a, b]);
 }
 
 export function paragraphSpan(paras: Paragraph[], start: number, end: number): [number, number] {

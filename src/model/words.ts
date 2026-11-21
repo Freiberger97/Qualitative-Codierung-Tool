@@ -2,6 +2,8 @@ import type { ID, Project } from './types';
 import { buildIndex, getDescendantIds } from './codeTree';
 import { interviewerTester } from './speakers';
 import { maskTimeMarks } from './timecodes';
+import { toCsv } from './csv';
+import { t } from '../i18n';
 
 /** Häufige deutsche Funktionswörter (Stoppwörter) */
 export const GERMAN_STOPWORDS = new Set(
@@ -94,8 +96,8 @@ export function wordFrequencies(project: Project, opts: WordOptions = {}): { wor
 
 export function wordsCsv(project: Project, words: WordCount[], documentIds: ID[]): string {
   const docs = documentIds.map((id) => project.documents[id]).filter(Boolean);
-  const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const head = ['Wort', 'Häufigkeit', 'Dokumente', ...docs.map((d) => esc(d.name))].join(';');
-  const rows = words.map((w) => [esc(w.word), w.count, w.documents, ...docs.map((d) => w.perDocument[d.id] ?? 0)].join(';'));
-  return '﻿' + [head, ...rows].join('\r\n');
+  return toCsv([
+    [t('Wort'), t('Häufigkeit'), t('Dokumente'), ...docs.map((d) => d.name)],
+    ...words.map((w) => [w.word, w.count, w.documents, ...docs.map((d) => w.perDocument[d.id] ?? 0)]),
+  ]);
 }

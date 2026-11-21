@@ -5,7 +5,7 @@ import { useStore, select, toggleCollapsed, setCollapsedAll } from '../../store/
 import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
 import { childrenOf } from '../../model/codeTree';
 import { contrastText } from '../../model/colors';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { openCodeMenu } from '../codes/codeMenu';
 import { t } from '../../i18n';
 
@@ -112,7 +112,7 @@ export function CodeMapView() {
       .replace(/var\(--panel\)/g, '#ffffff')
       .replace(/var\(--text\)/g, '#1b1f24')
       .replace(/var\(--muted\)/g, '#6b7380');
-    downloadText(xml, `Codesystem_${safeFilename(project.name)}.svg`, 'image/svg+xml');
+    downloadText(xml, `${exportName('Codesystem', project.name)}.svg`, 'image/svg+xml');
   };
 
   const allParents = () => codePreorder(project.codes).filter((r) => r.hasChildren).map((r) => r.code.id);

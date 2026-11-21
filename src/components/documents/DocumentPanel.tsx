@@ -99,13 +99,13 @@ async function dropWithHandles(dt: DataTransfer): Promise<{ files: File[]; handl
 export function newDocumentFromText() {
   void openModal<{ name: string; text: string }>((close) => <PasteDocument close={close} />).then((res) => {
     if (!res || !res.text.trim()) return;
-    const [id] = A.addDocuments([{ name: res.name || 'Neues Dokument', text: res.text }]);
+    const [id] = A.addDocuments([{ name: res.name || t('Neues Dokument'), text: res.text }]);
     if (id) openDocument(id);
   });
 }
 
 function PasteDocument({ close }: { close: (v: { name: string; text: string } | null) => void }) {
-  const [name, setName] = useState('Neues Dokument');
+  const [name, setName] = useState(() => t('Neues Dokument'));
   const [text, setText] = useState('');
   return (
     <>

@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** Löst einen Datei-Download im Browser aus. */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -22,6 +24,12 @@ export function safeFilename(name: string): string {
       .replace(/\s+/g, '_')
       .slice(0, 80) || 'export'
   );
+}
+
+/** Dateiname „Bezeichnung_Projekt“ in der Sprache der Oberfläche, ohne Umlaute */
+export function exportName(label: string, projectName: string): string {
+  const plain = t(label).replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss');
+  return `${safeFilename(plain)}_${safeFilename(projectName)}`;
 }
 
 export function dateStamp(): string {

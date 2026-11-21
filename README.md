@@ -62,7 +62,7 @@ Der Service Worker ist nur in der gebauten Version aktiv (`npm run build` und `n
 
 ## Sprache
 
-Die Oberfläche gibt es auf **Deutsch und Englisch**. Beim ersten Start richtet sie sich nach der Browsersprache; umschalten lässt sie sich auf der Startseite oder im Projektmenü (*English (switch language)* bzw. *Deutsch (Sprache wechseln)*). Datum und Zahlen folgen der gewählten Sprache. Projektinhalte wie Codes, Dokumente und Memos werden nicht übersetzt, ebenso wenig das deutsche Beispielprojekt.
+Die Oberfläche gibt es auf **Deutsch und Englisch**. Beim ersten Start richtet sie sich nach der Browsersprache; umschalten lässt sie sich auf der Startseite oder im Projektmenü (*English (switch language)* bzw. *Deutsch (Sprache wechseln)*). Datum und Zahlen folgen der gewählten Sprache, ebenso Exporte (Spaltenköpfe, Überschriften, Dateinamen; CSV mit Semikolon für deutsches bzw. Komma für englisches Excel). Projektinhalte wie Codes, Dokumente und Memos werden nicht übersetzt, ebenso wenig das deutsche Beispielprojekt.
 
 Technisch dient der deutsche Text als Schlüssel (`t('Code löschen')`), die englischen Texte stehen in `src/i18n/en.json`. `npm run i18n:check` meldet Oberflächentexte ohne `t()` und fehlende Übersetzungen; ein Unit-Test schlägt fehl, wenn eine Übersetzung fehlt. Weitere Sprachen brauchen nur einen weiteren Katalog.
 

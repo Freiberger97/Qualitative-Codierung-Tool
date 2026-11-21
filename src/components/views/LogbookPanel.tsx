@@ -6,7 +6,7 @@ import { useProject } from '../../store/derived';
 import * as A from '../../store/actions';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { CoderBadge } from '../collab/CoderMenu';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { t, locale, getLang } from '../../i18n';
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -16,7 +16,7 @@ export function sortedLog(project: Project): LogEntry[] {
 }
 
 function logMarkdown(project: Project, entries: LogEntry[]): string {
-  const lines = [`# Projektlogbuch: ${project.name}`, ''];
+  const lines = [`# ${t('Projektlogbuch: {0}', [project.name])}`, ''];
   for (const e of [...entries].reverse()) {
     lines.push(`## ${fmtDate(e.date)} · ${t(e.category)}${e.authorId ? ` · ${coderName(project, e.authorId)}` : ''}`, '', e.text.trim(), '');
   }
@@ -71,10 +71,10 @@ export function LogbookPanel() {
             <Search size={14} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Logbuch durchsuchen …")} />
           </div>
-          <button className="small" disabled={!entries.length} onClick={() => downloadText(logMarkdown(project, entries), `Logbuch_${safeFilename(project.name)}.md`, 'text/markdown;charset=utf-8')}>
+          <button className="small" disabled={!entries.length} onClick={() => downloadText(logMarkdown(project, entries), `${exportName('Logbuch', project.name)}.md`, 'text/markdown;charset=utf-8')}>
             <Download size={14} /> {t("Markdown")}
           </button>
-          <button className="small" disabled={!entries.length} onClick={() => downloadText(logHtml(project, entries), `Logbuch_${safeFilename(project.name)}.doc`, 'application/msword')}>
+          <button className="small" disabled={!entries.length} onClick={() => downloadText(logHtml(project, entries), `${exportName('Logbuch', project.name)}.doc`, 'application/msword')}>
             <Download size={14} /> {t("Word")}
           </button>
         </div>

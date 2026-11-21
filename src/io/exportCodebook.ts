@@ -6,6 +6,12 @@ import { toOutlineText, type OutlineSource } from '../model/outline';
 import { coderName } from '../model/coders';
 import { getSummary } from '../model/summaries';
 import { findTimeMarks, formatClock, readableRange, segmentTimeRange } from '../model/timecodes';
+import { t, getLang, locale } from '../i18n';
+import { toCsv } from '../model/csv';
+
+/** Sprache und Datum der Exporte folgen der Oberfläche */
+const htmlLang = () => getLang();
+const today = () => new Date().toLocaleDateString(locale());
 
 /** Aufnahmezeit eines Segments als Text („1:23–1:40“), leer ohne Zeitmarken */
 function segTime(text: string, start: number, end: number): { from: string; to: string } | null {
@@ -25,30 +31,26 @@ function para(s: string): string {
   return escHtml(s.trim()).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
 }
 
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-export function toCsv(rows: (string | number)[][]): string {
-  // BOM + Semikolon für deutsches Excel
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
-}
+export { toCsv };
 
 export function codebookMarkdown(project: Project): string {
   const idx = buildIndex(project.codes);
   const freq = codeFrequencies(project, idx);
-  const lines: string[] = [`# Codierleitfaden: ${project.name}`, ''];
+  const lines: string[] = [`# ${t('Codierleitfaden: {0}', [project.name])}`, ''];
   if (project.memo.trim()) lines.push(project.memo.trim(), '');
   for (const r of preorder(project.codes, idx)) {
     const c = r.code;
     const h = '#'.repeat(Math.min(6, r.depth + 2));
     lines.push(`${h} ${r.number} ${c.name}`, '');
-    if (c.description.trim()) lines.push(`**Definition:** ${c.description.trim()}`, '');
-    if (c.anchorExamples.trim()) lines.push(`**Ankerbeispiel(e):**`, '', ...c.anchorExamples.trim().split('\n').map((l) => `> ${l}`), '');
-    if (c.codingRules.trim()) lines.push(`**Kodierregeln:** ${c.codingRules.trim()}`, '');
+    if (c.description.trim()) lines.push(`**${t('Definition')}:** ${c.description.trim()}`, '');
+    if (c.anchorExamples.trim()) lines.push(`**${t('Ankerbeispiel(e)')}:**`, '', ...c.anchorExamples.trim().split('\n').map((l) => `> ${l}`), '');
+    if (c.codingRules.trim()) lines.push(`**${t('Kodierregeln')}:** ${c.codingRules.trim()}`, '');
     const f = freq.get(c.id);
-    if (f) lines.push(`*Codierte Segmente: ${f.own}${r.hasChildren ? ` (inkl. Subcodes: ${f.total})` : ''} · Dokumente: ${f.docsTotal}*`, '');
+    if (f)
+      lines.push(
+        `*${r.hasChildren ? t('Codierte Segmente: {0} (inkl. Subcodes: {1}) · Dokumente: {2}', [f.own, f.total, f.docsTotal]) : t('Codierte Segmente: {0} · Dokumente: {1}', [f.own, f.docsTotal])}*`,
+        '',
+      );
   }
   return lines.join('\n');
 }
@@ -79,12 +81,12 @@ export function codebookHtml(project: Project, opts: CodebookHtmlOptions = {}): 
     .join('\n');
   const wordHead = opts.forWord
     ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">`
-    : '<html lang="de">';
+    : `<html lang="${htmlLang()}">`;
   return `<!doctype html>
 ${wordHead}
 <head>
 <meta charset="utf-8">
-<title>Codierleitfaden – ${escHtml(project.name)}</title>
+<title>${escHtml(t('Codierleitfaden – {0}', [project.name]))}</title>
 <style>
   @page { size: A4 landscape; margin: 1.5cm; }
   body { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1b1f24; margin: 24px; }
@@ -102,11 +104,11 @@ ${wordHead}
 </style>
 </head>
 <body>
-<h1>Codierleitfaden</h1>
-<p class="meta">${escHtml(project.name)} · ${Object.keys(project.codes).length} Kategorien · Stand ${new Date().toLocaleDateString('de-DE')}</p>
+<h1>${escHtml(t('Codierleitfaden'))}</h1>
+<p class="meta">${escHtml(t('{0} · {1} Kategorien · Stand {2}', [project.name, Object.keys(project.codes).length, today()]))}</p>
 ${project.memo.trim() ? `<p>${para(project.memo)}</p>` : ''}
 <table>
-<thead><tr><th>Nr.</th><th>Kategorie</th><th>Definition</th><th>Ankerbeispiel(e)</th><th>Kodierregeln / Abgrenzung</th>${opts.includeMemos ? '<th>Memo</th>' : ''}<th>n</th></tr></thead>
+<thead><tr><th>${t('Nr.')}</th><th>${t('Kategorie')}</th><th>${t('Definition')}</th><th>${t('Ankerbeispiel(e)')}</th><th>${t('Kodierregeln / Abgrenzung')}</th>${opts.includeMemos ? `<th>${t('Memo')}</th>` : ''}<th>n</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
@@ -119,7 +121,7 @@ export function codebookCsv(project: Project): string {
   const idx = buildIndex(project.codes);
   const freq = codeFrequencies(project, idx);
   const rows: (string | number)[][] = [
-    ['Nr', 'Ebene', 'Code', 'Pfad', 'Definition', 'Ankerbeispiele', 'Kodierregeln', 'Memo', 'Farbe', 'Segmente', 'Segmente inkl. Subcodes', 'Dokumente'],
+    [t('Nr'), t('Ebene'), t('Code'), t('Pfad'), t('Definition'), t('Ankerbeispiele'), t('Kodierregeln'), t('Memo'), t('Farbe'), t('Segmente'), t('Segmente inkl. Subcodes'), t('Dokumente')],
   ];
   for (const r of preorder(project.codes, idx)) {
     const c = r.code;
@@ -155,7 +157,9 @@ export function codebookOutline(project: Project, withDescription = false): stri
 
 export function segmentsCsv(project: Project, segments: Segment[]): string {
   const paraCache = new Map<ID, ReturnType<typeof splitParagraphs>>();
-  const rows: (string | number)[][] = [['Dokument', 'Fundstelle', 'Code', 'Codepfad', 'Segment', 'Kommentar', 'Gewicht', 'Codiert von', 'Anfang', 'Ende', 'Aufnahme von', 'Aufnahme bis']];
+  const rows: (string | number)[][] = [
+    [t('Dokument'), t('Fundstelle'), t('Code'), t('Codepfad'), t('Segment'), t('Kommentar'), t('Gewicht'), t('Codiert von'), t('Anfang'), t('Ende'), t('Aufnahme von'), t('Aufnahme bis')],
+  ];
   for (const s of segments) {
     const d = project.documents[s.documentId];
     const c = project.codes[s.codeId];
@@ -190,20 +194,20 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
       let paras = paraCache.get(d.id);
       if (!paras) paraCache.set(d.id, (paras = splitParagraphs(d.text)));
       const time = segTime(d.text, s.start, s.end);
-      const timeLabel = time ? ` · Aufnahme ${time.from}${time.to ? `–${time.to}` : ''}` : '';
+      const timeLabel = time ? ` · ${t('Aufnahme {0}', [`${time.from}${time.to ? `–${time.to}` : ''}`])}` : '';
       return `<div class="seg" style="border-left-color:${c.color}">
-  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${timeLabel}${s.weight !== undefined ? ` · Gewicht ${s.weight}` : ''}</div>
+  <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${timeLabel}${s.weight !== undefined ? ` · ${t('Gewicht {0}', [s.weight])}` : ''}</div>
   <div class="txt">${para(readableRange(d.text, s.start, s.end))}</div>
-  ${s.comment.trim() ? `<div class="cmt">Kommentar: ${para(s.comment)}</div>` : ''}
+  ${s.comment.trim() ? `<div class="cmt">${t('Kommentar')}: ${para(s.comment)}</div>` : ''}
 </div>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${escHtml(title)}</title>
+  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8"><title>${escHtml(title)}</title>
 <style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;margin:24px;color:#1b1f24}
 h1{font-size:16pt} .seg{border-left:4px solid #999;padding:6px 10px;margin:0 0 12px;page-break-inside:avoid}
 .src{font-size:9pt;color:#555;margin-bottom:4px}.txt{white-space:normal}.cmt{font-size:9.5pt;color:#555;margin-top:4px;font-style:italic}
-</style></head><body><h1>${escHtml(title)}</h1><p>${segments.length} Segmente · ${escHtml(project.name)} · ${new Date().toLocaleDateString('de-DE')}</p>
+</style></head><body><h1>${escHtml(title)}</h1><p>${escHtml(t('{0} Segmente · {1} · {2}', [segments.length, project.name, today()]))}</p>
 ${items}
 </body></html>`;
 }
@@ -223,10 +227,10 @@ export interface SummaryTableOptions {
 
 function summaryHeader(project: Project, o: SummaryTableOptions): string[] {
   return [
-    'Fall',
+    t('Fall'),
     ...(o.withVariables ? project.variableNames : []),
     ...o.codeIds.map((id) => getPath(project.codes, id, ' > ')),
-    ...(o.withCase ? ['Fall gesamt'] : []),
+    ...(o.withCase ? [t('Fall gesamt')] : []),
   ];
 }
 
@@ -261,14 +265,14 @@ export function summaryTableHtml(project: Project, o: SummaryTableOptions): stri
       return `<tr>${cells.join('')}</tr>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Themenmatrix – ${escHtml(project.name)}</title>
+  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8"><title>${escHtml(t('Themenmatrix – {0}', [project.name]))}</title>
 <style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;margin:24px;color:#1b1f24}
 h1{font-size:16pt} table{border-collapse:collapse;width:100%} th,td{border:1px solid #c8ced6;padding:6px 8px;vertical-align:top;text-align:left}
 thead th{background:#eef1f5} tbody th{background:#f7f8fa;white-space:nowrap} p{margin:0 0 4px}
 @page{size:landscape}
-</style></head><body><h1>Themenmatrix: ${escHtml(project.name)}</h1>
-<p>Fallbezogene thematische Zusammenfassungen · ${new Date().toLocaleDateString('de-DE')}</p>
+</style></head><body><h1>${escHtml(t('Themenmatrix: {0}', [project.name]))}</h1>
+<p>${escHtml(t('Fallbezogene thematische Zusammenfassungen · {0}', [today()]))}</p>
 <table><thead><tr>${head}</tr></thead><tbody>
 ${body}
 </tbody></table></body></html>`;

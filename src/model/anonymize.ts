@@ -1,4 +1,6 @@
 import type { ID, Project } from './types';
+import { toCsv } from './csv';
+import { t as tr } from '../i18n';
 
 /**
  * Anonymisierung / Pseudonymisierung: Namen, Orte, Kontaktdaten usw. werden
@@ -226,10 +228,10 @@ export function suggestReplacements(project: Project, existing: Replacement[] = 
 
 /** Zuordnungsliste als CSV (getrennt vom Projekt aufbewahren!). */
 export function mappingCsv(rules: Replacement[], counts?: number[]): string {
-  const esc = (s: string) => (/[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const rows = [['Original', 'Pseudonym', 'Treffer', 'Regulärer Ausdruck'].join(';')];
-  rules.forEach((r, i) => rows.push([esc(r.find), esc(r.replace), String(counts?.[i] ?? ''), r.regex ? 'ja' : ''].join(';')));
-  return '﻿' + rows.join('\r\n');
+  return toCsv([
+    [tr('Original'), tr('Pseudonym'), tr('Treffer'), tr('Regulärer Ausdruck')],
+    ...rules.map((r, i) => [r.find, r.replace, String(counts?.[i] ?? ''), r.regex ? tr('ja') : '']),
+  ]);
 }
 
 /** Liest eine Zuordnungsliste (CSV mit ; , oder Tab) wieder ein. */
@@ -262,5 +264,5 @@ export function parseMappingCsv(text: string): Replacement[] {
   if (cell || row.length) rows.push([...row, cell]);
   const body = rows.filter((r) => r.some((c) => c.trim()));
   if (body[0] && /original/i.test(body[0][0])) body.shift();
-  return body.filter((r) => r[0]?.trim()).map((r) => ({ find: r[0].trim(), replace: r[1] ?? '', regex: /^ja$/i.test(r[3] ?? '') }));
+  return body.filter((r) => r[0]?.trim()).map((r) => ({ find: r[0].trim(), replace: r[1] ?? '', regex: /^(ja|yes)$/i.test((r[3] ?? '').trim()) }));
 }

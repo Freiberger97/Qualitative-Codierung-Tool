@@ -11,7 +11,7 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import * as A from '../../store/actions';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { summaryTableCsv, summaryTableHtml } from '../../io/exportCodebook';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { WeightBadge } from '../common/WeightInput';
@@ -111,7 +111,7 @@ export function ThemesView() {
   };
 
   const exportOpts = (withVariables: boolean) => ({ documentIds: docIds, codeIds: columns, withCase: prefs.withCase, withVariables });
-  const fileBase = `Themenmatrix_${safeFilename(project.name)}`;
+  const fileBase = exportName('Themenmatrix', project.name);
   const exportMenu = (el: HTMLElement) =>
     openMenuAt(
       el,

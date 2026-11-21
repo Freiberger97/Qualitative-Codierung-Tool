@@ -6,7 +6,7 @@ import { allDocumentsOrdered, sortedGroups, sortedDocuments } from '../../model/
 import { useStore, setRetrieval, setView, select } from '../../store/store';
 import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
-import { downloadText, safeFilename } from '../../io/download';
+import { downloadText, exportName } from '../../io/download';
 import { withAlpha } from '../../model/colors';
 import { t as tr } from '../../i18n';
 
@@ -98,10 +98,10 @@ export function MatrixView() {
   const fmt = (v: number) => (valueMode === 'rowPct' || valueMode === 'colPct' ? `${v.toFixed(0)} %` : valueMode === 'binary' ? (v ? '✓' : '') : String(v));
 
   const exportCsv = () => {
-    const out: (string | number)[][] = [['Code', ...columns.map((c) => c.label), 'Gesamt']];
+    const out: (string | number)[][] = [[tr('Code'), ...columns.map((c) => c.label), tr('Gesamt')]];
     rows.forEach((r, i) => out.push([`${'  '.repeat(r.depth)}${r.code.name}`, ...columns.map((_, j) => fmt(value(i, j))), rowTotals[i]]));
-    out.push(['Gesamt', ...colTotals, colTotals.reduce((a, b) => a + b, 0)]);
-    downloadText(toCsv(out), `Code-Matrix_${safeFilename(project.name)}.csv`, 'text/csv;charset=utf-8');
+    out.push([tr('Gesamt'), ...colTotals, colTotals.reduce((a, b) => a + b, 0)]);
+    downloadText(toCsv(out), `${exportName('Code-Matrix', project.name)}.csv`, 'text/csv;charset=utf-8');
   };
 
   const openCell = (codeId: ID, docIds: ID[]) => {
