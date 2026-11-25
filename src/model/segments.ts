@@ -244,6 +244,35 @@ export function clipText(text: string, max = 160): string {
 }
 
 /**
+ * Ordnet ein Segment einem anderen Code zu. Gewicht, Kommentar und die Felder der
+ * zusammenfassenden Inhaltsanalyse bleiben erhalten. Berührt oder überlappt das
+ * Segment eine Codierung derselben Person mit dem Zielcode, werden beide vereinigt.
+ * Gibt die ID des Ergebnis-Segments zurück.
+ */
+export function recodeSegment(segments: Record<ID, Segment>, id: ID, codeId: ID): ID | null {
+  const s = segments[id];
+  if (!s) return null;
+  if (s.codeId === codeId) return id;
+  const clash = Object.values(segments).some(
+    (o) => o.id !== id && o.documentId === s.documentId && o.codeId === codeId && (o.coderId ?? '') === (s.coderId ?? '') && touchesOrOverlaps(o, s),
+  );
+  if (!clash) {
+    s.codeId = codeId;
+    return id;
+  }
+  const old = { ...s };
+  delete segments[id];
+  const merged = addSegment(segments, old.documentId, codeId, old.start, old.end, old.comment, old.coderId);
+  if (merged) {
+    const k = segments[merged];
+    const w = maxWeight(k.weight, old.weight);
+    if (w !== undefined) k.weight = w;
+    joinAnalysis(k, old);
+  }
+  return merged;
+}
+
+/**
  * Passt Segmentpositionen an, wenn der Dokumenttext bearbeitet wurde.
  * Ermittelt den geänderten Bereich über gemeinsames Präfix/Suffix.
  * Gibt die Anzahl entfernter (leer gewordener) Segmente zurück.

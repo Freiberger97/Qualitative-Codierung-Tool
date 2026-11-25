@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
-import { ListChecks, Download, Search, Crosshair, Trash2, FileText, Copy, MessageSquareText, X, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ListChecks, Download, Search, Crosshair, Trash2, FileText, Copy, MessageSquareText, X, Plus, Split } from 'lucide-react';
 import { runCodeQuery, MODE_LABELS, type QueryMode, type VarCondition, type VarOp } from '../../model/query';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
 import type { ID, Segment } from '../../model/types';
-import { getDescendantIds, getPath } from '../../model/codeTree';
+import { getChildren, getDescendantIds, getPath } from '../../model/codeTree';
+import { promptDialog } from '../common/modal';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered, sortedGroups, sortedDocuments } from '../../model/projectOps';
 import { useStore, setRetrieval, select, showSegment, toast } from '../../store/store';
@@ -28,6 +29,11 @@ export function RetrievalView() {
   const selection = useStore((s) => s.selection);
   const [groupBy, setGroupBy] = useState<GroupBy>('code');
   const [codeQuery, setCodeQuery] = useState('');
+  // Ausdifferenzieren: Segmente einer Kategorie auf ihre Subcodes verteilen
+  const [splitOn, setSplitOn] = useState(false);
+  const splitParent = filter.codeIds.length === 1 && project.codes[filter.codeIds[0]] ? filter.codeIds[0] : null;
+  const split = splitOn && !!splitParent;
+  const order: GroupBy = split ? 'document' : groupBy; // beim Verteilen bleibt die Reihenfolge stehen
 
   const docsOrdered = useMemo(() => allDocumentsOrdered(project), [project]);
   const docOrder = useMemo(() => new Map(docsOrdered.map((d, i) => [d.id, i])), [docsOrdered]);
@@ -65,8 +71,47 @@ export function RetrievalView() {
     const byDoc = (a: Segment, b: Segment) => (docOrder.get(a.documentId) ?? 0) - (docOrder.get(b.documentId) ?? 0) || a.start - b.start;
     const byCode = (a: Segment, b: Segment) => (codeOrder.get(a.codeId) ?? 0) - (codeOrder.get(b.codeId) ?? 0) || byDoc(a, b);
     const byWeight = (a: Segment, b: Segment) => (b.weight ?? -1) - (a.weight ?? -1) || byCode(a, b);
-    return list.sort(groupBy === 'code' ? byCode : groupBy === 'weight' ? byWeight : byDoc);
-  }, [project, filter, groupBy, docOrder, codeOrder]);
+    return list.sort(order === 'code' ? byCode : order === 'weight' ? byWeight : byDoc);
+  }, [project, filter, order, docOrder, codeOrder]);
+
+  const subcodes = useMemo(() => (splitParent ? getChildren(project.codes, splitParent) : []), [project.codes, splitParent]);
+  const openCount = split ? results.filter((x) => x.codeId === splitParent).length : 0;
+  /** Segment einem Subcode zuordnen (erneuter Klick auf den aktiven Subcode: zurück in die Oberkategorie) */
+  const assign = (seg: Segment, codeId: ID, advance: boolean) => {
+    const target = seg.codeId === codeId ? splitParent! : codeId;
+    // vor der Änderung bestimmen, wohin es weitergeht: das nächste noch nicht verteilte Segment
+    const at = results.findIndex((x) => x.id === seg.id);
+    const next = advance ? (results.slice(at + 1).find((x) => x.codeId === splitParent) ?? results.slice(0, at).find((x) => x.codeId === splitParent)) : undefined;
+    const newId = A.recodeSegmentTo(seg.id, target);
+    const focusId = next?.id ?? newId;
+    if (focusId) {
+      select({ kind: 'segment', id: focusId });
+      requestAnimationFrame(() => document.querySelector(`[data-seg="${focusId}"]`)?.scrollIntoView({ block: 'nearest' }));
+    }
+  };
+  const newSubcode = async (seg: Segment) => {
+    const name = await promptDialog({ title: tr("Neuer Subcode von „{0}“", [project.codes[splitParent!].name]), label: tr("Name des Subcodes") });
+    if (!name) return;
+    const id = A.createCode({ parentId: splitParent, name, edit: false });
+    if (id) assign(seg, id, false);
+  };
+  // Ziffern 1–9 ordnen das ausgewählte Segment zu und springen zum nächsten offenen
+  useEffect(() => {
+    if (!split) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"], .modal, .menu')) return;
+      const sel = useStore.getState().selection;
+      const seg = sel?.kind === 'segment' ? results.find((x) => x.id === sel.id) : undefined;
+      const code = subcodes[Number(e.key) - 1];
+      if (!seg || !code) return;
+      e.preventDefault();
+      assign(seg, code.id, true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [split, results, subcodes, splitParent]);
 
   const paraCache = useMemo(() => new Map<ID, ReturnType<typeof splitParagraphs>>(), [project.documents]);
   const parasOf = (docId: ID) => {
@@ -361,14 +406,27 @@ export function RetrievalView() {
                 </button>
               )}
             </div>
+            {splitParent && (
+              <button
+                className={`small ${split ? 'toggled-btn' : ''}`}
+                aria-pressed={split}
+                onClick={() => {
+                  if (!splitOn) setRetrieval({ includeSubcodes: true, mode: 'any', excludeCodeIds: [] });
+                  setSplitOn(!splitOn);
+                }}
+                title={tr("Segmente dieser Kategorie mit einem Klick (oder den Ziffern 1–9) auf ihre Subcodes verteilen")}
+              >
+                <Split size={14} /> {tr("Ausdifferenzieren")}
+              </button>
+            )}
             <div className="segmented">
-              <button className={groupBy === 'code' ? 'active' : ''} onClick={() => setGroupBy('code')}>
+              <button className={order === 'code' ? 'active' : ''} disabled={split} onClick={() => setGroupBy('code')}>
                 {tr("nach Code")}
               </button>
-              <button className={groupBy === 'document' ? 'active' : ''} onClick={() => setGroupBy('document')}>
+              <button className={order === 'document' ? 'active' : ''} disabled={split} onClick={() => setGroupBy('document')}>
                 {tr("nach Dokument")}
               </button>
-              <button className={groupBy === 'weight' ? 'active' : ''} onClick={() => setGroupBy('weight')} title={tr("Höchstes Gewicht zuerst")}>
+              <button className={order === 'weight' ? 'active' : ''} disabled={split} onClick={() => setGroupBy('weight')} title={tr("Höchstes Gewicht zuerst")}>
                 {tr("nach Gewicht")}
               </button>
             </div>
@@ -377,6 +435,20 @@ export function RetrievalView() {
             </button>
           </div>
         </div>
+        {split && (
+          <div className="filter-banner split-banner" role="status">
+            <Split size={14} />
+            <span>
+              {tr("Ausdifferenzieren von „{0}“: {1} von {2} Segmenten liegen noch direkt in der Kategorie.", [project.codes[splitParent!].name, openCount, results.length])}{' '}
+              {subcodes.length
+                ? tr("Subcode anklicken – oder Segment auswählen und die Ziffer des Subcodes drücken.")
+                : tr("Noch keine Subcodes: Legen Sie beim ersten Segment einen an.")}
+            </span>
+            <button className="link small" onClick={() => setSplitOn(false)}>
+              {tr("Beenden")}
+            </button>
+          </div>
+        )}
         <div className="view-scroll" tabIndex={0}>
           {filter.codeIds.length === 0 ? (
             <div className="view-empty">
@@ -395,15 +467,15 @@ export function RetrievalView() {
               {results.map((s) => {
                 const d = project.documents[s.documentId];
                 const c = project.codes[s.codeId];
-                const groupKey = groupBy === 'code' ? s.codeId : groupBy === 'document' ? s.documentId : `w${s.weight ?? '-'}`;
+                const groupKey = order === 'code' ? s.codeId : order === 'document' ? s.documentId : `w${s.weight ?? '-'}`;
                 const header =
                   groupKey !== lastGroup ? (
                     <h3 className="seg-group" key={`h-${groupKey}`}>
-                      {groupBy === 'code' ? (
+                      {order === 'code' ? (
                         <>
                           <span className="swatch" style={{ background: c.color }} /> {getPath(project.codes, c.id)}
                         </>
-                      ) : groupBy === 'weight' ? (
+                      ) : order === 'weight' ? (
                         <>{s.weight === undefined ? tr("Ohne Gewicht") : tr("Gewicht {0}", [s.weight])}</>
                       ) : (
                         <>
@@ -418,12 +490,13 @@ export function RetrievalView() {
                   <div key={s.id}>
                     {header}
                     <article
-                      className={`seg-card ${isSel ? 'selected' : ''}`}
+                      className={`seg-card ${isSel ? 'selected' : ''} ${split && s.codeId === splitParent ? 'split-open' : ''}`}
                       style={{ borderLeftColor: c.color }}
+                      data-seg={s.id}
                       onClick={() => select({ kind: 'segment', id: s.id })}
                     >
                       <div className="seg-meta">
-                        {groupBy !== 'code' && (
+                        {order !== 'code' && (
                           <span className="seg-code">
                             <span className="swatch" style={{ background: c.color }} /> {c.name}
                           </span>
@@ -432,7 +505,7 @@ export function RetrievalView() {
                           {d.name}, {paragraphLabel(parasOf(d.id), s.start, s.end)}
                         </span>
                         {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}
-                        {groupBy !== 'weight' && <WeightBadge weight={s.weight} />}
+                        {order !== 'weight' && <WeightBadge weight={s.weight} />}
                         <SegTime docText={d.text} start={s.start} end={s.end} segmentId={s.id} hasMedia={!!d.media} />
                         <span className="seg-actions">
                           <button
@@ -461,6 +534,35 @@ export function RetrievalView() {
                       {s.comment.trim() && (
                         <div className="seg-comment">
                           <MessageSquareText size={12} /> {s.comment}
+                        </div>
+                      )}
+                      {split && (s.codeId === splitParent || subcodes.some((k) => k.id === s.codeId)) && (
+                        <div className="split-chips" role="group" aria-label={tr("Subcode zuordnen")}>
+                          {subcodes.map((k, i) => (
+                            <button
+                              key={k.id}
+                              className={`split-chip ${s.codeId === k.id ? 'active' : ''}`}
+                              aria-pressed={s.codeId === k.id}
+                              title={s.codeId === k.id ? tr("Zurück in „{0}“", [project.codes[splitParent!].name]) : k.description.trim() || k.name}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                assign(s, k.id, false);
+                              }}
+                            >
+                              {i < 9 && <kbd>{i + 1}</kbd>}
+                              <span className="swatch" style={{ background: k.color }} />
+                              {k.name}
+                            </button>
+                          ))}
+                          <button
+                            className="split-chip new"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void newSubcode(s);
+                            }}
+                          >
+                            <Plus size={12} /> {tr("Neuer Subcode …")}
+                          </button>
                         </div>
                       )}
                     </article>

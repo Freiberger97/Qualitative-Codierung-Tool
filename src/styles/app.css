@@ -4252,3 +4252,46 @@ button.seg-time-badge {
     color: #6fcf97;
   }
 }
+
+/* ---------------- Ausdifferenzieren (Segmente auf Subcodes verteilen) ---------------- */
+.split-banner {
+  gap: 8px;
+}
+.split-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+.split-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+}
+.split-chip kbd {
+  font-size: 10.5px;
+  padding: 0 4px;
+}
+.split-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.split-chip.new {
+  border-style: dashed;
+  color: var(--muted);
+}
+.seg-card.split-open {
+  box-shadow: inset 0 0 0 1px var(--border);
+}

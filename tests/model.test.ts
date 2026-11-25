@@ -319,3 +319,30 @@ describe('Textbearbeitung', () => {
     expect(shorter.slice(segs[b].start, segs[b].end)).toBe('mehr.');
   });
 });
+
+describe('Segment umcodieren', () => {
+  it('behält Gewicht, Kommentar und Analysefelder; vereinigt mit berührender Codierung des Zielcodes', async () => {
+    const { recodeSegment, makeSegment } = await import('../src/model/segments');
+    const segs: Record<string, import('../src/model/types').Segment> = {};
+    const a = makeSegment('d', 'eltern', 10, 20, 'wichtig', 'ich');
+    a.weight = 80;
+    a.paraphrase = 'P';
+    segs[a.id] = a;
+    // freier Zielcode: nur der Code wechselt, die ID bleibt
+    expect(recodeSegment(segs, a.id, 'kind')).toBe(a.id);
+    expect(segs[a.id]).toMatchObject({ codeId: 'kind', weight: 80, comment: 'wichtig', paraphrase: 'P', start: 10, end: 20 });
+    // eine andere Person hat dieselbe Stelle mit dem Zielcode codiert: bleibt getrennt
+    const other = makeSegment('d', 'kind2', 15, 30, '', 'andere');
+    segs[other.id] = other;
+    expect(recodeSegment(segs, a.id, 'kind2')).toBe(a.id);
+    expect(Object.keys(segs)).toHaveLength(2);
+    // eigene überlappende Codierung mit dem Zielcode: vereinigen, Gewicht und Kommentar bleiben
+    const mine = makeSegment('d', 'ziel', 18, 40, 'zweiter', 'ich');
+    segs[mine.id] = mine;
+    const merged = recodeSegment(segs, a.id, 'ziel')!;
+    expect(segs[merged]).toMatchObject({ codeId: 'ziel', start: 10, end: 40, weight: 80, paraphrase: 'P' });
+    expect(segs[merged].comment).toContain('wichtig');
+    expect(segs[merged].comment).toContain('zweiter');
+    expect(Object.values(segs).filter((s) => s.coderId === 'ich')).toHaveLength(1);
+  });
+});

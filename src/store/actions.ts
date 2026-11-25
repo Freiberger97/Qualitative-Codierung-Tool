@@ -5,7 +5,7 @@ import { ensureCoder, UNASSIGNED } from '../model/coders';
 import { getCoderIdentity, setParticipantName } from '../io/participant';
 import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
-import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, splitParagraphs, trimRange } from '../model/segments';
+import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
@@ -400,13 +400,20 @@ export async function changeSegmentCode(id: ID) {
   if (!seg) return;
   const target = await pickCode({ title: t("Code des Segments ändern"), excludeIds: [seg.codeId], confirmLabel: t("Ändern") });
   if (!target || target === ROOT_CHOICE) return;
+  const newId = recodeSegmentTo(id, target);
+  if (newId) select({ kind: 'segment', id: newId });
+}
+
+/** Ordnet ein Segment ohne Rückfrage einem anderen Code zu; Gewicht, Kommentar und Analysefelder bleiben erhalten. */
+export function recodeSegmentTo(id: ID, codeId: ID): ID | null {
+  const p0 = project();
+  if (!p0.segments[id] || !p0.codes[codeId]) return null;
   let newId: ID | null = null;
   update(t("Segment umcodiert"), (p) => {
-    const s = p.segments[id];
-    delete p.segments[id];
-    newId = addSegment(p.segments, s.documentId, target, s.start, s.end, s.comment, s.coderId);
+    newId = recodeSegment(p.segments, id, codeId);
   });
-  if (newId) select({ kind: 'segment', id: newId });
+  pushRecentCode(codeId);
+  return newId;
 }
 
 export function setSegmentComment(id: ID, comment: string) {

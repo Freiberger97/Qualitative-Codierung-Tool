@@ -136,6 +136,10 @@ Weitere Funktionen:
 - **Abdeckung:** Neben der Wortzahl steht, wie viel Prozent der zu codierenden Absätze mindestens eine Codierung tragen; im Detailbereich des Dokuments als Balken.
 - **Fertig codiert:** Mit dem Haken über dem Text (oder im Dokumentmenü bzw. Detailbereich) markieren Sie ein Dokument als von Ihnen fertig codiert. Die Dokumentliste zeigt den Haken und zählt mit (✓ 3/12). Die Markierung gilt je Person und wird mit dem Team abgeglichen, sodass sichtbar ist, wer womit fertig ist – auch beim unabhängigen Codieren.
 
+### Kategorien ausdifferenzieren
+
+Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *Segmente* genau eine Kategorie auswählen und **Ausdifferenzieren** einschalten. Unter jedem Segment erscheinen die Subcodes als Knöpfe – ein Klick ordnet das Segment zu, ein zweiter legt es zurück. Schneller per Tastatur: Segment auswählen, Ziffer `1`–`9` des Subcodes drücken; die Auswahl springt zum nächsten noch nicht verteilten Segment. *Neuer Subcode …* legt einen an und ordnet gleich zu. Eine Zeile zeigt, wie viele Segmente noch direkt in der Kategorie liegen; die Reihenfolge bleibt während des Verteilens stehen. Gewicht, Kommentar und Paraphrasen eines Segments bleiben beim Umcodieren erhalten (auch bei *Anderem Code zuordnen*).
+
 ### Codierleitfaden (Codebuch)
 
 - Jeder Code hat **Definition**, **Ankerbeispiele**, **Kodierregeln/Abgrenzung** und ein **Memo**.
