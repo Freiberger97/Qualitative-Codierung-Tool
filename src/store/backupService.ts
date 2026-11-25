@@ -14,6 +14,7 @@ import {
 } from '../io/fileBackup';
 import { loadUiPref, saveUiPref, saveProject } from '../io/persistence';
 import { uid } from '../model/ids';
+import { restoreKeepingNewer } from '../model/merge';
 import { t, locale } from '../i18n';
 
 /**
@@ -172,7 +173,12 @@ export async function backupNow() {
   if (info) toast(t("Sicherungspunkt angelegt"), 'success');
 }
 
-export async function restoreBackup(key: string) {
+/**
+ * Stellt einen Sicherungspunkt wieder her. `keepNewer` (für geteilte Projekte): Was seit der
+ * Sicherung neu hinzugekommen ist – auch von anderen –, bleibt erhalten; sonst würde es beim
+ * nächsten Abgleich bei allen gelöscht.
+ */
+export async function restoreBackup(key: string, opts: { keepNewer?: boolean } = {}) {
   const backup = await loadBackup(key);
   if (!backup) {
     toast(t("Sicherung nicht gefunden"), 'error');
@@ -181,7 +187,8 @@ export async function restoreBackup(key: string) {
   // aktuellen Stand vorher sichern
   await runBackup('before-restore', true);
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
-  replaceProject(t("Sicherung vom {0} wiederhergestellt", [time]), backup);
+  const current = currentProject();
+  replaceProject(t("Sicherung vom {0} wiederhergestellt", [time]), opts.keepNewer && current ? restoreKeepingNewer(current, backup) : backup);
   toast(t("Sicherung vom {0} wiederhergestellt", [time]), 'success', { undo: true });
 }
 
@@ -191,6 +198,12 @@ export async function openBackupAsCopy(key: string) {
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   backup.id = uid();
   backup.name = `${backup.name} (Sicherung ${time})`;
+  // die Kopie erbt die heutige Verschlüsselung (eine Sicherung von vor dem Einschalten wäre sonst offen)
+  const current = currentProject();
+  if (current) {
+    backup.encryption = current.encryption;
+    backup.encryptionOff = current.encryptionOff;
+  }
   await saveProject(backup);
   openProject(backup);
   toast(t("Sicherung als eigenes Projekt geöffnet"), 'success');

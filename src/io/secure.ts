@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { decryptEnvelope, encryptText, LockedError, parseEnvelope } from './crypto';
+import { decryptEnvelope, encryptText, LockedError, macHex, parseEnvelope, type Keys } from './crypto';
 import { getKeys } from './keystore';
 
 /**
@@ -19,6 +19,27 @@ export async function keysFor(project: Project) {
 export async function sealForProject(project: Project, plain: string): Promise<string> {
   const keys = await keysFor(project);
   return keys ? encryptText(keys, project.encryption!.kdf, plain) : plain;
+}
+
+/** Nachweis fürs absichtliche Ausschalten der Verschlüsselung – nur mit dem Schlüssel zu erzeugen. */
+export function encryptionOffProof(keys: Keys, at: string): Promise<string> {
+  return macHex(keys, `qualicode-encryption-off|${keys.keyId}|${at}`);
+}
+
+/**
+ * Darf eine unverschlüsselt vorgefundene Fassung für dieses Projekt gelten? Ist das
+ * Projekt hier verschlüsselt, dann nur mit dem gültigen Nachweis, dass jemand mit dem
+ * Passwort die Verschlüsselung ausgeschaltet hat. Eine alte Klartextfassung (aus dem
+ * Versionsverlauf des Servers, eine Konfliktkopie, eine untergeschobene Datei) zählt nicht.
+ */
+export async function acceptsPlaintext(local: Project, remote: Project): Promise<boolean> {
+  const enc = local.encryption;
+  if (!enc) return true;
+  const off = remote.encryptionOff;
+  if (remote.encryption || !off || off.keyId !== enc.keyId) return false;
+  const keys = await getKeys(enc.keyId);
+  if (!keys) return false;
+  return (await encryptionOffProof(keys, off.at)) === off.proof;
 }
 
 /** Entschlüsselt eine Datei, falls sie verschlüsselt ist (sonst unverändert). */

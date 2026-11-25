@@ -32,6 +32,7 @@ export interface DocumentGroup {
   id: ID;
   name: string;
   order: number;
+  updatedAt?: string;
 }
 
 export interface QDocument {
@@ -90,6 +91,8 @@ export interface Segment {
   generalization?: string;
   reduction?: string;
   createdAt: string;
+  /** letzte Änderung (entscheidet, wenn zwei Personen dieselbe Codierung ändern); fehlt bei älteren Codierungen */
+  updatedAt?: string;
 }
 
 /**
@@ -140,6 +143,13 @@ export interface Project {
   changelog: Record<ID, ChangeEntry>;
   /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
   encryption?: ProjectEncryption;
+  /**
+   * Nachweis, dass die Verschlüsselung absichtlich ausgeschaltet wurde (von jemandem mit dem Passwort).
+   * Ohne ihn übernimmt niemand „unverschlüsselt“ aus einer Datei von außen.
+   */
+  encryptionOff?: { keyId: string; at: string; proof: string };
+  /** Löschmarken: Kürzel der Sammlung + ID → Zeitpunkt (ms); siehe model/tombstones.ts */
+  deleted?: Record<string, number>;
   /** Rolle von Sprecherkennungen (überschreibt die Erkennung, z. B. „I“ = Interviewer) */
   speakerRoles?: Record<string, 'interviewer' | 'respondent'>;
   /** Abstraktionsniveau der Generalisierung (zusammenfassende Inhaltsanalyse) */

@@ -205,3 +205,52 @@ export function mapPosition(hunks: readonly Hunk[], pos: number, isEnd: boolean)
   }
   return pos + delta;
 }
+
+/**
+ * Drei-Wege-Zusammenführung zweier Textfassungen mit gemeinsamem Ausgangstext.
+ * Liefert `null`, wenn beide Seiten dieselbe Stelle unterschiedlich geändert
+ * haben (dann muss eine Fassung gewählt werden). Das Ergebnis hängt nicht von
+ * der Reihenfolge von `a` und `b` ab.
+ */
+export function merge3Text(base: string, a: string, b: string): string | null {
+  if (a === b) return a;
+  if (a === base) return b;
+  if (b === base) return a;
+  const ha = diffHunks(base, a);
+  const hb = diffHunks(base, b);
+  type Edit = { oa: number; ob: number; text: string };
+  const edits: Edit[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < ha.length || j < hb.length) {
+    const x = ha[i];
+    const y = hb[j];
+    if (x && y) {
+      const tx = a.slice(x.na, x.nb);
+      const ty = b.slice(y.na, y.nb);
+      if (x.oa === y.oa && x.ob === y.ob && tx === ty) {
+        // beide haben dasselbe geändert
+        edits.push({ oa: x.oa, ob: x.ob, text: tx });
+        i++;
+        j++;
+        continue;
+      }
+      // berühren oder überschneiden sich die Bereiche, ist die Reihenfolge nicht eindeutig
+      if (x.oa <= y.ob && y.oa <= x.ob) return null;
+    }
+    if (x && (!y || x.oa < y.oa)) {
+      edits.push({ oa: x.oa, ob: x.ob, text: a.slice(x.na, x.nb) });
+      i++;
+    } else {
+      edits.push({ oa: y.oa, ob: y.ob, text: b.slice(y.na, y.nb) });
+      j++;
+    }
+  }
+  let out = '';
+  let pos = 0;
+  for (const e of edits) {
+    out += base.slice(pos, e.oa) + e.text;
+    pos = e.ob;
+  }
+  return out + base.slice(pos);
+}

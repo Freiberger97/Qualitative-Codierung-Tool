@@ -49,7 +49,8 @@ test('Verschlüsselung im gemeinsamen Ordner: nur mit Passwort lesbar', async ({
   await expect.poll(() => isEncrypted(own())).toBe(true);
   const texts = () => [...folder.files.keys()].filter((k) => k.startsWith('qualicode-texte/'));
   await expect.poll(() => texts().filter((k) => k.endsWith('.enc')).length).toBe(3);
-  expect(texts().filter((k) => k.endsWith('.txt'))).toEqual([]);
+  // die unverschlüsselten Texte werden entfernt, sobald die verschlüsselte Projektdatei geschrieben ist
+  await expect.poll(() => texts().filter((k) => k.endsWith('.txt'))).toEqual([]);
   expect(own()).not.toContain('Interview A');
   for (const k of texts()) expect(isEncrypted(folder.files.get(k)!.content)).toBe(true);
 

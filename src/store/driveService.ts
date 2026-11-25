@@ -1,18 +1,20 @@
 import { create } from 'zustand';
 import type { Project } from '../model/types';
-import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
-import { useStore, applyExternalProject, toast, openProject } from './store';
+import { sameContent, type MergeConflict } from '../model/merge';
+import { useStore, toast, openProject } from './store';
+import { adoptSynced } from './syncApply';
 import { runBackup } from './backupService';
 import { saveProject, listProjects } from '../io/persistence';
 import { RestDrive, DriveError, type DriveUser, type DrivePermission, type ShareRole } from '../io/google/drive';
 import { AuthRequiredError, currentToken, signIn, signOut as gSignOut, resetAuthClient } from '../io/google/auth';
 import { googleConfigured, getGoogleConfig, appUrl } from '../io/google/config';
-import { createRemote, syncOnce, parseRemote, fingerprint, type SyncLink } from '../io/google/syncEngine';
+import { createRemote, syncOnce, readRemote, fingerprint, type SyncLink } from '../io/google/syncEngine';
 import { openSealed } from '../io/secure';
 import { LockedError } from '../io/crypto';
 import { withUnlock } from '../components/security/unlock';
-import { getBase, getLink, removeSync, setBase, setLink } from '../io/google/syncStore';
+import { getBase, getLink, getPrevBase, removeSync, setBase, setLink, setPrevBase } from '../io/google/syncStore';
 import { uid } from '../model/ids';
+import { whenClaimed } from '../io/projectLock';
 import { loadScript } from '../io/google/loadScript';
 import { t } from '../i18n';
 
@@ -95,6 +97,11 @@ export function signOutGoogle() {
 /* Synchronisation                                                     */
 /* ------------------------------------------------------------------ */
 
+/** Erfüllt sich, sobald keine Synchronisation mehr läuft. */
+export function driveSyncIdle(): Promise<void> {
+  return syncing ?? Promise.resolve();
+}
+
 function describeConflicts(c: MergeConflict[]): string {
   return c.length === 1 ? t("1 Konflikt: {0} {1}", [c[0].label, c[0].message]) : t("{0} Konflikte – Details unter Google Drive", [c.length]);
 }
@@ -110,6 +117,8 @@ export async function syncNow(interactive = false): Promise<void> {
     const project = st.project;
     const link = useDrive.getState().link;
     if (!project || !link || link.projectId !== project.id) return;
+    // nur der Tab, der das Projekt hält, synchronisiert (siehe io/projectLock.ts)
+    if (!(await whenClaimed(project.id))) return;
     if (!navigator.onLine) {
       useDrive.setState({ status: 'offline' });
       return;
@@ -124,23 +133,20 @@ export async function syncNow(interactive = false): Promise<void> {
     useDrive.setState({ status: 'syncing', error: null });
     try {
       const base = (await getBase(project.id)) ?? null;
-      const run1 = () => syncOnce(new RestDrive(interactive), project, link, base);
+      const prev = (await getPrevBase(project.id)) ?? null;
+      const run1 = () => syncOnce(new RestDrive(interactive), project, link, base, 3, prev);
       // interaktiv: bei fehlendem Passwort nachfragen; im Hintergrund nur den Status setzen
       const out = interactive ? await withUnlock(run1) : await run1();
       if (!out) {
         useDrive.setState({ status: 'locked', error: null });
         return;
       }
-      await setLink(out.link);
-      await setBase(project.id, out.base);
-      // Übernehmen – falls inzwischen lokal weitergearbeitet wurde, erneut zusammenführen
+      // Erst den zusammengeführten Stand im Browser speichern, dann Verknüpfung und Ausgangsstand
+      // fortschreiben – auch wenn das Projekt inzwischen geschlossen wurde (siehe adoptSynced).
       if (!sameContent(out.project, project)) {
         await runBackup('before-sync', true);
-        const current = useStore.getState().project;
-        if (current && current.id === project.id) {
-          const next = current === project ? out.project : mergeProjects(project, current, out.project).merged;
-          // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
-          applyExternalProject(next, current === project ? project : undefined);
+        await adoptSynced(project, out.project);
+        if (useStore.getState().project?.id === project.id)
           toast(
             out.link.lastModifiedBy
               ? t('Änderungen von {0} aus Google Drive übernommen', [out.link.lastModifiedBy])
@@ -148,8 +154,11 @@ export async function syncNow(interactive = false): Promise<void> {
             'info',
             { ms: 4000 },
           );
-        }
       }
+      await setLink(out.link);
+      await setBase(project.id, out.base);
+      if (out.prevBase !== undefined) await setPrevBase(project.id, out.prevBase);
+      if (useStore.getState().project?.id !== project.id) return; // inzwischen geschlossen
       useDrive.setState({
         link: out.link,
         lastSyncAt: out.link.lastSyncAt,
@@ -263,7 +272,7 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
     // verschlüsselte Datei: nach dem Passwort fragen
     const text = await withUnlock(async () => openSealed(await api.download(fileId)));
     if (text === null) return false;
-    const remote = await parseRemote(text, '');
+    const { project: remote, lineage } = await readRemote(text, '');
     // Projekt-ID aus der Datei übernehmen (gemeinsame Identität aller Beteiligten)
     const parsed = JSON.parse(text);
     const remoteId: string = parsed?.project?.id ?? parsed?.id ?? uid();
@@ -290,6 +299,8 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
       canEdit: meta.capabilities?.canEdit !== false,
       webViewLink: meta.webViewLink,
       owner: meta.owners?.[0]?.displayName,
+      remoteRev: lineage?.rev ?? null,
+      remoteAncestors: lineage?.ancestors ?? [],
     };
     await setLink(link);
     await setBase(project.id, project);

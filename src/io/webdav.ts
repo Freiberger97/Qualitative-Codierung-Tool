@@ -94,7 +94,12 @@ export class WebDavDir implements DirLike {
     const res = await this.request('PROPFIND', url, { body: PROPFIND_BODY, headers: { Depth: String(depth), 'Content-Type': 'application/xml; charset=utf-8' } });
     if (res.status === 404) return null;
     if (res.status !== 207 && !res.ok) throw new WebDavError(t("WebDAV-Fehler {0}", [res.status]), res.status);
+    // Nur eine echte Verzeichnisliste zählt. Eine Anmelde- oder Proxyseite („200 OK“ mit HTML)
+    // darf nicht als leerer Ordner gelten – sonst sähe es aus, als wären alle Dateien verschwunden.
+    const unexpected = () => new WebDavError(t("Der Server hat keine Ordnerliste geliefert (Anmeldeseite oder Proxy?). Bitte Adresse und Anmeldung prüfen."), res.status);
+    if (res.status !== 207) throw unexpected();
     const xml = new DOMParser().parseFromString(await res.text(), 'application/xml');
+    if (!xml.getElementsByTagNameNS('DAV:', 'multistatus').length) throw unexpected();
     const base = decodeURIComponent(new URL(url).pathname).replace(/\/+$/, '');
     const out = new Map<string, EntryInfo>();
     for (const r of Array.from(xml.getElementsByTagNameNS('DAV:', 'response'))) {
@@ -109,6 +114,8 @@ export class WebDavDir implements DirLike {
       if (path === base) out.set('', info);
       else out.set(path.slice(base.length + 1), info);
     }
+    // die Antwort muss den angefragten Ordner selbst enthalten
+    if (!out.has('')) throw unexpected();
     return out;
   }
 

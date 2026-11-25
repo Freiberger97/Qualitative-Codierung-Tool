@@ -9,6 +9,7 @@ import type { ID, Project } from '../model/types';
 import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
+import { carryTombstones } from '../model/tombstones';
 import { t as tr } from '../i18n';
 
 setAutoFreeze(true);
@@ -203,6 +204,23 @@ export interface UpdateOptions {
   coalesceAlways?: boolean;
 }
 
+/**
+ * Geänderte Codierungen, Dokumente und Gruppen erhalten den Änderungszeitpunkt. Er entscheidet,
+ * welche Fassung gilt, wenn zwei Personen dasselbe Objekt gleichzeitig ändern.
+ */
+function touchChanged(prev: Project, next: Project, draft: Project, iso: string) {
+  type Stamped = Record<ID, { updatedAt?: string }>;
+  for (const coll of ['segments', 'documents', 'documentGroups'] as const) {
+    const a = prev[coll] as Stamped;
+    const b = next[coll] as Stamped;
+    if (a === b) continue;
+    for (const [id, e] of Object.entries(b)) {
+      const old = a[id];
+      if (old !== e && e.updatedAt === old?.updatedAt) (draft[coll] as Stamped)[id].updatedAt = iso;
+    }
+  }
+}
+
 /** Führt eine Projektänderung durch und legt einen Undo-Schritt an. */
 export function update(label: string, recipe: (draft: Project) => void, opts: UpdateOptions = {}): boolean {
   const { project, past } = get();
@@ -217,11 +235,15 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
     toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || 'der Projektleitung']), 'error', { ms: 5000 });
     return false;
   }
-  const stamped = produce(next, (d) => {
-    d.updatedAt = nowIso();
+  const iso = nowIso();
+  const stamped0 = produce(next, (d) => {
+    d.updatedAt = iso;
+    touchChanged(project, next, d, iso);
     // Änderungsverlauf: wer hat wann was geändert
     recordChange(d, ensureCoder(d, getCoderIdentity()).id, label);
   });
+  // Löschmarken fortschreiben: was dieser Schritt entfernt hat, soll beim Abgleich nicht zurückkommen
+  const stamped = carryTombstones(project, stamped0);
   const now = Date.now();
   const last = past[past.length - 1];
   let newPast = past;
@@ -267,7 +289,13 @@ export function updateSetting(recipe: (draft: Project) => void) {
 export function replaceProject(label: string, next: Project, opts: { undoable?: boolean } = {}) {
   const { project, past } = get();
   if (!project) return;
-  const replacement = { ...next, id: project.id };
+  // Die Verschlüsselung gehört zum Projekt, nicht zum wiederhergestellten Stand: Eine Sicherung von
+  // vor dem Einschalten (oder vor einem Passwortwechsel) darf sie nicht aus- oder zurückschalten.
+  const replacement = carryTombstones(
+    project,
+    { ...next, id: project.id, encryption: project.encryption, encryptionOff: project.encryptionOff },
+    { revive: true },
+  );
   if (opts.undoable === false) {
     setState({ project: replacement, saveState: 'pending' });
   } else {
@@ -296,7 +324,11 @@ export function applyExternalProject(next: Project, base?: Project) {
   let newFuture: HistoryEntry[] = [];
   if (base && base === project) {
     try {
-      const rebase = (e: HistoryEntry): HistoryEntry => ({ ...e, project: { ...mergeProjects(base, e.project, merged).merged, id: project.id } });
+      // eigene ältere Stände: Löschmarken nicht anwenden, sonst ließe sich ein Löschen nicht mehr zurücknehmen
+      const rebase = (e: HistoryEntry): HistoryEntry => ({
+        ...e,
+        project: { ...mergeProjects(base, e.project, merged, { tombstones: false }).merged, id: project.id },
+      });
       newPast = past.slice(-REBASE_LIMIT).map(rebase);
       newFuture = future.slice(-REBASE_LIMIT).map(rebase);
     } catch (err) {
@@ -314,7 +346,8 @@ export function revertLast(key: string): boolean {
   const { past } = get();
   const last = past[past.length - 1];
   if (!last || last.key !== key) return false;
-  setState({ project: last.project, past: past.slice(0, -1), saveState: 'pending' });
+  const { project } = get();
+  setState({ project: project ? carryTombstones(project, last.project, { revive: true }) : last.project, past: past.slice(0, -1), saveState: 'pending' });
   sanitizeUi();
   return true;
 }
@@ -328,7 +361,8 @@ export function undo() {
   if (!project || !past.length) return;
   const entry = past[past.length - 1];
   setState({
-    project: entry.project,
+    // wiederhergestellte Objekte gelten als frisch geändert: so bleibt das Zurücknehmen eines Löschens auch bei anderen bestehen
+    project: carryTombstones(project, entry.project, { revive: true }),
     past: past.slice(0, -1),
     future: [...future, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',
@@ -342,7 +376,7 @@ export function redo() {
   if (!project || !future.length) return;
   const entry = future[future.length - 1];
   setState({
-    project: entry.project,
+    project: carryTombstones(project, entry.project, { revive: true }),
     future: future.slice(0, -1),
     past: [...past, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',

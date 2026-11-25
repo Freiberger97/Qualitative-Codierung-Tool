@@ -3,7 +3,10 @@ import { mergeProjects, sameContent, type MergeConflict } from '../../model/merg
 import { parseProjectFile, serializeProject } from '../projectFile';
 import type { DriveApi, DriveFileMeta } from './drive';
 import { DriveError } from './drive';
-import { openSealed, sealForProject } from '../secure';
+import { acceptsPlaintext, openSealed, sealForProject } from '../secure';
+import { isEnvelope } from '../crypto';
+import { carryTombstones } from '../../model/tombstones';
+import { uid } from '../../model/ids';
 import { t } from '../../i18n';
 
 /**
@@ -26,7 +29,30 @@ export interface SyncLink {
   webViewLink?: string;
   owner?: string;
   lastModifiedBy?: string;
+  /** Kennung der zuletzt gesehenen Drive-Fassung und ihrer Vorgänger (siehe RemoteLineage) */
+  remoteRev?: string | null;
+  remoteAncestors?: string[];
 }
+
+/**
+ * Abstammung einer Drive-Fassung. Drive kennt keine bedingten Schreibzugriffe: Laden
+ * zwei Personen fast gleichzeitig hoch, überschreibt die zweite die erste. Jede
+ * Fassung trägt deshalb eine Kennung und die Kennungen ihrer Vorgänger. Fehlt die
+ * eigene zuletzt hochgeladene Fassung unter den Vorgängern, wurde sie überschrieben –
+ * dann wird nicht einfach übernommen, sondern mit dem früheren Ausgangsstand vereinigt.
+ */
+export interface RemoteLineage {
+  rev: string;
+  ancestors: string[];
+}
+
+/** Früherer Ausgangsstand (vor dem letzten eigenen Hochladen) samt Kennung der Drive-Fassung, zu der er gehört */
+export interface PrevBase {
+  rev: string;
+  project: Project;
+}
+
+const MAX_ANCESTORS = 64;
 
 export type SyncStatus = 'unchanged' | 'pushed' | 'pulled' | 'merged' | 'readonly-local-changes';
 
@@ -39,6 +65,8 @@ export interface SyncOutcome {
   link: SyncLink;
   conflicts: MergeConflict[];
   remoteChanges: number;
+  /** früherer Ausgangsstand für den nächsten Abgleich (`undefined`: unverändert lassen) */
+  prevBase?: PrevBase | null;
 }
 
 export function fingerprint(meta: Pick<DriveFileMeta, 'md5Checksum' | 'version'>): string {
@@ -59,17 +87,42 @@ function linkFromMeta(link: SyncLink, meta: DriveFileMeta): SyncLink {
 
 /** Liest die Drive-Datei (entschlüsselt sie bei Bedarf; LockedError ohne Passwort). */
 export async function parseRemote(text: string, localId: ID): Promise<Project> {
-  const p = parseProjectFile(await openSealed(text), false);
+  return (await readRemote(text, localId)).project;
+}
+
+/** Wie parseRemote, dazu Abstammung und ob die Datei unverschlüsselt vorlag. */
+export async function readRemote(text: string, localId: ID): Promise<{ project: Project; lineage: RemoteLineage | null; plain: boolean }> {
+  const plainText = await openSealed(text);
+  const p = parseProjectFile(plainText, false);
   p.id = localId;
-  return p;
+  let lineage: RemoteLineage | null = null;
+  try {
+    const sync = (JSON.parse(plainText) as { sync?: Partial<RemoteLineage> }).sync;
+    if (sync && typeof sync.rev === 'string')
+      lineage = { rev: sync.rev, ancestors: Array.isArray(sync.ancestors) ? sync.ancestors.filter((x): x is string => typeof x === 'string') : [] };
+  } catch {
+    /* parseProjectFile hätte bereits geworfen */
+  }
+  return { project: p, lineage, plain: !isEnvelope(text) };
 }
 
 /** Inhalt für Drive – verschlüsselt, wenn das Projekt verschlüsselt ist. */
-export async function remoteContent(project: Project): Promise<string> {
-  return sealForProject(project, serializeProject(project));
+export async function remoteContent(project: Project, lineage?: RemoteLineage): Promise<string> {
+  let plain = serializeProject(project);
+  if (lineage) plain = JSON.stringify({ ...JSON.parse(plain), sync: lineage });
+  return sealForProject(project, plain);
 }
 
-export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, base: Project | null, maxAttempts = 3): Promise<SyncOutcome> {
+export async function syncOnce(
+  api: DriveApi,
+  localIn: Project,
+  link: SyncLink,
+  base: Project | null,
+  maxAttempts = 3,
+  prev: PrevBase | null = null,
+): Promise<SyncOutcome> {
+  // Sicherheitsnetz: was seit dem letzten Abgleich verschwunden ist, bekommt eine Löschmarke
+  const local = base ? carryTombstones(base, localIn) : localIn;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const meta = await api.getMeta(link.fileId);
     if (meta.trashed) throw new DriveError(t("Die Datei liegt im Papierkorb von Google Drive."), 410);
@@ -79,23 +132,60 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
     let next = linkFromMeta(link, meta);
 
     if (!remoteChanged && !localChanged) {
-      return { status: 'unchanged', project: local, base: base ?? local, link: { ...next, lastSyncAt: Date.now() }, conflicts: [], remoteChanges: 0 };
+      return { status: 'unchanged', project: localIn, base: base ?? local, link: { ...next, lastSyncAt: Date.now() }, conflicts: [], remoteChanges: 0 };
     }
 
     let result = local;
     let remote: Project | null = null;
     let conflicts: MergeConflict[] = [];
     let remoteChanges = 0;
+    /** Abstammung der Fassung, auf der das Ergebnis aufbaut */
+    let parent: RemoteLineage | null = link.remoteRev ? { rev: link.remoteRev, ancestors: link.remoteAncestors ?? [] } : null;
+    /** Kennung der eben heruntergeladenen (und übernommenen) Drive-Fassung */
+    let downloaded: RemoteLineage | null = null;
     if (remoteChanged) {
-      remote = await parseRemote(await api.download(link.fileId), local.id);
-      if (!localChanged) {
-        result = remote;
-        remoteChanges = 1;
+      const got = await readRemote(await api.download(link.fileId), local.id);
+      if (got.plain && !(await acceptsPlaintext(local, got.project))) {
+        // Unverschlüsselt, obwohl das Projekt verschlüsselt ist (z. B. eine alte Version in Drive
+        // wiederhergestellt): nicht übernehmen, sondern durch den verschlüsselten Stand ersetzen.
+        conflicts = [
+          {
+            kind: 'project',
+            label: t("Google Drive"),
+            message: t("Die Datei in Drive war unverschlüsselt, obwohl das Projekt verschlüsselt ist. Sie wurde nicht übernommen und durch den verschlüsselten Stand ersetzt."),
+          },
+        ];
       } else {
-        const m = mergeProjects(base, local, remote);
-        result = m.merged;
-        conflicts = m.conflicts;
-        remoteChanges = m.remoteChanges;
+        remote = got.project;
+        const lineage = got.lineage;
+        // Baut die Drive-Fassung auf der zuletzt hier bekannten auf? (Dateien ohne Kennung: ja, wie bisher)
+        const known = !lineage || !link.remoteRev || lineage.rev === link.remoteRev || lineage.ancestors.includes(link.remoteRev);
+        if (lineage) parent = downloaded = lineage;
+        if (known && !localChanged) {
+          result = remote;
+          remoteChanges = 1;
+        } else {
+          let mergeBase = base;
+          if (!known) {
+            // Die eigene letzte Fassung wurde überschrieben. Gemeinsamer Vorgänger ist – soweit bekannt –
+            // der frühere Ausgangsstand; sonst wird ohne Ausgangsstand vereinigt (Löschmarken gelten weiter).
+            const chain = lineage ? [lineage.rev, ...lineage.ancestors] : [];
+            mergeBase = prev && chain.includes(prev.rev) ? prev.project : null;
+          }
+          const m = mergeProjects(mergeBase, local, remote);
+          result = m.merged;
+          conflicts = m.conflicts;
+          remoteChanges = m.remoteChanges;
+          if (!known)
+            conflicts = [
+              ...conflicts,
+              {
+                kind: 'project',
+                label: t("Google Drive"),
+                message: t("Ihre zuletzt gespeicherte Fassung wurde in Drive von einer gleichzeitig gespeicherten überschrieben – beide Stände wurden zusammengeführt"),
+              },
+            ];
+        }
       }
     }
 
@@ -107,24 +197,37 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
           status: 'readonly-local-changes',
           project: result,
           base: remote ?? base ?? local,
-          link: { ...next, lastSyncAt: Date.now() },
+          link: { ...next, remoteRev: parent?.rev ?? next.remoteRev, remoteAncestors: parent?.ancestors ?? next.remoteAncestors, lastSyncAt: Date.now() },
           conflicts,
           remoteChanges,
         };
       }
       // Kurz vor dem Hochladen prüfen, ob inzwischen jemand anderes gespeichert hat
-      // (Drive v3 bietet keine bedingten Schreibzugriffe – das Zeitfenster bleibt so minimal)
-      const content = await remoteContent(result); // vor der letzten Prüfung: kann nach dem Passwort fragen
+      // (Drive v3 bietet keine bedingten Schreibzugriffe – das Zeitfenster bleibt so minimal;
+      // was trotzdem überschrieben wird, fängt die Abstammung beim nächsten Abgleich auf)
+      const mine: RemoteLineage = { rev: uid(), ancestors: parent ? [parent.rev, ...parent.ancestors].slice(0, MAX_ANCESTORS) : [] };
+      const content = await remoteContent(result, mine); // vor der letzten Prüfung: kann nach dem Passwort fragen
       const again = await api.getMeta(link.fileId);
       if (fingerprint(again) !== fp) continue; // neu zusammenführen
       const after = await api.update(link.fileId, content);
-      next = linkFromMeta(next, after);
+      next = { ...linkFromMeta(next, after), remoteRev: mine.rev, remoteAncestors: mine.ancestors };
+      return {
+        status: !remote ? 'pushed' : 'merged',
+        project: result,
+        base: result,
+        link: { ...next, lastSyncAt: Date.now() },
+        conflicts,
+        remoteChanges,
+        // der Stand, auf dem eine gleichzeitig gespeicherte Fassung aufbauen würde: die eben
+        // heruntergeladene Drive-Fassung bzw. – ohne Download – der bisherige Ausgangsstand
+        prevBase: downloaded && remote ? { rev: downloaded.rev, project: remote } : parent && base ? { rev: parent.rev, project: base } : (prev ?? null),
+      };
     }
     return {
-      status: !remote ? 'pushed' : needUpload ? 'merged' : 'pulled',
+      status: 'pulled',
       project: result,
       base: result,
-      link: { ...next, lastSyncAt: Date.now() },
+      link: { ...next, remoteRev: parent?.rev ?? next.remoteRev, remoteAncestors: parent?.ancestors ?? next.remoteAncestors, lastSyncAt: Date.now() },
       conflicts,
       remoteChanges,
     };
@@ -134,9 +237,10 @@ export async function syncOnce(api: DriveApi, local: Project, link: SyncLink, ba
 
 /** Legt eine neue Projektdatei in Drive an. */
 export async function createRemote(api: DriveApi, project: Project): Promise<SyncLink> {
-  const meta = await api.create(`${project.name}.qcproj`, await remoteContent(project), { qualicode: '1', projectId: project.id });
+  const first: RemoteLineage = { rev: uid(), ancestors: [] };
+  const meta = await api.create(`${project.name}.qcproj`, await remoteContent(project, first), { qualicode: '1', projectId: project.id });
   return linkFromMeta(
-    { projectId: project.id, fileId: meta.id, fileName: meta.name, remoteFingerprint: null, lastSyncAt: Date.now(), canEdit: true },
+    { projectId: project.id, fileId: meta.id, fileName: meta.name, remoteFingerprint: null, lastSyncAt: Date.now(), canEdit: true, remoteRev: first.rev, remoteAncestors: [] },
     meta,
   );
 }

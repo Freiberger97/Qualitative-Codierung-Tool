@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import type { ID, Project } from '../model/types';
-import { mergeProjects, sameContent, type MergeConflict } from '../model/merge';
+import { sameContent, type MergeConflict } from '../model/merge';
 import { unlockDialog } from '../components/security/unlock';
-import { useStore, applyExternalProject, toast, openProject } from './store';
+import { useStore, toast, openProject } from './store';
+import { adoptSynced } from './syncApply';
 import { runBackup } from './backupService';
 import { saveProject, loadProject, listProjects } from '../io/persistence';
 import {
@@ -17,12 +18,14 @@ import {
   folderSyncOnce,
   scanFolderProjects,
   combineFolderProject,
+  baseKeyOf,
   type DirLike,
   type PeerInfo,
   type FolderProject,
 } from '../io/folderSync';
 import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData } from '../io/folderStore';
 import { getParticipant } from '../io/participant';
+import { whenClaimed } from '../io/projectLock';
 import { WebDavDir, type WebDavConfig } from '../io/webdav';
 import { t } from '../i18n';
 
@@ -58,6 +61,9 @@ export const useFolder = create<FolderState>(() => ({
   notes: [],
 }));
 
+/** Für die Anzeige: abgelöste Dateien (ältere Datei derselben Person) weglassen */
+const visiblePeers = (peers: Record<string, PeerInfo>) => Object.values(peers).filter((p) => p.ignored !== 'superseded');
+
 const handleKey = (projectId: ID) => `dir:${projectId}`;
 /** Zugangsdaten für Nextcloud direkt (WebDAV) */
 const webdavKey = (projectId: ID) => `webdav:${projectId}`;
@@ -73,6 +79,11 @@ function setDir(handle: DirLike | null, projectId: ID | null) {
   dirProject = handle ? projectId : null;
 }
 let running: Promise<void> | null = null;
+
+/** Erfüllt sich, sobald kein Abgleich mehr läuft (z. B. vor der Übergabe des Projekts an einen anderen Tab). */
+export function folderSyncIdle(): Promise<void> {
+  return running ?? Promise.resolve();
+}
 
 export function isFolderLinked(): boolean {
   return useFolder.getState().linked;
@@ -102,7 +113,7 @@ async function attach(projectId: ID) {
     linked: true,
     folderName: handle.name,
     lastSyncAt: state.lastSyncAt,
-    peers: Object.values(state.peers),
+    peers: visiblePeers(state.peers),
     status: perm === 'granted' ? (getParticipant() ? 'idle' : 'needs-name') : 'needs-permission',
   });
   if (perm === 'granted') void syncFolderNow(false);
@@ -114,6 +125,8 @@ export function syncFolderNow(interactive = false): Promise<void> {
   const run = async () => {
     const project = useStore.getState().project;
     if (!project || !dir) return;
+    // nur der Tab, der das Projekt hält, gleicht ab (siehe io/projectLock.ts)
+    if (!(await whenClaimed(project.id))) return;
     const participant = getParticipant();
     if (!participant) {
       useFolder.setState({ status: 'needs-name' });
@@ -128,28 +141,27 @@ export function syncFolderNow(interactive = false): Promise<void> {
     useFolder.setState({ status: 'syncing', error: null });
     try {
       const state = await loadFolderState(project.id);
-      let res = await folderSyncOnce(dir, project, participant, state, peerBaseStore(project.id), lastWritten);
+      const bases = peerBaseStore(project.id);
+      // Ausgangsstände werden erst festgeschrieben, wenn der zusammengeführte Stand gespeichert ist
+      let res = await folderSyncOnce(dir, project, participant, state, bases, lastWritten, { deferCommit: true });
       // verschlüsselte Dateien ohne Passwort: interaktiv nachfragen und erneut abgleichen
       if (res.locked.length && interactive) {
         const l = res.locked[0];
         if (await unlockDialog(l.keyId, l.kdf, t("Der gemeinsame Ordner enthält verschlüsselte Projektdateien."))) {
-          await saveFolderState(res.state);
-          res = await folderSyncOnce(dir, project, participant, res.state, peerBaseStore(project.id), res.writeBlocked ? null : res.project);
+          // noch nichts festgeschrieben → einfach von vorn, jetzt mit Schlüssel
+          res = await folderSyncOnce(dir, project, participant, state, bases, null, { deferCommit: true });
         }
       }
-      await saveFolderState(res.state);
-      lastWritten = res.writeBlocked ? null : res.project;
+      let diverged = false;
       if (!sameContent(res.project, project)) {
         await runBackup('before-sync', true);
-        const current = useStore.getState().project;
-        if (current && current.id === project.id) {
-          const next = current === project ? res.project : mergeProjects(project, current, res.project).merged;
-          // Rückgängig-Verlauf anpassen, sofern nicht parallel weitergearbeitet wurde
-          applyExternalProject(next, current === project ? project : undefined);
-          if (next !== res.project) lastWritten = null; // eigene neue Änderungen beim nächsten Mal schreiben
-        }
+        ({ diverged } = await adoptSynced(project, res.project));
         if (res.mergedFrom.length) toast(t("Änderungen von {0} übernommen", [res.mergedFrom.join(', ')]), 'info', { ms: 4000 });
       }
+      await res.commit();
+      await saveFolderState(res.state);
+      // eigene neue Änderungen (während des Abgleichs) beim nächsten Mal schreiben
+      lastWritten = res.writeBlocked || diverged ? null : res.project;
       const notes: string[] = [];
       if (res.unreadable.length) notes.push(t("{0} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): {1}", [res.unreadable.length, res.unreadable.join(', ')]));
       if (res.otherProjects.length) notes.push(t("{0} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.", [res.otherProjects.length]));
@@ -159,10 +171,16 @@ export function syncFolderNow(interactive = false): Promise<void> {
             ? t("Projekt ist verschlüsselt, auf diesem Gerät fehlt aber das Passwort – Ihre Änderungen werden erst nach der Eingabe geschrieben.")
             : t("{0} verschlüsselte Datei(en) brauchen das Passwort: {1}", [res.locked.length, res.locked.map((l) => l.file).join(', ')]),
         );
+      if (res.plaintextIgnored.length)
+        notes.push(
+          t("Unverschlüsselte Datei(en) von {0} werden nicht übernommen, weil das Projekt verschlüsselt ist. Sie gelten wieder, sobald dort das Passwort eingegeben wurde.", [
+            Array.from(new Set(res.plaintextIgnored)).join(', '),
+          ]),
+        );
       useFolder.setState({
         status: res.locked.length ? 'locked' : 'idle',
         lastSyncAt: res.state.lastSyncAt,
-        peers: Object.values(res.state.peers),
+        peers: visiblePeers(res.state.peers),
         conflicts: res.conflicts.length ? res.conflicts : useFolder.getState().conflicts,
         notes,
       });
@@ -319,7 +337,7 @@ export async function openFolderProject(handle: DirLike, fp: FolderProject): Pro
     await saveProject(project);
     // gelesene Fassungen als Ausgangsstand merken, damit der erste Abgleich nichts doppelt
     const bases = peerBaseStore(project.id);
-    for (const f of fp.files) await bases.save(f.file, f.project);
+    for (const f of fp.files) await bases.save(baseKeyOf(f), f.project);
   }
   await rememberDir(project.id, handle);
   // vor dem Öffnen setzen, damit attach() diesen (frischen) Zugriff verwendet

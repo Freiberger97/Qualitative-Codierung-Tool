@@ -10,6 +10,8 @@ import { collectMediaGarbage } from './store/mediaGc';
 import { openCommandPalette } from './components/layout/CommandPalette';
 import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
+import { startTabGuard } from './store/tabGuard';
+import { openElsewhere } from './io/projectLock';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
 import { requestPersistenceOnce } from './io/storagePersist';
@@ -95,6 +97,8 @@ export function App() {
     const id = setTimeout(() => void collectMediaGarbage(), 8000);
     return () => clearTimeout(id);
   }, []);
+  // vor den Abgleichdiensten: ein Projekt ist nur in einem Tab geöffnet
+  useEffect(() => startTabGuard(), []);
   useEffect(() => startDriveService(), []);
   useEffect(() => startFolderService(), []);
   useEffect(() => startServiceWorker(), []);
@@ -114,7 +118,9 @@ export function App() {
       setBooting(false);
       return;
     }
-    loadProject(id)
+    // in einem anderen Tab schon offen → nicht ein zweites Mal öffnen (Startseite zeigen)
+    openElsewhere(id)
+      .then((elsewhere) => (elsewhere ? null : loadProject(id)))
       .then((p) => {
         if (p) openProject(p);
       })

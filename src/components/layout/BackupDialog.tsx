@@ -18,6 +18,8 @@ import { serializeProject } from '../../io/projectFile';
 import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
+import { isFolderLinked } from '../../store/folderService';
+import { useDrive } from '../../store/driveService';
 import { t as tr, locale } from '../../i18n';
 
 const REASON: Record<BackupInfo['reason'], string> = {
@@ -167,13 +169,26 @@ function BackupBody({ close }: { close: () => void }) {
                         className="icon-btn small"
                         title={tr("Diesen Stand wiederherstellen (rückgängig machbar)")}
                         onClick={async () => {
+                          // geteiltes Projekt: Neues der anderen darf durch das Zurücksetzen nicht bei allen verschwinden
+                          const shared = isFolderLinked() || !!useDrive.getState().link;
                           const ok = await confirmDialog({
                             title: tr("Sicherung wiederherstellen?"),
-                            message: tr("Das Projekt wird auf den Stand von {0}, {1} zurückgesetzt. Der aktuelle Stand wird vorher gesichert; der Schritt lässt sich mit Strg+Z rückgängig machen.", [dayLabel(b.time), fmtTime(b.time)]),
+                            message: shared ? (
+                              <>
+                                <p>
+                                  {tr("Dieses Projekt wird mit anderen geteilt. Wiederhergestellt wird der Stand von {0}, {1} – alles, was seitdem neu hinzugekommen ist (auch von anderen), bleibt erhalten.", [dayLabel(b.time), fmtTime(b.time)])}
+                                </p>
+                                <p className="small muted">
+                                  {tr("Seitdem geänderte Einträge gehen auf den alten Stand zurück, seitdem Gelöschtes kommt wieder – auch bei den anderen. Den exakten alten Stand erhalten Sie mit „Als eigenes Projekt öffnen“. Der Schritt lässt sich mit Strg+Z rückgängig machen.")}
+                                </p>
+                              </>
+                            ) : (
+                              tr("Das Projekt wird auf den Stand von {0}, {1} zurückgesetzt. Der aktuelle Stand wird vorher gesichert; der Schritt lässt sich mit Strg+Z rückgängig machen.", [dayLabel(b.time), fmtTime(b.time)])
+                            ),
                             confirmLabel: tr("Wiederherstellen"),
                           });
                           if (!ok) return;
-                          await restoreBackup(b.key);
+                          await restoreBackup(b.key, { keepNewer: shared });
                           close();
                         }}
                       >
@@ -193,8 +208,11 @@ function BackupBody({ close }: { close: () => void }) {
                         className="icon-btn small"
                         title={tr("Als Projektdatei herunterladen")}
                         onClick={async () => {
-                          const p = await loadBackup(b.key);
-                          if (!p) return;
+                          const stored = await loadBackup(b.key);
+                          if (!stored) return;
+                          // mit der HEUTIGEN Verschlüsselung des Projekts: eine Sicherung von vor dem Einschalten
+                          // (oder vor einem Passwortwechsel) verließe den Browser sonst offen bzw. mit altem Passwort
+                          const p = { ...stored, encryption: project.encryption, encryptionOff: project.encryptionOff };
                           const content = await withUnlock(() => sealForProject(p, serializeProject(p)));
                           if (content !== null)
                             downloadText(content, `${safeFilename(p.name)}_${new Date(b.time).toISOString().slice(0, 16).replace(':', '-')}.qcproj`, 'application/json');

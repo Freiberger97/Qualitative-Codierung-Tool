@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Lock, LockOpen, ShieldCheck, KeyRound, AlertTriangle } from 'lucide-react';
-import type { ProjectEncryption } from '../../model/types';
+import type { Project, ProjectEncryption } from '../../model/types';
+import { encryptionOffProof } from '../../io/secure';
 import { createEncryption, DEFAULT_ITERATIONS } from '../../io/crypto';
 import { forgetKeys, getKeys, hasKeysInMemory, isRemembered, onKeysChange, rememberKeys } from '../../io/keystore';
 import { useStore, updateSetting, toast } from '../../store/store';
@@ -20,10 +21,26 @@ function rewriteOutsideCopies() {
   void runBackup('auto', true);
 }
 
-export function setProjectEncryption(config: ProjectEncryption | undefined) {
+export async function setProjectEncryption(config: ProjectEncryption | undefined) {
+  // Ausschalten: Nachweis mitgeben, dass es jemand mit dem Passwort war. Ohne ihn übernehmen die
+  // anderen „unverschlüsselt“ nicht (eine alte Klartextdatei könnte es sonst für alle abschalten).
+  const old = useStore.getState().project?.encryption;
+  let off: Project['encryptionOff'];
+  if (!config && old) {
+    const keys = await getKeys(old.keyId);
+    if (keys) {
+      const at = new Date().toISOString();
+      off = { keyId: old.keyId, at, proof: await encryptionOffProof(keys, at) };
+    }
+  }
   updateSetting((d) => {
-    if (config) d.encryption = config;
-    else delete d.encryption;
+    if (config) {
+      d.encryption = config;
+      delete d.encryptionOff;
+    } else {
+      delete d.encryption;
+      if (off) d.encryptionOff = off;
+    }
   });
   rewriteOutsideCopies();
 }
@@ -109,7 +126,7 @@ function EncryptionBody({ close }: { close: () => void }) {
     try {
       const { config, keys } = await createEncryption(pw, DEFAULT_ITERATIONS);
       await rememberKeys(keys, remember);
-      setProjectEncryption(config);
+      await setProjectEncryption(config);
       toast(label, 'success', { ms: 5000 });
       setMode('view');
     } catch (e) {
@@ -189,7 +206,7 @@ function EncryptionBody({ close }: { close: () => void }) {
                     if (!ok) return;
                     if (keyState === 'missing' && !(await unlockDialog(enc.keyId, enc.kdf, t("Zum Ausschalten bitte das bisherige Passwort eingeben."))))
                       return;
-                    setProjectEncryption(undefined);
+                    await setProjectEncryption(undefined);
                     toast(t("Verschlüsselung ausgeschaltet"), 'info');
                   }}
                 >

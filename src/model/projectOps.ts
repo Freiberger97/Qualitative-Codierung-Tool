@@ -16,6 +16,7 @@ import { normalizeSegments } from './segments';
 import { moveSummaries, pruneSummaries } from './summaries';
 import { pruneProgress } from './progress';
 import { CHANGELOG_LIMIT, pruneChangelog } from './changelog';
+import { dropPresent, pruneTombstones } from './tombstones';
 import type { OutlineNode } from './outline';
 
 /**
@@ -288,6 +289,12 @@ export function sanitizeProject(p: Project): Project {
   }
   p.memo ??= '';
   p.author ??= '';
+  if (p.deleted !== undefined) {
+    if (!p.deleted || typeof p.deleted !== 'object' || Array.isArray(p.deleted)) delete p.deleted;
+    else p.deleted = pruneTombstones(dropPresent(p.deleted, p));
+  }
+  const off = p.encryptionOff;
+  if (off !== undefined && (p.encryption || !off || typeof off.keyId !== 'string' || typeof off.proof !== 'string')) delete p.encryptionOff;
   for (const c of Object.values(p.codes)) {
     c.description ??= '';
     c.anchorExamples ??= '';

@@ -1,0 +1,77 @@
+import { useStore, openProject, closeProject, toast } from './store';
+import { loadProject, saveProject } from '../io/persistence';
+import { claimProject, holdsProject, onTakeoverRequest, releaseProject, requestTakeover } from '../io/projectLock';
+import { confirmDialog } from '../components/common/modal';
+import { folderSyncIdle } from './folderService';
+import { driveSyncIdle } from './driveService';
+import { t } from '../i18n';
+
+/**
+ * Sorgt dafür, dass ein Projekt nur in einem Tab geöffnet ist (siehe io/projectLock.ts).
+ * Wird es in einem zweiten Tab geöffnet, bietet dieser an, es zu übernehmen; der erste
+ * Tab speichert dann und schließt das Projekt.
+ */
+export function startTabGuard(): () => void {
+  const guard = async (id: string) => {
+    if (await claimProject(id)) return;
+    if (useStore.getState().project?.id !== id) return;
+    const name = useStore.getState().project!.name;
+    // noch nichts geändert: das Projekt wurde eben erst geöffnet
+    closeProject();
+    const take = await confirmDialog({
+      title: t("Projekt ist in einem anderen Tab geöffnet"),
+      message: t(
+        "„{0}“ ist in diesem Browser bereits in einem anderen Tab oder Fenster geöffnet. In zwei Tabs zugleich gingen Änderungen verloren. Wenn Sie hier weiterarbeiten, speichert der andere Tab und schließt das Projekt.",
+        [name],
+      ),
+      confirmLabel: t("Hier weiterarbeiten"),
+    });
+    if (!take) return;
+    requestTakeover(id);
+    if (await claimProject(id, 15_000)) {
+      const p = await loadProject(id); // frisch laden: der andere Tab hat eben gespeichert
+      if (p && !useStore.getState().project) openProject(p);
+      else releaseProject(id);
+    } else toast(t("Der andere Tab hat das Projekt nicht freigegeben. Bitte schließen Sie es dort."), 'error', { ms: 7000 });
+  };
+
+  let current: string | null = null;
+  const onProject = (id: string | null) => {
+    if (id === current) return;
+    current = id;
+    if (!id) releaseProject();
+    else if (!holdsProject(id)) void guard(id);
+  };
+  onProject(useStore.getState().project?.id ?? null);
+  const unsub = useStore.subscribe((s, prev) => {
+    if (s.project?.id !== prev.project?.id) onProject(s.project?.id ?? null);
+  });
+  // ein anderer Tab möchte das hier geöffnete Projekt übernehmen: speichern, schließen, freigeben
+  const off = onTakeoverRequest((id) => {
+    const s = useStore.getState();
+    if (s.project?.id !== id) return;
+    void (async () => {
+      const name = s.project!.name;
+      try {
+        // Einen laufenden Abgleich erst zu Ende führen: Sein Ergebnis muss in dem Stand stecken,
+        // den der andere Tab gleich lädt.
+        await Promise.allSettled([folderSyncIdle(), driveSyncIdle()]);
+        const now = useStore.getState();
+        if (now.project?.id === id && now.saveState !== 'saved') await saveProject(now.project);
+      } catch (e) {
+        // nicht übergeben: der andere Tab bekäme einen älteren Stand, die letzten Änderungen hier gingen verloren
+        console.error(e);
+        toast(t("Das Projekt konnte nicht gespeichert werden und bleibt deshalb in diesem Tab geöffnet."), 'error', { ms: 8000 });
+        return;
+      }
+      if (useStore.getState().project?.id !== id) return;
+      closeProject(); // gibt über onProject(null) die Sperre frei
+      toast(t("„{0}“ wird jetzt in einem anderen Tab bearbeitet und wurde hier geschlossen.", [name]), 'info', { ms: 8000 });
+    })();
+  });
+  return () => {
+    unsub();
+    off();
+    releaseProject();
+  };
+}

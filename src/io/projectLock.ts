@@ -1,0 +1,117 @@
+/**
+ * Ein Projekt ist immer nur in EINEM Tab (bzw. Fenster) dieses Browsers geöffnet.
+ *
+ * Zwei Tabs hätten je ihren eigenen Arbeitsstand, speicherten abwechselnd das ganze
+ * Projekt (der zuletzt speichernde gewinnt) und glichen beide mit dem gemeinsamen
+ * Ordner oder Drive ab. Was im einen Tab entsteht, sähe für den anderen wie „gelöscht“
+ * aus – und würde auch bei den anderen Beteiligten entfernt.
+ *
+ * Umsetzung mit Web Locks: Der Browser gibt die Sperre von selbst frei, wenn der Tab
+ * geschlossen wird oder abstürzt. Ohne Web Locks (sehr alte Browser) gibt es keine Prüfung.
+ */
+
+const lockName = (id: string) => `qualicode:project:${id}`;
+
+interface LockManagerLike {
+  request(name: string, options: { ifAvailable?: boolean; signal?: AbortSignal }, callback: (lock: unknown) => Promise<void> | void): Promise<unknown>;
+  query(): Promise<{ held?: { name?: string }[] }>;
+}
+
+let manager: LockManagerLike | null | undefined;
+function locks(): LockManagerLike | null {
+  if (manager !== undefined) return manager;
+  const l = typeof navigator !== 'undefined' ? (navigator as unknown as { locks?: LockManagerLike }).locks : undefined;
+  return l && typeof l.request === 'function' ? l : null;
+}
+
+/** Nur für Tests: eigene Sperrverwaltung einsetzen (`undefined` = wieder die des Browsers). */
+export function setLockManager(m: LockManagerLike | null | undefined) {
+  manager = m;
+  held = null;
+  claims.clear();
+}
+
+let held: { id: string; release: () => void } | null = null;
+const claims = new Map<string, Promise<boolean>>();
+
+/** Hält dieser Tab das Projekt? (Ohne Web Locks: immer ja.) */
+export function holdsProject(id: string): boolean {
+  return !locks() || held?.id === id;
+}
+
+/** Ergebnis des laufenden bzw. letzten Belegungsversuchs für dieses Projekt. */
+export function whenClaimed(id: string): Promise<boolean> {
+  return claims.get(id) ?? Promise.resolve(holdsProject(id));
+}
+
+/**
+ * Belegt das Projekt für diesen Tab. `false`: Es ist in einem anderen Tab geöffnet.
+ * Mit `waitMs` wird so lange gewartet, bis der andere Tab es freigibt (Übernahme).
+ */
+export function claimProject(id: string, waitMs = 0): Promise<boolean> {
+  const l = locks();
+  if (!l || held?.id === id) return Promise.resolve(true);
+  if (held) releaseProject();
+  const attempt = new Promise<boolean>((resolve) => {
+    const ctl = waitMs > 0 ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), waitMs) : undefined;
+    l.request(lockName(id), ctl ? { signal: ctl.signal } : { ifAvailable: true }, (lock) => {
+      if (timer) clearTimeout(timer);
+      if (!lock) {
+        resolve(false);
+        return;
+      }
+      // die Sperre gilt, bis dieses Versprechen erfüllt wird
+      return new Promise<void>((done) => {
+        held = { id, release: done };
+        resolve(true);
+      });
+    }).catch(() => resolve(false)); // abgebrochen (Zeit abgelaufen)
+  });
+  claims.set(id, attempt);
+  void attempt.then(() => {
+    if (claims.get(id) === attempt) claims.delete(id);
+  });
+  return attempt;
+}
+
+export function releaseProject(id?: string) {
+  if (!held || (id !== undefined && held.id !== id)) return;
+  held.release();
+  held = null;
+}
+
+/** Ist das Projekt gerade in einem ANDEREN Tab geöffnet? */
+export async function openElsewhere(id: string): Promise<boolean> {
+  const l = locks();
+  if (!l || held?.id === id) return false;
+  try {
+    return ((await l.query()).held ?? []).some((x) => x.name === lockName(id));
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------- Verständigung zwischen den Tabs ---------------- */
+
+type TabMessage = { type: 'takeover'; id: string };
+let channel: BroadcastChannel | null | undefined;
+function tabs(): BroadcastChannel | null {
+  if (channel === undefined) channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('qualicode-tabs') : null;
+  return channel;
+}
+
+/** Bittet den Tab, der das Projekt offen hat, es zu speichern und zu schließen. */
+export function requestTakeover(id: string) {
+  tabs()?.postMessage({ type: 'takeover', id } satisfies TabMessage);
+}
+
+export function onTakeoverRequest(handler: (id: string) => void): () => void {
+  const c = tabs();
+  if (!c) return () => undefined;
+  const listener = (e: MessageEvent<TabMessage>) => {
+    if (e.data?.type === 'takeover' && typeof e.data.id === 'string') handler(e.data.id);
+  };
+  c.addEventListener('message', listener);
+  return () => c.removeEventListener('message', listener);
+}
