@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Project } from '../model/types';
 import { LockedError } from '../io/crypto';
 import { useStore, replaceProject, toast, openProject } from './store';
-import { createBackup, listBackups, loadBackup, type BackupInfo, type BackupReason } from '../io/backups';
+import { createBackup, IncompleteBackupError, listBackups, loadBackup, type BackupInfo, type BackupReason } from '../io/backups';
 import {
   fileBackupSupported,
   filePermission,
@@ -178,12 +178,24 @@ export async function backupNow() {
  * Sicherung neu hinzugekommen ist – auch von anderen –, bleibt erhalten; sonst würde es beim
  * nächsten Abgleich bei allen gelöscht.
  */
-export async function restoreBackup(key: string, opts: { keepNewer?: boolean } = {}) {
-  const backup = await loadBackup(key);
-  if (!backup) {
-    toast(t("Sicherung nicht gefunden"), 'error');
-    return;
+/** Lädt einen Sicherungspunkt; meldet verständlich, wenn er fehlt oder unvollständig ist. */
+export async function loadBackupChecked(key: string): Promise<Project | null> {
+  try {
+    const backup = await loadBackup(key);
+    if (!backup) toast(t("Sicherung nicht gefunden"), 'error');
+    return backup;
+  } catch (e) {
+    if (!(e instanceof IncompleteBackupError)) throw e;
+    toast(t("Dieser Sicherungspunkt ist unvollständig (es fehlt der Text von: {0}) und wird deshalb nicht verwendet. Bitte einen anderen wählen.", [e.documents.join(', ')]), 'error', {
+      ms: 10000,
+    });
+    return null;
   }
+}
+
+export async function restoreBackup(key: string, opts: { keepNewer?: boolean } = {}) {
+  const backup = await loadBackupChecked(key);
+  if (!backup) return;
   // aktuellen Stand vorher sichern
   await runBackup('before-restore', true);
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
@@ -193,7 +205,7 @@ export async function restoreBackup(key: string, opts: { keepNewer?: boolean } =
 }
 
 export async function openBackupAsCopy(key: string) {
-  const backup = await loadBackup(key);
+  const backup = await loadBackupChecked(key);
   if (!backup) return;
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   backup.id = uid();

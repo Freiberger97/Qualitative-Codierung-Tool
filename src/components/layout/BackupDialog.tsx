@@ -6,13 +6,14 @@ import {
   useBackup,
   backupNow,
   restoreBackup,
+  loadBackupChecked,
   openBackupAsCopy,
   linkBackupFile,
   unlinkBackupFile,
   resumeFileBackup,
   setBackupInterval,
 } from '../../store/backupService';
-import { listBackups, loadBackup, deleteBackup, storageEstimate, type BackupInfo } from '../../io/backups';
+import { listBackups, deleteBackup, storageEstimate, type BackupInfo } from '../../io/backups';
 import { persistState, requestPersistentStorage, type PersistState } from '../../io/storagePersist';
 import { serializeProject } from '../../io/projectFile';
 import { sealForProject } from '../../io/secure';
@@ -208,7 +209,7 @@ function BackupBody({ close }: { close: () => void }) {
                         className="icon-btn small"
                         title={tr("Als Projektdatei herunterladen")}
                         onClick={async () => {
-                          const stored = await loadBackup(b.key);
+                          const stored = await loadBackupChecked(b.key);
                           if (!stored) return;
                           // mit der HEUTIGEN Verschlüsselung des Projekts: eine Sicherung von vor dem Einschalten
                           // (oder vor einem Passwortwechsel) verließe den Browser sonst offen bzw. mit altem Passwort

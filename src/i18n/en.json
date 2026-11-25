@@ -424,6 +424,7 @@
  "Diese Stelle der Aufnahme abspielen": "Play this part of the recording",
  "Diesen Stand wiederherstellen (rückgängig machbar)": "Restore this state (can be undone)",
  "Dieser Link öffnet ein Projekt aus Google Drive – dafür muss Google Drive zuerst eingerichtet werden.": "This link opens a project from Google Drive – Google Drive must be set up first.",
+ "Dieser Sicherungspunkt ist unvollständig (es fehlt der Text von: {0}) und wird deshalb nicht verwendet. Bitte einen anderen wählen.": "This backup is incomplete (the text of {0} is missing) and is therefore not used. Please choose another one.",
  "Dieses Projekt": "This project",
  "Dieses Projekt wird mit anderen geteilt. Wiederhergestellt wird der Stand von {0}, {1} – alles, was seitdem neu hinzugekommen ist (auch von anderen), bleibt erhalten.": "This project is shared with others. The state of {0}, {1} will be restored – everything added since then (including by others) is kept.",
  "Dok. ·": "docs ·",

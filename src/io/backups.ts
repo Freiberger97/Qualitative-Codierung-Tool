@@ -141,6 +141,14 @@ export async function createBackup(project: Project, reason: BackupReason = 'aut
   return info;
 }
 
+/** Zu einem Sicherungspunkt fehlen gespeicherte Dokumenttexte. */
+export class IncompleteBackupError extends Error {
+  constructor(public documents: string[]) {
+    super(`Sicherung unvollständig: ${documents.join(', ')}`);
+    this.name = 'IncompleteBackupError';
+  }
+}
+
 export async function loadBackup(key: string): Promise<Project | null> {
   const { snapshots, texts } = db();
   const rec = await get<BackupRecord>(key, snapshots);
@@ -148,8 +156,12 @@ export async function loadBackup(key: string): Promise<Project | null> {
   const ids = Object.keys(rec.textRefs);
   const values = await getMany<string | undefined>(ids.map((id) => rec.textRefs[id]), texts);
   const p = structuredClone(rec.skeleton);
+  // Fehlt ein Text (beschädigter Browserspeicher), darf er nicht stillschweigend durch einen leeren
+  // ersetzt werden: Beim Wiederherstellen ginge das Dokument samt allen Codierungen verloren.
+  const missing = ids.filter((id, i) => p.documents[id] && values[i] === undefined);
+  if (missing.length) throw new IncompleteBackupError(missing.map((id) => p.documents[id].name));
   ids.forEach((id, i) => {
-    if (p.documents[id]) p.documents[id].text = values[i] ?? '';
+    if (p.documents[id]) p.documents[id].text = values[i]!;
   });
   return sanitizeProject(p);
 }

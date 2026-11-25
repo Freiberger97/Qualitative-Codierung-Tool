@@ -91,3 +91,19 @@ describe('Sicherungspunkte in IndexedDB', () => {
     expect(await listBackups(p.id)).toEqual([]);
   });
 });
+
+describe('Unvollständige Sicherung', () => {
+  it('fehlt ein gespeicherter Text, wird die Sicherung abgelehnt statt ein leeres Dokument wiederherzustellen', async () => {
+    const { createStore, keys, del } = await import('idb-keyval');
+    const { IncompleteBackupError } = await import('../src/io/backups');
+    const p = { ...createSampleProject(), id: 'p-incomplete' };
+    const info = (await createBackup(p, 'manual', 1_000_000))!;
+    expect((await loadBackup(info.key))!.documents).toBeDefined();
+    // einen Text aus dem Browserspeicher entfernen (beschädigter Speicher)
+    const texts = createStore('qualicode-backup-texts', 'texts');
+    const all = await keys(texts);
+    expect(all.length).toBeGreaterThan(0);
+    await del(all[0], texts);
+    await expect(loadBackup(info.key)).rejects.toBeInstanceOf(IncompleteBackupError);
+  });
+});
