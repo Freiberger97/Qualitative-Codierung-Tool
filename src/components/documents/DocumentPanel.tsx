@@ -18,6 +18,7 @@ import {
   CircleCheck,
   FileType,
   FileX,
+  FileDown,
 } from 'lucide-react';
 import type { ID, MediaRef, OriginalRef, QDocument } from '../../model/types';
 import { saveOriginal } from '../../io/mediaStore';
@@ -25,6 +26,7 @@ import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../
 import { useProject, segmentsOfDocuments } from '../../store/derived';
 import { sortedDocuments, sortedGroups } from '../../model/projectOps';
 import * as A from '../../store/actions';
+import { exportCodedDocument } from '../../store/exportActions';
 import { openMenu, type MenuItem } from '../common/Menu';
 import { promptDialog, openModal, ModalHeader } from '../common/modal';
 import { pickFiles } from '../../io/download';
@@ -206,6 +208,10 @@ export function DocumentPanel() {
       ...(doc.original
         ? [{ label: t("Original-PDF entfernen …"), icon: <FileX size={15} />, onClick: () => void unlinkOriginalInteractive(doc.id) } as MenuItem]
         : []),
+      { divider: true },
+      { header: t("Mit Codierungen exportieren") },
+      { label: t("Als Word-Dokument (.doc)"), icon: <FileDown size={15} />, onClick: () => exportCodedDocument(doc.id, 'word') },
+      { label: t("Als HTML (zum Drucken)"), icon: <FileDown size={15} />, onClick: () => exportCodedDocument(doc.id, 'html') },
       { divider: true },
       { header: t("Verschieben nach") },
       ...(doc.groupId

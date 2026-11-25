@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { collectErrors, newProject, openSample, codeTree } from './helpers';
 
 const fixture = (f: string) => path.resolve('tests', 'fixtures', f);
@@ -69,5 +70,29 @@ test('REFI-QDA: exportieren und als neues Projekt oeffnen', async ({ page }, inf
   // REFI-Importe erhalten eine eigene Projektkennung → wird direkt als neues Projekt geöffnet
   await expect(page.locator('.project-name')).toHaveText(/Homeoffice/, { timeout: 15_000 });
   await expect(page.locator('.code-row')).toHaveCount(25);
+  expect(errors).toEqual([]);
+});
+
+test('Dokument mit Codierungen exportieren (HTML und Word)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  // über das Menü des Dokuments
+  await page.locator('.doc-row', { hasText: 'Interview A' }).click({ button: 'right' });
+  const [html] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Als HTML (zum Drucken)' }).click()]);
+  expect(html.suggestedFilename()).toMatch(/^Interview_A_codiert_\d{4}-\d{2}-\d{2}\.html$/);
+  const content = readFileSync((await html.path())!, 'utf8');
+  expect(content).toContain('<h1>Interview A</h1>');
+  expect(content).toContain('18 Codierungen');
+  expect(content).toContain('Flexible Zeiteinteilung');
+  expect(content).toMatch(/background-color:#[0-9a-f]{6}">Ich kann mir den Tag so einteilen/);
+  await expect(page.locator('.toast').last()).toContainText('mit 18 Codierungen exportiert');
+
+  // über den Schnellzugriff: das gerade geöffnete Dokument als Word-Dokument
+  await page.locator('.doc-row', { hasText: 'Interview B' }).click();
+  await page.keyboard.press('Control+k');
+  await page.locator('.palette input').fill('codierungen exportieren');
+  const [doc] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(doc.suggestedFilename()).toMatch(/^Interview_B_codiert_.*\.doc$/);
+  expect(readFileSync((await doc.path())!, 'utf8')).toContain('urn:schemas-microsoft-com:office:word');
   expect(errors).toEqual([]);
 });

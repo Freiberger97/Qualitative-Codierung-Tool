@@ -67,6 +67,7 @@ import {
   importCodebookQdc,
   closeProjectSafely,
   printCodebook,
+  exportCodedDocument,
 } from '../../store/exportActions';
 import { renameProject } from '../../store/actions';
 import { promptDialog } from '../common/modal';
@@ -345,6 +346,11 @@ export function projectMenuItems(): MenuItem[] {
     { label: tr("Dokumentvariablen (Tabelle) …"), icon: <TableProperties size={15} />, onClick: showVariablesDialog },
     { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
     { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
+    {
+      label: tr("Aktuelles Dokument mit Codierungen exportieren (Word)"),
+      icon: <FileDown size={15} />,
+      onClick: () => exportCodedDocument(useStore.getState().activeDocumentId, 'word'),
+    },
     { label: tr("REFI-QDA-Export (.qdpx)"), icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
     { label: tr("Als Taguette-Projekt exportieren (.sqlite3)"), icon: <Database size={15} />, onClick: exportTaguetteFile },
     {

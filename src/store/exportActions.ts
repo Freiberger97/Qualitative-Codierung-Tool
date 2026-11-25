@@ -2,6 +2,8 @@ import { useStore, toast, closeProject } from './store';
 import { downloadBlob, downloadText, safeFilename, dateStamp, pickFiles, exportName } from '../io/download';
 import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
+import { codedDocumentHtml } from '../io/exportCodedDocument';
+import { viewProjectNow } from './derived';
 import { saveProject } from '../io/persistence';
 import { sealForProject } from '../io/secure';
 import { withUnlock } from '../components/security/unlock';
@@ -23,6 +25,25 @@ export async function exportProjectFile() {
   if (content === null) return;
   downloadText(content, `${base()}${PROJECT_FILE_EXT}`, 'application/json');
   toast(p.encryption ? t("Projektdatei verschlüsselt gespeichert") : t("Projektdatei gespeichert"), 'success');
+}
+
+/**
+ * Ein Dokument mit seinen Codierungen als Word- oder HTML-Dokument: Text mit farbig
+ * hinterlegten Stellen, daneben die Codes. Es gilt der eingestellte Filter der Codierenden.
+ */
+export function exportCodedDocument(documentId: ID | null | undefined, format: 'word' | 'html') {
+  const p = viewProjectNow() ?? project();
+  const doc = documentId ? p.documents[documentId] : undefined;
+  if (!doc) {
+    toast(t("Bitte zuerst ein Dokument öffnen."), 'info');
+    return;
+  }
+  const name = `${safeFilename(doc.name)}_${t("codiert")}_${dateStamp()}`;
+  const html = codedDocumentHtml(p, doc.id, { forWord: format === 'word' });
+  if (format === 'word') downloadText(html, `${name}.doc`, 'application/msword');
+  else downloadText(html, `${name}.html`, 'text/html;charset=utf-8');
+  const n = Object.values(p.segments).filter((s) => s.documentId === doc.id).length;
+  toast(t("„{0}“ mit {1} Codierungen exportiert", [doc.name, n]), 'success');
 }
 
 /** REFI-QDA-Modul (inkl. ZIP) erst bei Bedarf laden */
