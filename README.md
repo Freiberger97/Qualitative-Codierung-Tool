@@ -196,7 +196,8 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
   - Die Rolle (Interviewer/in oder Befragte/r) ist voreingestellt (`I…` = Interviewer), lässt sich ändern und wird mit dem Projekt geteilt.
   - *Beiträge codieren* codiert alle Beiträge einer Person auf einmal (ohne die Kennung).
   - Die Textsuche kann Interviewer-Beiträge auslassen, und im Dokument lassen sie sich abblenden.
-- Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale).
+- Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale wie Alter, Geschlecht, Gruppe).
+- **Variablen als Tabelle** (*Projektmenü → Dokumentvariablen (Tabelle) …*): alle Dokumente × Variablen in einem Raster. Werte tippen (`Enter`/Pfeiltasten wechseln die Zeile, vorhandene Werte werden vorgeschlagen), eine in Excel oder LibreOffice kopierte Spalte direkt einfügen, Variablen über den Spaltenkopf umbenennen oder löschen. **CSV-Import:** erste Spalte Dokumentname, erste Zeile Variablennamen; Dokumente werden am Namen erkannt (ohne Groß-/Kleinschreibung, Umlaute und Dateiendung), vor dem Import zeigt eine Übersicht Zuordnungen, neue Variablen und nicht gefundene Namen. Leere Zellen ändern nichts. Export als CSV; die Werte stehen in der Code-Matrix (Spalten nach Variable) und bei Abfragen (Fallauswahl) bereit.
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
 - **Lange Dokumente:** Auch sehr lange Transkripte lassen sich flüssig bearbeiten. Gemessen in der Produktionsversion mit 3000 Absätzen (rund 120 000 Wörtern) und 2000 Codierungen: Öffnen etwa 3 s, eine Codierung etwa 0,25 s, flüssiges Scrollen. Typische Interviews sind um ein Vielfaches kürzer.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).

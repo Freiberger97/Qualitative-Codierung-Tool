@@ -24,6 +24,7 @@ import {
   Clock,
   Play,
   Sparkles,
+  TableProperties,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { getAncestors, getChildren, getPath, topLevelSelection } from '../../model/codeTree';
@@ -44,6 +45,7 @@ import { WeightInput } from '../common/WeightInput';
 import { t, locale } from '../../i18n';
 import { maskedText, readableRange } from '../../model/timecodes';
 import { coverage, doneBy } from '../../model/progress';
+import { showVariablesDialog } from '../tools/VariablesDialog';
 import { coderName } from '../../model/coders';
 import { getCoderIdentity } from '../../io/participant';
 import { playSegment, segmentTimes } from '../media/mediaActions';
@@ -569,6 +571,9 @@ function DocumentInspector({ id }: { id: ID }) {
           }}
         >
           <Plus size={13} /> {t("Variable hinzufügen")}
+        </button>
+        <button className="link small" onClick={showVariablesDialog} title={t("Variablen aller Dokumente als Tabelle bearbeiten, aus Excel einfügen oder als CSV importieren")}>
+          <TableProperties size={13} /> {t("Alle als Tabelle …")}
         </button>
       </div>
 

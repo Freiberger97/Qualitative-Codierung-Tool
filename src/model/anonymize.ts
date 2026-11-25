@@ -1,5 +1,5 @@
 import type { ID, Project } from './types';
-import { toCsv } from './csv';
+import { parseCsv, toCsv } from './csv';
 import { t as tr } from '../i18n';
 
 /**
@@ -236,33 +236,7 @@ export function mappingCsv(rules: Replacement[], counts?: number[]): string {
 
 /** Liest eine Zuordnungsliste (CSV mit ; , oder Tab) wieder ein. */
 export function parseMappingCsv(text: string): Replacement[] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  const t = text.replace(/^﻿/, '');
-  for (let i = 0; i < t.length; i++) {
-    const ch = t[i];
-    if (quoted) {
-      if (ch === '"' && t[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ';' || ch === ',' || ch === '\t') {
-      row.push(cell);
-      cell = '';
-    } else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && t[i + 1] === '\n') i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else cell += ch;
-  }
-  if (cell || row.length) rows.push([...row, cell]);
-  const body = rows.filter((r) => r.some((c) => c.trim()));
+  const body = parseCsv(text);
   if (body[0] && /original/i.test(body[0][0])) body.shift();
   return body.filter((r) => r[0]?.trim()).map((r) => ({ find: r[0].trim(), replace: r[1] ?? '', regex: /^(ja|yes)$/i.test((r[3] ?? '').trim()) }));
 }

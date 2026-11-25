@@ -16,6 +16,7 @@ import { frequencies } from './derived';
 import { t, tn } from '../i18n';
 import { readableRange } from '../model/timecodes';
 import { isDone, setDone } from '../model/progress';
+import { applyVariableImport, renameVariable, type VariableImportPlan } from '../model/variables';
 
 const state = () => useStore.getState();
 const project = () => state().project!;
@@ -600,6 +601,32 @@ export function addVariable(name: string) {
   update(t("Variable „{0}“ angelegt", [n]), (p) => {
     p.variableNames.push(n);
   });
+}
+
+export function renameVariableTo(from: string, to: string): boolean {
+  let ok = false;
+  update(t("Variable „{0}“ umbenannt", [from]), (p) => {
+    ok = renameVariable(p, from, to);
+  });
+  return ok;
+}
+
+/** Viele Werte in einem Schritt setzen (Import, Einfügen aus der Tabellenkalkulation) */
+export function setVariablesBulk(changes: { documentId: ID; name: string; value: string }[], label: string): number {
+  let n = 0;
+  update(label, (p) => {
+    for (const c of changes) {
+      const d = p.documents[c.documentId];
+      if (!d || !p.variableNames.includes(c.name) || (d.variables[c.name] ?? '') === c.value) continue;
+      d.variables = { ...d.variables, [c.name]: c.value };
+      n++;
+    }
+  });
+  return n;
+}
+
+export function importVariables(plan: VariableImportPlan) {
+  update(t("Dokumentvariablen importiert"), (p) => applyVariableImport(p, plan));
 }
 
 export function removeVariable(name: string) {

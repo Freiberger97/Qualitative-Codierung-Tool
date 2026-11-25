@@ -43,6 +43,7 @@ import {
   Languages,
   Sparkles,
   Command,
+  TableProperties,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
@@ -76,6 +77,7 @@ import { t as tr, getLang } from '../../i18n';
 import { switchLanguage } from '../../store/exportActions';
 import { showAiSettings } from '../ai/AiSettingsDialog';
 import { openCommandPalette } from './CommandPalette';
+import { showVariablesDialog } from '../tools/VariablesDialog';
 import { MOD } from '../keys';
 
 export const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
@@ -340,6 +342,7 @@ export function projectMenuItems(): MenuItem[] {
     { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
     { label: tr("KI-Assistenz …"), icon: <Sparkles size={15} />, onClick: showAiSettings },
     { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
+    { label: tr("Dokumentvariablen (Tabelle) …"), icon: <TableProperties size={15} />, onClick: showVariablesDialog },
     { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
     { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
     { label: tr("REFI-QDA-Export (.qdpx)"), icon: <FileArchive size={15} />, onClick: exportProjectQdpx },

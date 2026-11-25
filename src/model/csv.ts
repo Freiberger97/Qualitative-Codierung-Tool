@@ -6,12 +6,69 @@ import { getLang } from '../i18n';
  */
 export const csvSep = () => (getLang() === 'en' ? ',' : ';');
 
-function csvCell(v: string | number, sep: string): string {
+function csvCell(v: string | number, _sep: string): string {
   const s = String(v);
-  return s.includes(sep) || /["\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // immer schützen, was in irgendeiner Fassung Trennzeichen sein kann – so bleibt die Datei in beiden Sprachen einlesbar
+  return /[;,\t"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function toCsv(rows: (string | number)[][]): string {
   const sep = csvSep();
   return '\uFEFF' + rows.map((r) => r.map((c) => csvCell(c, sep)).join(sep)).join('\r\n');
+}
+
+/** Trennzeichen eines Datensatzes erkennen: das häufigste von ; , Tab bis zum Zeilenende (außerhalb von Anführungszeichen) */
+function detectSeparator(text: string, from: number): string {
+  let semi = 0;
+  let comma = 0;
+  let tab = 0;
+  let quoted = false;
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') quoted = !quoted;
+    else if (quoted) continue;
+    else if (ch === '\n' || ch === '\r') break;
+    else if (ch === ';') semi++;
+    else if (ch === ',') comma++;
+    else if (ch === '\t') tab++;
+  }
+  if (tab >= semi && tab >= comma && tab > 0) return '\t';
+  return comma > semi ? ',' : ';';
+}
+
+/**
+ * CSV oder aus einer Tabellenkalkulation kopierte Zellen lesen. Das Trennzeichen
+ * (Semikolon, Komma oder Tab) wird je Zeile erkannt; Anführungszeichen schützen
+ * Trennzeichen und Zeilenumbrüche in Zellen. Leere Zeilen entfallen.
+ */
+export function parseCsv(text: string, separator?: string): string[][] {
+  const t = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  let sep = separator ?? detectSeparator(t, 0);
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (quoted) {
+      if (ch === '"' && t[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && cell === '') quoted = true;
+    else if (ch === sep) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && t[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+      if (!separator) sep = detectSeparator(t, i + 1);
+    } else cell += ch;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows.filter((r) => r.some((c) => c.trim()));
 }

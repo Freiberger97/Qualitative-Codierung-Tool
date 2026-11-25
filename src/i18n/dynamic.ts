@@ -42,4 +42,5 @@ export const dynamicKeys = () => [
   t('Memos'),
   t('Code-Matrix'),
   t('Zuordnungsliste'),
+  t('Dokumentvariablen'),
 ];
