@@ -4223,3 +4223,32 @@ button.seg-time-badge {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---------------- Codierfortschritt ---------------- */
+.doc-done {
+  display: inline-flex;
+  color: var(--muted);
+  flex: none;
+}
+.doc-done.mine {
+  color: #1d7a45;
+}
+.icon-btn.done-toggle {
+  color: #1d7a45;
+}
+.done-count {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.doc-done-check {
+  margin: 6px 0 2px;
+}
+.doc-done-others {
+  margin: 0 0 8px;
+}
+@media (prefers-color-scheme: dark) {
+  .doc-done.mine,
+  .icon-btn.done-toggle {
+    color: #6fcf97;
+  }
+}

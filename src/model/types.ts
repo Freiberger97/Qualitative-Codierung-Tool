@@ -51,6 +51,15 @@ export interface QDocument {
   updatedAt: string;
 }
 
+/** „Von dieser Person fertig codiert“ – je Dokument und Person ein Eintrag */
+export interface DocProgress {
+  id: string;
+  documentId: ID;
+  coderId: ID;
+  done: true;
+  updatedAt: string;
+}
+
 export interface OriginalRef {
   kind: 'pdf';
   name: string;
@@ -123,6 +132,8 @@ export interface Project {
   coders: Record<ID, Coder>;
   /** Fallzusammenfassungen (Themenmatrix) */
   summaries: Record<string, CaseSummary>;
+  /** Codierfortschritt: wer hat welches Dokument als fertig codiert markiert */
+  progress?: Record<string, DocProgress>;
   /** Projektlogbuch: datierte Einträge zu Methodenentscheidungen */
   logbook: Record<ID, LogEntry>;
   /** Änderungsverlauf (wer hat wann was geändert), begrenzt auf die letzten Einträge */

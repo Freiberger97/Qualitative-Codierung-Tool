@@ -1,6 +1,6 @@
 import { openModal, ModalHeader } from '../common/modal';
 import { t } from '../../i18n';
-import { MOD } from '../keys';
+import { MOD, MOD_ALT } from '../keys';
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
@@ -37,6 +37,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("Markierung auf Code ziehen"), t("Per Drag & Drop codieren")],
       [t("Absatznummer anklicken"), t("Ganzen Absatz markieren (Umschalt: erweitern)")],
       [t("Alt+↓ / Alt+↑ (im Text)"), t("Nächsten / vorigen Absatz markieren (Umschalt: erweitern)")],
+      [t("{0}N", [MOD_ALT]), t("Nächste uncodierte Stelle markieren (Interviewer-Beiträge werden übersprungen)")],
       [t("Esc"), t("Markierung aufheben")],
     ],
   },

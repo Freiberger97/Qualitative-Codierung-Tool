@@ -15,6 +15,7 @@ import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
 import { t, tn } from '../i18n';
 import { readableRange } from '../model/timecodes';
+import { isDone, setDone } from '../model/progress';
 
 const state = () => useStore.getState();
 const project = () => state().project!;
@@ -522,6 +523,18 @@ export function addSegmentsBulk(codeId: ID, items: { documentId: ID; start: numb
     }
   });
   return n;
+}
+
+/** „Von mir fertig codiert“ ein- oder ausschalten */
+export function toggleDocumentDone(id: ID): boolean {
+  const doc = project().documents[id];
+  if (!doc) return false;
+  const me = getCoderIdentity();
+  const now = !isDone(project(), id, me.id);
+  update(now ? t("„{0}“ als fertig codiert markiert", [doc.name]) : t("„{0}“ wieder als offen markiert", [doc.name]), (p) => {
+    setDone(p, id, ensureCoder(p, me).id, now);
+  });
+  return now;
 }
 
 export function setDocumentOriginal(id: ID, original: OriginalRef | undefined) {

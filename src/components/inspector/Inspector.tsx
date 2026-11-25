@@ -43,6 +43,9 @@ import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
 import { t, locale } from '../../i18n';
 import { maskedText, readableRange } from '../../model/timecodes';
+import { coverage, doneBy } from '../../model/progress';
+import { coderName } from '../../model/coders';
+import { getCoderIdentity } from '../../io/participant';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { openAutocode } from '../ai/AutocodeDialog';
@@ -480,6 +483,9 @@ function DocumentInspector({ id }: { id: ID }) {
   const top = Array.from(counts.entries())
     .filter(([cid]) => project.codes[cid])
     .sort((a, b) => b[1] - a[1]);
+  const me = getCoderIdentity();
+  const finished = doneBy(project, id);
+  const cov = coverage(project, doc, segs);
 
   return (
     <div className="inspector-body">
@@ -503,6 +509,33 @@ function DocumentInspector({ id }: { id: ID }) {
           <span>{t("Codierungen")}</span>
         </div>
       </div>
+      {cov.total > 0 && (
+        <div className="progress-block" title={t("{0} von {1} zu codierenden Absätzen tragen mindestens eine Codierung (Interviewer-Beiträge zählen nicht mit).", [cov.coded, cov.total])}>
+          <div className="row-between small">
+            <span>{t("Codierte Absätze")}</span>
+            <span>
+              {cov.coded} / {cov.total}
+            </span>
+          </div>
+          <div className="progress">
+            <div style={{ width: `${cov.percent}%` }} />
+          </div>
+        </div>
+      )}
+      <label className="check doc-done-check">
+        <input type="checkbox" checked={finished.includes(me.id)} onChange={() => void A.toggleDocumentDone(id)} />
+        <span>{t("Von mir fertig codiert")}</span>
+      </label>
+      {finished.filter((c) => c !== me.id).length > 0 && (
+        <p className="small muted doc-done-others">
+          {t("Fertig codiert auch von: {0}", [
+            finished
+              .filter((c) => c !== me.id)
+              .map((c) => coderName(project, c, me))
+              .join(', '),
+          ])}
+        </p>
+      )}
       <Field label={t("Dokument-Memo")} icon={<StickyNote size={13} />}>
         <AutoTextarea value={doc.memo} onChange={(v) => A.setDocumentMemo(id, v)} placeholder={t("Kontext, Interviewsituation, Auffälligkeiten …")} minRows={3} />
       </Field>

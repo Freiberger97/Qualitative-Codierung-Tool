@@ -5,3 +5,6 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 
 /** Vorsatz für Tastenkürzel ohne Funktionstasten: „⌘“ bzw. „Strg+“ / „Ctrl+“ */
 export const MOD = isMac ? '⌘' : t('Strg+');
+
+/** Vorsatz für Alt-Kürzel: „⌥“ auf dem Mac, sonst „Alt+“ */
+export const MOD_ALT = isMac ? '⌥' : 'Alt+';

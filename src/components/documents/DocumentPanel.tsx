@@ -15,6 +15,7 @@ import {
   Headphones,
   Video,
   Mic,
+  CircleCheck,
   FileType,
   FileX,
 } from 'lucide-react';
@@ -31,6 +32,9 @@ import { DOCUMENT_ACCEPT, importDocumentFile, baseName } from '../../io/importDo
 import { attachMedia, mediaRefOf, linkMediaInteractive, offerLinkInPlace } from '../media/mediaActions';
 import type { MediaFileHandle } from '../../io/mediaHandles';
 import { openTranscribe } from '../media/TranscribeDialog';
+import { doneBy, isDone } from '../../model/progress';
+import { coderName } from '../../model/coders';
+import { getCoderIdentity } from '../../io/participant';
 import { linkOriginalInteractive, unlinkOriginalInteractive } from '../viewer/pdfActions';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
@@ -169,6 +173,8 @@ export function DocumentPanel() {
   const groups = sortedGroups(project);
   const ungrouped = sortedDocuments(project, null);
   const total = Object.keys(project.documents).length;
+  const me = getCoderIdentity();
+  const doneCount = Object.keys(project.documents).filter((id) => isDone(project, id, me.id)).length;
 
   const docMenu = (doc: QDocument, x: number, y: number) => {
     const items: MenuItem[] = [
@@ -181,6 +187,11 @@ export function DocumentPanel() {
         },
       },
       { label: t("Text bearbeiten …"), icon: <FileEdit size={15} />, onClick: () => editDocumentText(doc.id) },
+      {
+        label: isDone(project, doc.id, me.id) ? t("Wieder als offen markieren") : t("Als fertig codiert markieren"),
+        icon: <CircleCheck size={15} />,
+        onClick: () => void A.toggleDocumentDone(doc.id),
+      },
       {
         label: doc.media ? t("Andere Aufnahme verknüpfen …") : t("Aufnahme verknüpfen …"),
         icon: <Headphones size={15} />,
@@ -263,6 +274,8 @@ export function DocumentPanel() {
     const n = byDoc.get(d.id)?.length ?? 0;
     const isActive = d.id === activeId;
     const isSelected = selection?.kind === 'document' && selection.id === d.id;
+    const finished = doneBy(project, d.id);
+    const mine = finished.includes(me.id);
     return (
       <div
         key={d.id}
@@ -295,6 +308,16 @@ export function DocumentPanel() {
           <FileText size={15} className="doc-icon" />
         )}
         <span className="doc-name">{d.name}</span>
+        {finished.length > 0 && (
+          <span
+            className={`doc-done ${mine ? 'mine' : ''}`}
+            title={t("Fertig codiert: {0}", [finished.map((id) => coderName(project, id, me)).join(', ')])}
+            aria-label={t("Fertig codiert: {0}", [finished.map((id) => coderName(project, id, me)).join(', ')])}
+            role="img"
+          >
+            <CircleCheck size={14} />
+          </span>
+        )}
         {n > 0 && <span className="badge">{n}</span>}
         <button
           className="icon-btn small row-action"
@@ -316,6 +339,11 @@ export function DocumentPanel() {
       <div className="panel-header">
         <h2>
           {t("Dokumente")}{' '} <span className="count">{total}</span>
+          {doneCount > 0 && (
+            <span className="count done-count" title={t("{0} von {1} Dokumenten haben Sie als fertig codiert markiert.", [doneCount, total])}>
+              ✓ {doneCount}/{total}
+            </span>
+          )}
         </h2>
         <div className="panel-actions">
           <button className="icon-btn" title={t("Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML, VTT/SRT, Audio/Video)")} onClick={() => importDocumentsInteractive()}>

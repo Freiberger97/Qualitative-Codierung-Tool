@@ -22,6 +22,8 @@ import {
   FileAudio,
   Mic,
   ListVideo,
+  SkipForward,
+  CircleCheck,
 } from 'lucide-react';
 import type { Code, Coder, ID, Project, QDocument, Segment } from '../../model/types';
 import { coderName, initials } from '../../model/coders';
@@ -51,6 +53,9 @@ import { seekMedia, useMediaDerived } from '../../store/mediaService';
 import { importTranscriptInteractive, linkMediaInteractive, unlinkMediaInteractive } from '../media/mediaActions';
 import { openTranscribe } from '../media/TranscribeDialog';
 import { PdfView } from './PdfView';
+import { codableRange, coverage, isDone, nextUncoded } from '../../model/progress';
+import { toast } from '../../store/store';
+import { MOD_ALT } from '../keys';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
@@ -571,6 +576,55 @@ function DocumentView({ doc }: { doc: QDocument }) {
     document.querySelector(`.para[data-pstart="${target.start}"]`)?.scrollIntoView({ block: 'nearest' });
   };
 
+  /* ---------- Codierfortschritt ---------- */
+  const me = getCoderIdentity().id;
+  const done = useStore((s) => (s.project ? isDone(s.project, doc.id, me) : false));
+  const cov = useMemo(() => coverage({ speakerRoles } as Project, doc, docSegs), [speakerRoles, doc, docSegs]);
+  /** Ende der zuletzt angesprungenen oder markierten Stelle: von dort geht die Suche weiter */
+  const lastPos = useRef<number | null>(null);
+  if (docPending) lastPos.current = docPending.end;
+  const gotoNextUncoded = useCallback(() => {
+    const root = textRef.current;
+    const scroller = scrollRef.current;
+    if (!root || !scroller) return;
+    // Startpunkt: hinter der aktuellen/letzten Stelle, falls sie noch im Bild ist – sonst der erste sichtbare Absatz
+    const view = scroller.getBoundingClientRect();
+    const visible = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return !!r && r.bottom > view.top && r.top < view.bottom;
+    };
+    let from = 0;
+    const last = lastPos.current;
+    const lastPara = last === null ? undefined : [...paras].reverse().find((p) => p.start < last);
+    if (lastPara && visible(root.querySelector(`.para[data-pstart="${lastPara.start}"]`))) from = last!;
+    else {
+      const first = Array.from(root.querySelectorAll<HTMLElement>('.para')).find((el) => el.getBoundingClientRect().bottom > view.top + 4);
+      from = Number(first?.dataset.pstart ?? 0);
+    }
+    const next = nextUncoded({ speakerRoles } as Project, doc, docSegs, from);
+    if (!next) {
+      toast(tr("Alle Absätze dieses Dokuments sind codiert."), 'success');
+      return;
+    }
+    if (next.wrapped) toast(tr("Ende erreicht – weiter am Anfang des Dokuments."), 'info');
+    const [start, end] = codableRange(doc, next.paragraph);
+    root.querySelector(`.para[data-pstart="${next.paragraph.start}"]`)?.scrollIntoView({ block: 'center' });
+    setRange(start, end);
+    anchorPara.current = next.paragraph.index;
+    kbPara.current = next.paragraph.index;
+    lastPos.current = end;
+  }, [paras, doc, docSegs, speakerRoles, setRange]);
+  // Alt+N von überall in der Codieransicht (auch aus dem Schnellcodier-Fenster): tippen, Enter, Alt+N …
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyN' || document.querySelector('.modal')) return;
+      e.preventDefault();
+      gotoNextUncoded();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [gotoNextUncoded]);
+
   const onKeyUp = (e: React.KeyboardEvent) => {
     if (e.shiftKey) captureSelection();
     if (e.key === 'Escape') {
@@ -705,6 +759,12 @@ function DocumentView({ doc }: { doc: QDocument }) {
             <h2 title={doc.name}>{doc.name}</h2>
             <span className="muted small">
               {tr('{0} Absätze · {1} Wörter · {2} Codierungen', [paras.length, words.toLocaleString(locale()), docSegs.length])}
+              {cov.total > 0 && (
+                <span className="doc-coverage" title={tr("{0} von {1} zu codierenden Absätzen tragen mindestens eine Codierung (Interviewer-Beiträge zählen nicht mit).", [cov.coded, cov.total])}>
+                  {' · '}
+                  {tr('{0} % codiert', [cov.percent])}
+                </span>
+              )}
             </span>
           </div>
           <button
@@ -768,6 +828,25 @@ function DocumentView({ doc }: { doc: QDocument }) {
           </button>
           <button className="icon-btn" onClick={() => setGlobalPref('fontSize', Math.min(24, fontSize + 1))} title={tr("Schrift vergrößern")}>
             <Plus size={16} />
+          </button>
+          <span className="sep" />
+          <button
+            className="icon-btn"
+            onClick={gotoNextUncoded}
+            disabled={showPdf}
+            title={showPdf ? tr("Nächste uncodierte Stelle (nur in der Textansicht)") : tr("Nächste uncodierte Stelle markieren ({0}N)", [MOD_ALT])}
+            aria-label={tr("Nächste uncodierte Stelle")}
+          >
+            <SkipForward size={16} />
+          </button>
+          <button
+            className={`icon-btn ${done ? 'toggled done-toggle' : ''}`}
+            onClick={() => A.toggleDocumentDone(doc.id)}
+            aria-pressed={done}
+            title={done ? tr("Von Ihnen als fertig codiert markiert – klicken, um es wieder zu öffnen") : tr("Als fertig codiert markieren")}
+            aria-label={tr("Fertig codiert")}
+          >
+            <CircleCheck size={16} />
           </button>
           <span className="sep" />
           <button

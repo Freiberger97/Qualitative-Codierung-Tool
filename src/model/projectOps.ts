@@ -14,6 +14,7 @@ import { nextRootColor } from './colors';
 import { nextCoderColor } from './coders';
 import { normalizeSegments } from './segments';
 import { moveSummaries, pruneSummaries } from './summaries';
+import { pruneProgress } from './progress';
 import { CHANGELOG_LIMIT, pruneChangelog } from './changelog';
 import type { OutlineNode } from './outline';
 
@@ -204,6 +205,7 @@ export function deleteDocument(project: Project, id: ID): void {
   delete project.documents[id];
   for (const s of Object.values(project.segments)) if (s.documentId === id) delete project.segments[s.id];
   pruneSummaries(project);
+  pruneProgress(project);
 }
 
 export function addDocumentGroup(project: Project, name: string): DocumentGroup {
@@ -260,6 +262,14 @@ export function sanitizeProject(p: Project): Project {
   p.summaries ??= {};
   p.logbook ??= {};
   p.changelog ??= {};
+  p.progress ??= {};
+  for (const [k, e] of Object.entries(p.progress)) {
+    if (!e || typeof e.documentId !== 'string' || typeof e.coderId !== 'string' || !p.documents?.[e.documentId]) delete p.progress[k];
+    else {
+      e.id = k;
+      e.done = true;
+    }
+  }
   for (const [k, e] of Object.entries(p.changelog)) {
     if (!e || typeof e.label !== 'string' || typeof e.at !== 'string') delete p.changelog[k];
     else {

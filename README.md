@@ -130,6 +130,12 @@ Weitere Funktionen:
 - Segmente lassen sich kommentieren, einem anderen Code zuordnen, in ihren Grenzen anpassen und **als Ankerbeispiel** in die Codedefinition übernehmen.
 - **Gewichtung:** Im Detailbereich erhält ein Segment ein Gewicht von 0 bis 100, z. B. für Relevanz, Typikalität oder Ausprägung (wie in MAXQDA). Die Segmentliste filtert nach Mindestgewicht und sortiert nach Gewicht. So finden Sie die prägnantesten Stellen für Ankerbeispiele oder Zitate.
 
+### Codierfortschritt
+
+- **Nächste uncodierte Stelle** (`Alt+N` oder ⏭ über dem Text): markiert den nächsten Absatz ohne Codierung und öffnet das Schnellcodier-Fenster. Sprecherkennung und Zeitmarken bleiben außen vor, Interviewer-Beiträge werden übersprungen. So lässt sich ein Transkript zügig durcharbeiten: `Alt+N`, Code tippen, `Enter`, `Alt+N` …
+- **Abdeckung:** Neben der Wortzahl steht, wie viel Prozent der zu codierenden Absätze mindestens eine Codierung tragen; im Detailbereich des Dokuments als Balken.
+- **Fertig codiert:** Mit dem Haken über dem Text (oder im Dokumentmenü bzw. Detailbereich) markieren Sie ein Dokument als von Ihnen fertig codiert. Die Dokumentliste zeigt den Haken und zählt mit (✓ 3/12). Die Markierung gilt je Person und wird mit dem Team abgeglichen, sodass sichtbar ist, wer womit fertig ist – auch beim unabhängigen Codieren.
+
 ### Codierleitfaden (Codebuch)
 
 - Jeder Code hat **Definition**, **Ankerbeispiele**, **Kodierregeln/Abgrenzung** und ein **Memo**.
