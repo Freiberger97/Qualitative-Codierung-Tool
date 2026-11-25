@@ -190,7 +190,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
         )}
         <label className="check small">
           <input type="checkbox" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} />
-          <span>{t("Auch in Dokumentnamen, Memos, Kommentaren, Zusammenfassungen und Codedefinitionen (z. B. Ankerbeispiele) ersetzen")}</span>
+          <span>{t("Auch außerhalb der Texte ersetzen: Namen von Dokumenten, Gruppen, Codes und Projekt, Memos, Kommentare, Paraphrasen, Zusammenfassungen, Codedefinitionen, Variablenwerte, Logbuch und Änderungsverlauf")}</span>
         </label>
         {(linked.pdf.length > 0 || linked.media.length > 0) && (
           <div className="enc-warning small anonymize-linked">

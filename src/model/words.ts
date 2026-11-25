@@ -1,6 +1,6 @@
 import type { ID, Project } from './types';
 import { buildIndex, getDescendantIds } from './codeTree';
-import { interviewerTester } from './speakers';
+import { documentSpeakers, interviewerTester } from './speakers';
 import { maskTimeMarks } from './timecodes';
 import { toCsv } from './csv';
 import { t } from '../i18n';
@@ -68,11 +68,18 @@ export function wordFrequencies(project: Project, opts: WordOptions = {}): { wor
     }
     const isI = opts.skipInterviewer ? interviewerTester(project, d) : null;
     const text = maskTimeMarks(d.text); // Zeitmarken nicht als Wörter zählen
+    // Sprecherkennungen („Anna:“, „B2:“) gehören nicht zum Gesagten
+    const labels = documentSpeakers(d)
+      .filter((sp) => sp.contentStart > sp.paragraph.start)
+      .map((sp) => [sp.paragraph.start, sp.contentStart] as const);
+    let li = 0;
     for (const [a, b] of ranges) {
       const chunk = text.slice(a, b);
       for (const m of chunk.matchAll(WORD_RE)) {
         const pos = a + m.index!;
         if (isI?.(pos)) continue;
+        while (li < labels.length && labels[li][1] <= pos) li++;
+        if (li < labels.length && pos >= labels[li][0]) continue;
         const raw = m[0];
         if (raw.length < minLength || /^\d+$/.test(raw)) continue;
         const lower = raw.toLowerCase();

@@ -65,6 +65,8 @@ export function removePageFurniture(lines: PdfLine[]): PdfLine[] {
 
 function joinLines(a: string, b: string): string {
   // Silbentrennung: "Arbeits-" + "zeit" → "Arbeitszeit"; "Online-" + "Status" bleibt "Online-Status"
+  // Ergänzungsstrich: „Vor-“ + „und Nachteile“ → „Vor- und Nachteile“
+  if (/\p{L}-$/u.test(a) && /^(?:und|oder|bzw\.?|sowie|bis|als|and|or)\s/u.test(b)) return `${a} ${b}`;
   if (/\p{L}-$/u.test(a) && /^\p{Ll}/u.test(b)) return a.slice(0, -1) + b;
   if (/\p{L}-$/u.test(a)) return a + b;
   if (/­$/.test(a)) return a.slice(0, -1) + b;

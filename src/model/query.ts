@@ -114,10 +114,12 @@ export function runCodeQuery(project: Project, q: CodeQuery): Segment[] {
       for (const s of inGroup[gi]) {
         if (seen.has(s.id)) continue;
         if (q.mode !== 'any' && groups.length > 1) {
-          const ok = groups.every((__, hi) => hi === gi || inGroup[hi].some((t) => t.id !== s.id && related(s, t, relation)));
+          // ein Segment erfüllt jede Gruppe, der es selbst angehört (z. B. „A inkl. Subcodes UND A1“ für ein A1-Segment)
+          const ok = groups.every((g, hi) => hi === gi || g.has(s.codeId) || inGroup[hi].some((t) => t.id !== s.id && related(s, t, relation)));
           if (!ok) continue;
         }
-        if (exSegs.some((t) => t.id !== s.id && related(s, t, relation))) continue;
+        // NICHT: das Segment trägt selbst einen ausgeschlossenen Code oder steht in Beziehung zu einem solchen
+        if (excluded.has(s.codeId) || exSegs.some((t) => t.id !== s.id && related(s, t, relation))) continue;
         seen.add(s.id);
         out.push(s);
       }

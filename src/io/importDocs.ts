@@ -27,12 +27,19 @@ export function normalizeText(text: string, removeEmptyLines = true): string {
 }
 
 export function decodeText(buffer: ArrayBuffer): string {
-  const utf8 = new TextDecoder('utf-8').decode(buffer);
-  if (!utf8.includes('�')) return utf8.replace(/^﻿/, '');
+  const b = new Uint8Array(buffer, 0, Math.min(3, buffer.byteLength));
+  // UTF-16 mit Kennung am Dateianfang (Word/Excel „Unicode-Text“)
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer).replace(/^\uFEFF/, '');
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer).replace(/^\uFEFF/, '');
   try {
-    return new TextDecoder('windows-1252').decode(buffer);
+    // streng lesen: nur wirklich ungültiges UTF-8 gilt als alte Windows-Kodierung (ein „�“ im Text ist gültiges UTF-8)
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\uFEFF/, '');
   } catch {
-    return utf8;
+    try {
+      return new TextDecoder('windows-1252').decode(buffer);
+    } catch {
+      return new TextDecoder('utf-8').decode(buffer).replace(/^\uFEFF/, '');
+    }
   }
 }
 
@@ -132,7 +139,13 @@ export function rtfToText(rtf: string): string {
           emit('\n');
           break;
         case 'tab':
+        case 'cell': // Tabellenzelle (z. B. Sprecher | Text)
+        case 'nestcell':
           emit('\t');
+          break;
+        case 'row': // Tabellenzeile
+        case 'nestrow':
+          emit('\n');
           break;
         case 'emdash':
           emit('—');
@@ -250,5 +263,6 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
       text = decodeText(buf);
       if (looksLikeSubtitles(text)) text = cuesToTranscript(parseSubtitles(text));
   }
-  return { name, text: normalizeText(text, removeEmptyLines), ...(pages ? { pages } : {}) };
+  // NFC: „ü“ als ein Zeichen – macOS-Dateinamen und manche PDFs liefern „u“ + Trema, was Suche und Anonymisierung verfehlen würden
+  return { name: name.normalize('NFC'), text: normalizeText(text, removeEmptyLines).normalize('NFC'), ...(pages ? { pages } : {}) };
 }

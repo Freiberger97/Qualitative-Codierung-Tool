@@ -27,9 +27,22 @@ export interface Hit {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Suchtext als Muster, das beide Unicode-Schreibweisen trifft: „ü“ als ein Zeichen
+ * und als „u“ + Trema (so liefern es macOS-Dateinamen und manche PDFs).
+ */
+function literalPattern(find: string): string {
+  let out = '';
+  for (const ch of find.normalize('NFC')) {
+    const nfd = ch.normalize('NFD');
+    out += nfd === ch ? escapeRe(ch) : `(?:${escapeRe(ch)}|${escapeRe(nfd)})`;
+  }
+  return out;
+}
+
 export function ruleRegex(r: Replacement): RegExp | null {
   if (!r.find.trim()) return null;
-  let src = r.regex ? r.find : escapeRe(r.find.trim());
+  let src = r.regex ? r.find : literalPattern(r.find.trim());
   if (r.wholeWord !== false) src = `(?<![\\p{L}\\p{N}_])(?:${src})(?![\\p{L}\\p{N}_])`;
   try {
     return new RegExp(src, `gu${r.caseSensitive ? '' : 'i'}`);
@@ -103,6 +116,51 @@ export interface AnonymizeResult {
 }
 
 /** Zählt die Fundstellen je Regel (Vorschau). */
+/**
+ * Alle Felder außerhalb der Dokumenttexte, in denen Namen stehen können: Namen
+ * von Dokumenten, Gruppen, Codes und Projekt, Memos, Kommentare, Paraphrasen,
+ * Zusammenfassungen, Variablenwerte, Dateinamen verknüpfter Aufnahmen/PDFs,
+ * Logbuch und Änderungsverlauf. `f` liefert den neuen Text (oder nichts: nur zählen).
+ */
+function visitNotes(p: Project, opts: AnonymizeOptions, f: (text: string) => string | void): void {
+  const on = <T extends object, K extends keyof T>(obj: T, key: K) => {
+    const cur = obj[key];
+    if (typeof cur !== 'string' || !cur) return;
+    const next = f(cur);
+    if (typeof next === 'string' && next !== cur) (obj[key] as unknown as string) = next;
+  };
+  for (const d of Object.values(p.documents)) {
+    if (opts.documentIds && !opts.documentIds.includes(d.id)) continue;
+    on(d, 'name');
+    on(d, 'memo');
+    if (d.media) on(d.media, 'name');
+    if (d.original) on(d.original, 'name');
+    for (const [k, v] of Object.entries(d.variables ?? {})) {
+      const next = v ? f(v) : undefined;
+      if (typeof next === 'string' && next !== v) d.variables = { ...d.variables, [k]: next };
+    }
+  }
+  on(p, 'name');
+  on(p, 'memo');
+  for (const s of Object.values(p.segments)) {
+    on(s, 'comment');
+    on(s, 'paraphrase');
+    on(s, 'generalization');
+    on(s, 'reduction');
+  }
+  for (const s of Object.values(p.summaries ?? {})) on(s, 'text');
+  for (const c of Object.values(p.codes)) {
+    on(c, 'name');
+    on(c, 'description');
+    on(c, 'anchorExamples');
+    on(c, 'codingRules');
+    on(c, 'memo');
+  }
+  for (const g of Object.values(p.documentGroups)) on(g, 'name');
+  for (const e of Object.values(p.logbook ?? {})) on(e, 'text');
+  for (const e of Object.values(p.changelog ?? {})) on(e, 'label');
+}
+
 export function countHits(project: Project, rules: Replacement[], opts: AnonymizeOptions = {}): { counts: number[]; documents: number } {
   const counts = rules.map(() => 0);
   let documents = 0;
@@ -111,19 +169,12 @@ export function countHits(project: Project, rules: Replacement[], opts: Anonymiz
     const hits = findHits(d.text, rules);
     if (hits.length) documents++;
     for (const h of hits) counts[h.rule]++;
-    if (opts.includeNotes) for (const t of [d.name, d.memo]) for (const h of findHits(t, rules)) counts[h.rule]++;
   }
-  if (opts.includeNotes) for (const t of noteTexts(project)) for (const h of findHits(t, rules)) counts[h.rule]++;
+  if (opts.includeNotes)
+    visitNotes(project, opts, (t) => {
+      for (const h of findHits(t, rules)) counts[h.rule]++;
+    });
   return { counts, documents };
-}
-
-function noteTexts(p: Project): string[] {
-  return [
-    p.memo,
-    ...Object.values(p.segments).map((s) => s.comment),
-    ...Object.values(p.summaries ?? {}).map((s) => s.text),
-    ...Object.values(p.codes).flatMap((c) => [c.description, c.anchorExamples, c.codingRules, c.memo]),
-  ];
 }
 
 /** Führt die Ersetzungen aus (für Immer-Drafts). */
@@ -157,22 +208,8 @@ export function anonymizeProject(p: Project, rules: Replacement[], opts: Anonymi
       d.text = applyHits(d.text, hits);
       d.updatedAt = new Date().toISOString();
     }
-    if (opts.includeNotes) {
-      d.name = replaceIn(d.name);
-      d.memo = replaceIn(d.memo);
-    }
   }
-  if (opts.includeNotes) {
-    p.memo = replaceIn(p.memo);
-    for (const s of Object.values(p.segments)) s.comment = replaceIn(s.comment);
-    for (const s of Object.values(p.summaries ?? {})) s.text = replaceIn(s.text);
-    for (const c of Object.values(p.codes)) {
-      c.description = replaceIn(c.description);
-      c.anchorExamples = replaceIn(c.anchorExamples);
-      c.codingRules = replaceIn(c.codingRules);
-      c.memo = replaceIn(c.memo);
-    }
-  }
+  if (opts.includeNotes) visitNotes(p, opts, replaceIn);
   return { counts, documents, removedSegments };
 }
 

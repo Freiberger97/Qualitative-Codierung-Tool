@@ -48,6 +48,8 @@ type LoadState =
 
 /** Zwischenspeicher des ausgelesenen Textes (pro Dokument im Browser) */
 interface TextCache {
+  /** Fassung des Zwischenspeichers: 2 = Text in NFC */
+  v?: number;
   size: number;
   numPages: number;
   pages: { width: number; height: number; items: TextItem[] }[];
@@ -84,7 +86,7 @@ function useOriginalPdf(docId: ID): LoadState {
         pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
         if (!alive) return;
         let cache = await loadOriginalText<TextCache>(docId);
-        if (!cache || cache.size !== blob.size || cache.numPages !== pdf.numPages) {
+        if (!cache || cache.v !== 2 || cache.size !== blob.size || cache.numPages !== pdf.numPages) {
           // Text aller Seiten auslesen (für die Zuordnung zum Dokumenttext) – in Paketen, mit Fortschritt
           const pages: TextCache['pages'] = [];
           for (let first = 1; first <= pdf.numPages; first += BATCH) {
@@ -98,7 +100,7 @@ function useOriginalPdf(docId: ID): LoadState {
                   .filter((i) => 'str' in i)
                   .map((i) => {
                     const it = i as { str: string; transform: number[]; width: number };
-                    return { str: it.str, transform: it.transform, width: it.width, page: n };
+                    return { str: it.str.normalize('NFC'), transform: it.transform, width: it.width, page: n };
                   });
                 return { width: vp.width, height: vp.height, items };
               }),
@@ -107,7 +109,7 @@ function useOriginalPdf(docId: ID): LoadState {
             if (!alive) return;
             setRes({ state: 'loading', done: pages.length, total: pdf.numPages });
           }
-          cache = { size: blob.size, numPages: pdf.numPages, pages };
+          cache = { v: 2, size: blob.size, numPages: pdf.numPages, pages };
           void saveOriginalText(docId, cache);
         }
         const items: TextItem[] = [];

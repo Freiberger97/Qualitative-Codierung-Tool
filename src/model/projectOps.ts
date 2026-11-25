@@ -301,10 +301,9 @@ export function sanitizeProject(p: Project): Project {
     const seen = new Set<ID>([c.id]);
     let cur = c.parentId;
     while (cur) {
-      if (seen.has(cur)) {
-        c.parentId = null;
-        break;
-      }
+      // nur lösen, wenn der Weg zu diesem Code selbst zurückführt; wer bloß unter einem Kreis hängt, bleibt, wo er ist
+      if (cur === c.id) c.parentId = null;
+      if (seen.has(cur)) break;
       seen.add(cur);
       cur = p.codes[cur]?.parentId ?? null;
     }

@@ -96,6 +96,7 @@ export function cohenKappa(t: Table2x2): number | null {
   const bYes = (t.both + t.onlyB) / n;
   const pe = aYes * bYes + (1 - aYes) * (1 - bYes);
   if (1 - pe < 1e-12) return null; // nicht definiert (z. B. keine Person hat die Kategorie je vergeben)
+  if (Math.abs(po - pe) < 1e-12) return 0; // Rundungsrest: genau zufällige Übereinstimmung, nicht „knapp negativ“
   return (po - pe) / (1 - pe);
 }
 

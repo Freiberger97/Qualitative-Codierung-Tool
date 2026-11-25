@@ -1,6 +1,7 @@
 import type { ID, Segment } from './types';
 import { uid, nowIso } from './ids';
 import { t } from '../i18n';
+import { diffHunks, mapPosition } from './textDiff';
 
 export interface Paragraph {
   index: number; // 0-basiert
@@ -89,7 +90,10 @@ export function expandToSentence(text: string, start: number, end: number): [num
     s--;
   }
   let e = Math.max(end, start);
-  while (e < text.length) {
+  // Leerraum am Ende der Markierung zählt nicht; endet sie schon an einem Satzende, bleibt sie stehen
+  while (e > start && WS.test(text[e - 1])) e--;
+  const complete = e > start && SENTENCE_END.test(text[e - 1]) && (e >= text.length || WS.test(text[e]));
+  while (!complete && e < text.length) {
     const ch = text[e];
     if (ch === '\n') break;
     e++;
@@ -240,7 +244,11 @@ export function layoutStripes(segs: Segment[]): StripeLayout {
 
 export function clipText(text: string, max = 160): string {
   const t = text.replace(/\s+/g, ' ').trim();
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+  if (t.length <= max) return t;
+  let cut = max - 1;
+  const c = t.charCodeAt(cut - 1);
+  if (c >= 0xd800 && c <= 0xdbff) cut--; // kein halbes Emoji am Ende
+  return `${t.slice(0, cut)}…`;
 }
 
 /**
@@ -273,9 +281,9 @@ export function recodeSegment(segments: Record<ID, Segment>, id: ID, codeId: ID)
 }
 
 /**
- * Passt Segmentpositionen an, wenn der Dokumenttext bearbeitet wurde.
- * Ermittelt den geänderten Bereich über gemeinsames Präfix/Suffix.
- * Gibt die Anzahl entfernter (leer gewordener) Segmente zurück.
+ * Passt Segmentpositionen an, wenn der Dokumenttext bearbeitet wurde – auch bei
+ * Änderungen an mehreren Stellen zugleich (siehe textDiff). Gibt die Anzahl
+ * entfernter (leer gewordener) Segmente zurück.
  */
 export function adjustSegmentsForEdit(
   segments: Record<ID, Segment>,
@@ -284,27 +292,8 @@ export function adjustSegmentsForEdit(
   newText: string,
 ): number {
   if (oldText === newText) return 0;
-  let prefix = 0;
-  const maxPrefix = Math.min(oldText.length, newText.length);
-  while (prefix < maxPrefix && oldText.charCodeAt(prefix) === newText.charCodeAt(prefix)) prefix++;
-  let suffix = 0;
-  const maxSuffix = Math.min(oldText.length, newText.length) - prefix;
-  while (
-    suffix < maxSuffix &&
-    oldText.charCodeAt(oldText.length - 1 - suffix) === newText.charCodeAt(newText.length - 1 - suffix)
-  )
-    suffix++;
-  const oldEnd = oldText.length - suffix; // geänderter Bereich alt: [prefix, oldEnd)
-  const newEnd = newText.length - suffix; // neu: [prefix, newEnd)
-  const delta = newEnd - oldEnd;
-  const mapPos = (pos: number, isEnd: boolean): number => {
-    // Einfügung direkt am Segmentanfang gehört vor das Segment, am Segmentende nicht hinein.
-    if (isEnd ? pos <= prefix : pos < prefix) return pos;
-    if (pos >= oldEnd) return pos + delta;
-    if (pos === prefix) return pos;
-    // innerhalb des geänderten Bereichs
-    return isEnd ? newEnd : prefix;
-  };
+  const hunks = diffHunks(oldText, newText);
+  const mapPos = (pos: number, isEnd: boolean) => mapPosition(hunks, pos, isEnd);
   let removed = 0;
   for (const s of Object.values(segments)) {
     if (s.documentId !== documentId) continue;

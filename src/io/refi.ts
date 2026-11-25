@@ -268,8 +268,10 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const users = new Map<string, string>();
   const usersEl = child(root, 'Users');
   if (usersEl) for (const u of children(usersEl, 'User')) users.set(u.getAttribute('guid') ?? '', u.getAttribute('name') ?? '');
+  // eigene Dateien: Codierungen ohne Person tragen den Standardbenutzer des Projekts – beim Einlesen wieder „ohne Zuordnung“
+  const unassignedUser = root.getAttribute('origin') === ORIGIN ? root.getAttribute('creatingUserGUID') : null;
   const coderFor = (userGuid: string | null): string | undefined => {
-    if (!userGuid) return undefined;
+    if (!userGuid || userGuid === unassignedUser) return undefined;
     const id = GUID_RE.test(userGuid) ? userGuid : uid();
     if (!project.coders[id]) ensureCoder(project, { id, name: users.get(userGuid) || `Person ${userGuid.slice(0, 4)}` });
     return id;
@@ -301,7 +303,9 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
         skipped++;
         continue;
       }
-      let text = textOf(child(src, 'PlainTextContent'));
+      // nicht kürzen: die Positionen der Codierungen zählen ab dem ersten Zeichen, auch wenn es Leerraum ist
+      let text = (child(src, 'PlainTextContent')?.textContent ?? '').replace(/^\uFEFF/, '');
+      if (!text.trim()) text = '';
       const path = src.getAttribute('plainTextPath');
       if (!text && path) {
         const f = fileByPath(path);
