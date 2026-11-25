@@ -42,6 +42,7 @@ import {
   Filter,
   Languages,
   Sparkles,
+  Command,
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
@@ -74,8 +75,10 @@ import { importProjectInteractive } from '../projects/importProject';
 import { t as tr, getLang } from '../../i18n';
 import { switchLanguage } from '../../store/exportActions';
 import { showAiSettings } from '../ai/AiSettingsDialog';
+import { openCommandPalette } from './CommandPalette';
+import { MOD } from '../keys';
 
-const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
+export const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: string }[] = [
   { id: 'document', label: tr("Codieren"), icon: <Highlighter size={15} />, title: tr("Dokumente lesen und codieren") },
   { id: 'codebook', label: tr("Codebuch"), icon: <BookOpen size={15} />, title: tr("Codierleitfaden: Definitionen, Ankerbeispiele, Kodierregeln") },
   { id: 'retrieval', label: tr("Segmente"), icon: <ListChecks size={15} />, title: tr("Liste der codierten Segmente") },
@@ -315,6 +318,56 @@ function useCompactTabs(deps: unknown[]) {
   return { navRef, compact };
 }
 
+/** Einträge des Projektmenüs – auch für den Schnellzugriff (Befehlspalette) */
+export function projectMenuItems(): MenuItem[] {
+  const name = useStore.getState().project?.name ?? '';
+  const encrypted = !!useStore.getState().project?.encryption;
+  const items: MenuItem[] = [
+    { header: tr("Projekt") },
+    { label: tr("Projektinformationen"), icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
+    {
+      label: tr("Umbenennen …"),
+      icon: <FileUp size={15} />,
+      onClick: async () => {
+        const n = await promptDialog({ title: tr("Projekt umbenennen"), initial: name });
+        if (n) renameProject(n);
+      },
+    },
+    { label: tr("Als Projektdatei sichern (.qcproj)"), icon: <Save size={15} />, onClick: exportProjectFile },
+    { label: tr("Sicherungen & Wiederherstellung …"), icon: <History size={15} />, onClick: showBackups },
+    { label: tr("Änderungsverlauf …"), icon: <ListChecks size={15} />, onClick: showChangelog },
+    { label: encrypted ? tr("Verschlüsselung (eingeschaltet) …") : tr("Verschlüsselung …"), icon: <Lock size={15} />, onClick: showEncryptionDialog },
+    { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
+    { label: tr("KI-Assistenz …"), icon: <Sparkles size={15} />, onClick: showAiSettings },
+    { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
+    { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
+    { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
+    { label: tr("REFI-QDA-Export (.qdpx)"), icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
+    { label: tr("Als Taguette-Projekt exportieren (.sqlite3)"), icon: <Database size={15} />, onClick: exportTaguetteFile },
+    {
+      label: tr("Projekt importieren (QualiCode, REFI-QDA, Taguette) …"),
+      icon: <FolderOpen size={15} />,
+      onClick: () => void importProjectInteractive(),
+    },
+    { divider: true },
+    { header: tr("Codebuch / Codierleitfaden") },
+    { label: tr("Als Word-Dokument (.doc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('word') },
+    { label: tr("Als HTML"), icon: <FileDown size={15} />, onClick: () => exportCodebook('html') },
+    { label: tr("Als Markdown"), icon: <FileDown size={15} />, onClick: () => exportCodebook('md') },
+    { label: tr("Als Tabelle (CSV/Excel)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('csv') },
+    { label: tr("Als Gliederung (TXT)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('txt') },
+    { label: tr("REFI-QDA-Codebuch (.qdc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('qdc') },
+    { label: tr("Drucken …"), icon: <Printer size={15} />, onClick: printCodebook },
+    { label: tr("REFI-QDA-Codebuch importieren …"), icon: <FileUp size={15} />, onClick: importCodebookQdc },
+    { divider: true },
+    ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),
+    { label: tr("Tastenkürzel"), icon: <Keyboard size={15} />, onClick: showShortcuts },
+    { label: getLang() === 'de' ? tr("English (switch language)") : tr("Deutsch (Sprache wechseln)"), icon: <Languages size={15} />, onClick: () => void switchLanguage() },
+    { label: tr("Projekt schließen"), icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
+  ];
+  return items;
+}
+
 export function TopBar() {
   const name = useStore((s) => s.project?.name ?? '');
   const view = useStore((s) => s.view);
@@ -324,53 +377,7 @@ export function TopBar() {
   const coderFilter = useStore((s) => s.coderFilter);
   const { navRef, compact } = useCompactTabs([view, coderFilter, name]);
 
-  const projectMenu = (el: HTMLElement) => {
-    const encrypted = !!useStore.getState().project?.encryption;
-    const items: MenuItem[] = [
-      { header: tr("Projekt") },
-      { label: tr("Projektinformationen"), icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
-      {
-        label: tr("Umbenennen …"),
-        icon: <FileUp size={15} />,
-        onClick: async () => {
-          const n = await promptDialog({ title: tr("Projekt umbenennen"), initial: name });
-          if (n) renameProject(n);
-        },
-      },
-      { label: tr("Als Projektdatei sichern (.qcproj)"), icon: <Save size={15} />, onClick: exportProjectFile },
-      { label: tr("Sicherungen & Wiederherstellung …"), icon: <History size={15} />, onClick: showBackups },
-      { label: tr("Änderungsverlauf …"), icon: <ListChecks size={15} />, onClick: showChangelog },
-      { label: encrypted ? tr("Verschlüsselung (eingeschaltet) …") : tr("Verschlüsselung …"), icon: <Lock size={15} />, onClick: showEncryptionDialog },
-      { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
-      { label: tr("KI-Assistenz …"), icon: <Sparkles size={15} />, onClick: showAiSettings },
-      { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
-      { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
-      { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
-      { label: tr("REFI-QDA-Export (.qdpx)"), icon: <FileArchive size={15} />, onClick: exportProjectQdpx },
-      { label: tr("Als Taguette-Projekt exportieren (.sqlite3)"), icon: <Database size={15} />, onClick: exportTaguetteFile },
-      {
-        label: tr("Projekt importieren (QualiCode, REFI-QDA, Taguette) …"),
-        icon: <FolderOpen size={15} />,
-        onClick: () => void importProjectInteractive(),
-      },
-      { divider: true },
-      { header: tr("Codebuch / Codierleitfaden") },
-      { label: tr("Als Word-Dokument (.doc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('word') },
-      { label: tr("Als HTML"), icon: <FileDown size={15} />, onClick: () => exportCodebook('html') },
-      { label: tr("Als Markdown"), icon: <FileDown size={15} />, onClick: () => exportCodebook('md') },
-      { label: tr("Als Tabelle (CSV/Excel)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('csv') },
-      { label: tr("Als Gliederung (TXT)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('txt') },
-      { label: tr("REFI-QDA-Codebuch (.qdc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('qdc') },
-      { label: tr("Drucken …"), icon: <Printer size={15} />, onClick: printCodebook },
-      { label: tr("REFI-QDA-Codebuch importieren …"), icon: <FileUp size={15} />, onClick: importCodebookQdc },
-      { divider: true },
-      ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),
-      { label: tr("Tastenkürzel"), icon: <Keyboard size={15} />, onClick: showShortcuts },
-      { label: getLang() === 'de' ? tr("English (switch language)") : tr("Deutsch (Sprache wechseln)"), icon: <Languages size={15} />, onClick: () => void switchLanguage() },
-      { label: tr("Projekt schließen"), icon: <FolderClosed size={15} />, onClick: closeProjectSafely },
-    ];
-    openMenuAt(el, items);
-  };
+  const projectMenu = (el: HTMLElement) => openMenuAt(el, projectMenuItems());
 
   return (
     <header className="topbar">
@@ -393,6 +400,9 @@ export function TopBar() {
         ))}
       </nav>
       <div className="topbar-right">
+        <button className="icon-btn" onClick={openCommandPalette} title={tr("Schnellzugriff: Dokumente, Codes, Ansichten und Befehle ({0}K)", [MOD])} aria-label={tr("Schnellzugriff")}>
+          <Command size={17} />
+        </button>
         <CoderChip />
         <button
           className="icon-btn"

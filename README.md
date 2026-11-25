@@ -77,6 +77,10 @@ Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Q
 - **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
 - Ziehen und Ablegen von Codes ist mit dem Finger nicht in allen Browsern möglich; *Verschieben nach …* im Code-Menü funktioniert überall.
 
+## Schnellzugriff
+
+`Strg+K` (Mac: `⌘K`) oder das ⌘-Symbol oben rechts öffnet den Schnellzugriff: ein Suchfeld für **Dokumente, Codes, Ansichten und Befehle** (alle Einträge des Projektmenüs, Import, neuer Code, Rückgängig …). Tippen, mit den Pfeiltasten wählen, `Enter` öffnet. Bei einem Code zeigt `Umschalt+Enter` dessen Segmente. Die Suche ignoriert Groß-/Kleinschreibung und Umlaute, verlangt alle eingegebenen Wörter und durchsucht auch den Pfad eines Codes („belast isol“ findet *Belastungen › Isolation*).
+
 ## Barrierefreiheit
 
 - **Alles per Tastatur:** Menüs (Pfeiltasten, Enter, Esc), Codebaum (siehe *Tastenkürzel*), Dialoge (der Fokus bleibt im Dialog, Esc schließt, danach kehrt der Fokus zurück). Im Dokument markiert **Alt+↓ / Alt+↑** den nächsten bzw. vorigen Absatz und öffnet das Schnellcodier-Fenster, mit Umschalt wird die Markierung erweitert; Code tippen, Enter.

@@ -7,6 +7,7 @@ import { ModalHost } from './components/common/modal';
 import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
 import { collectMediaGarbage } from './store/mediaGc';
+import { openCommandPalette } from './components/layout/CommandPalette';
 import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
 import { handleDriveDeepLink } from './components/drive/DriveDialog';
@@ -62,6 +63,12 @@ function useGlobalShortcuts() {
       const target = e.target as HTMLElement | null;
       const inField = !!target?.closest('input, textarea, [contenteditable="true"], select');
       const mod = e.ctrlKey || e.metaKey;
+      // Schnellzugriff: auch aus Eingabefeldern heraus (außer ein Feld belegt die Taste selbst, z. B. der Transkribier-Editor)
+      if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyK' && !e.defaultPrevented) {
+        e.preventDefault();
+        openCommandPalette();
+        return;
+      }
       if (!mod || inField) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) {

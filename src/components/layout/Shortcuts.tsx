@@ -54,6 +54,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: t("Allgemein"),
     items: [
+      [t("{0}K", [MOD]), t("Schnellzugriff: Dokument, Code, Ansicht oder Befehl suchen")],
       [t("Strg+Z"), t("Rückgängig")],
       [t("Strg+Y / Strg+Umschalt+Z"), t("Wiederholen")],
     ],

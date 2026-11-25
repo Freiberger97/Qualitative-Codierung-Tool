@@ -10,3 +10,4 @@ tsconfig.tsbuildinfo
 .env.*.local
 blob-report
 scripts/i18n-missing.json
+.claude/worktrees/
