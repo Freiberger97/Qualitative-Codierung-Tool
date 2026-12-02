@@ -1741,5 +1741,7 @@
  "Gefiltert:": "Filtered:",
  "Gewicht ≥ {0}": "Weight ≥ {0}",
  "Sie können einzelne Zuordnungen noch ändern oder das Ausdifferenzieren beenden.": "You can still change individual assignments or finish differentiating.",
- "Text: „{0}“": "Text: “{0}”"
+ "Text: „{0}“": "Text: “{0}”",
+ "Ausgewählte Codierung entfernen (Codierstreifen oder Segment anklicken)": "Remove the selected coding (click a coding stripe or segment)",
+ "Rückgängig machen: {0}": "Undo: {0}"
 }

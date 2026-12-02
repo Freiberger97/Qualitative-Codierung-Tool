@@ -55,7 +55,7 @@ import { seekMedia, useMediaDerived } from '../../store/mediaService';
 import { importTranscriptInteractive, linkMediaInteractive, unlinkMediaInteractive } from '../media/mediaActions';
 import { openTranscribe } from '../media/TranscribeDialog';
 import { PdfView } from './PdfView';
-import { codableRange, coverage, isDone, nextUncoded } from '../../model/progress';
+import { codableRange, codableSpan, coverage, isDone, nextUncoded } from '../../model/progress';
 import { toast } from '../../store/store';
 import { MOD_ALT } from '../keys';
 
@@ -530,13 +530,14 @@ function DocumentView({ doc }: { doc: QDocument }) {
     if (pnum) {
       e.preventDefault();
       const idx = Number(pnum.dataset.pindex);
+      // markiert wird, was man codiert: ohne Sprecherkennung und Zeitmarken am Rand
       if (e.shiftKey && anchorPara.current !== null) {
         const a = Math.min(anchorPara.current, idx);
         const b = Math.max(anchorPara.current, idx);
-        setRange(paras[a].start, paras[b].end);
+        setRange(...codableSpan(doc, paras[a], paras[b]));
       } else {
         anchorPara.current = idx;
-        if (paras[idx].end > paras[idx].start) setRange(paras[idx].start, paras[idx].end);
+        if (paras[idx].end > paras[idx].start) setRange(...codableRange(doc, paras[idx]));
       }
     }
   };
@@ -568,10 +569,11 @@ function DocumentView({ doc }: { doc: QDocument }) {
     let idx = cur === null ? (e.key === 'ArrowDown' ? 0 : nonEmpty.length - 1) : nonEmpty.findIndex((p) => p.index === cur) + (e.key === 'ArrowDown' ? 1 : -1);
     idx = Math.max(0, Math.min(nonEmpty.length - 1, idx));
     const target = nonEmpty[idx];
+    const [ts, te] = codableRange(doc, target);
     if (e.shiftKey && docPending) {
-      setRange(Math.min(docPending.start, target.start), Math.max(docPending.end, target.end));
+      setRange(Math.min(docPending.start, ts), Math.max(docPending.end, te));
     } else {
-      setRange(target.start, target.end);
+      setRange(ts, te);
       anchorPara.current = target.index;
     }
     kbPara.current = target.index;

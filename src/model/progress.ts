@@ -1,6 +1,6 @@
 import type { DocProgress, ID, Project, QDocument, Segment } from './types';
 import { nowIso } from './ids';
-import { splitParagraphs, type Paragraph } from './segments';
+import { paragraphAt, splitParagraphs, type Paragraph } from './segments';
 import { documentSpeakers, isInterviewer } from './speakers';
 import { findTimeMarks } from './timecodes';
 
@@ -53,6 +53,20 @@ export function codableParagraphs(project: Project, doc: QDocument): Paragraph[]
     }
     return /\S/.test(doc.text.slice(pos, p.end));
   });
+}
+
+/** Absätze von `first` bis `last` als codierbarer Bereich (ohne Sprecherkennung, Zeitmarken und Leerraum an den Rändern) */
+export function codableSpan(doc: QDocument, first: Paragraph, last: Paragraph): [number, number] {
+  return [codableRange(doc, first)[0], codableRange(doc, last)[1]];
+}
+
+/** Markierung auf die berührten Absätze erweitern – wie beim Klick auf die Absatznummer ohne Sprecherkennung und Zeitmarken */
+export function expandToCodableParagraphs(doc: QDocument, start: number, end: number): [number, number] {
+  const paras = splitParagraphs(doc.text);
+  if (!paras.length) return [start, end];
+  const a = paras[paragraphAt(paras, start)];
+  const b = paras[paragraphAt(paras, Math.max(start, end - 1))];
+  return codableSpan(doc, a, b);
 }
 
 /** Bereich eines Absatzes ohne Sprecherkennung, Zeitmarken am Rand und Leerraum – das, was beim Codieren markiert wird */

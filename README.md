@@ -123,8 +123,8 @@ Weitere Funktionen:
 - Text markieren, dann im **Schnellcodier-Fenster** einen Code tippen und `Enter` drücken. Die Tasten `1` bis `9` vergeben zuletzt verwendete Codes. Existiert der Code noch nicht, wird er neu angelegt, wahlweise als Subcode des ausgewählten Codes.
 - Alternativ einen Code im Baum anklicken, die Markierung auf einen Code ziehen oder das Rechtsklick-Menü nutzen.
 - **In-Vivo-Codierung** sowie Erweiterung der Markierung auf ganze Sätze oder Absätze.
-- Ein Klick auf die **Absatznummer** markiert den ganzen Absatz, `Umschalt`-Klick erweitert die Markierung.
-- **Codierstreifen** am Rand zeigen alle Codierungen mit Codenamen. Überlappende Segmente liegen in eigenen Spalten. Ein Klick auf den Streifen wählt das Segment aus, beim Darüberfahren wird es im Text hervorgehoben.
+- Ein Klick auf die **Absatznummer** markiert den ganzen Absatz, `Umschalt`-Klick erweitert die Markierung. Wie bei `Alt`+`↓` und dem Knopf *Absatz* bleiben Sprecherkennungen („B:“) und Zeitmarken am Rand außen vor – codiert wird der Beitrag selbst.
+- **Codierstreifen** am Rand zeigen alle Codierungen mit Codenamen. Überlappende Segmente liegen in eigenen Spalten. Ein Klick auf den Streifen wählt das Segment aus, beim Darüberfahren wird es im Text hervorgehoben. `Entf` (auf dem Mac `⌫`) entfernt die ausgewählte Codierung; die Meldung bietet *Rückgängig* an und nennt beim Darüberfahren den Schritt.
 - Hervorhebung im Text: alle Codes, nur der ausgewählte Code (inklusive Subcodes) oder keine.
 - Überlappende Codierungen desselben Codes werden automatisch zusammengefasst.
 - Segmente lassen sich kommentieren, einem anderen Code zuordnen, in ihren Grenzen anpassen und **als Ankerbeispiel** in die Codedefinition übernehmen.

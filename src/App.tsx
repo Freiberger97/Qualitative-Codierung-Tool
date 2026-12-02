@@ -18,6 +18,7 @@ import { handleLaunchedFiles, startServiceWorker } from './pwa';
 import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
 import { t } from './i18n';
+import { removeSegment } from './store/actions';
 
 /** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
 function useAutosave() {
@@ -72,6 +73,18 @@ function useGlobalShortcuts() {
       if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyK' && !e.defaultPrevented && !modalOpen) {
         e.preventDefault();
         openCommandPalette();
+        return;
+      }
+      // Entf (bzw. ⌫ auf dem Mac) entfernt die ausgewählte Codierung – nicht im Codebaum (dort: Code löschen),
+      // nicht in Feldern, Menüs oder über Dialogen und nicht, solange Text markiert ist
+      if (!mod && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+        if (inField || modalOpen || e.defaultPrevented || target?.closest('.code-tree, [role="menu"], .palette, .quick-code')) return;
+        if (!(window.getSelection()?.isCollapsed ?? true)) return;
+        const { selection, project } = useStore.getState();
+        if (selection?.kind === 'segment' && project?.segments[selection.id]) {
+          e.preventDefault();
+          removeSegment(selection.id);
+        }
         return;
       }
       if (!mod || inField || modalOpen) return;

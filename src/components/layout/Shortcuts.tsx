@@ -41,6 +41,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("{0}↓ / {0}↑ (im Text)", [MOD_ALT]), t("Nächsten / vorigen Absatz markieren (Umschalt: erweitern)")],
       [t("{0}N", [MOD_ALT]), t("Nächste uncodierte Stelle markieren (Interviewer-Beiträge werden übersprungen)")],
       [t("Esc"), t("Markierung aufheben")],
+      [isMac ? '⌫' : t("Entf"), t("Ausgewählte Codierung entfernen (Codierstreifen oder Segment anklicken)")],
     ],
   },
   {

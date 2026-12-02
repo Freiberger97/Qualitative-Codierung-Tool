@@ -26,6 +26,8 @@ export function Toasts() {
           {t.undo && t.undoEntry && t.undoEntry === latest && (
             <button
               className="link"
+              title={tr("Rückgängig machen: {0}", [t.undoEntry.label])}
+              aria-label={tr("Rückgängig machen: {0}", [t.undoEntry.label])}
               onClick={() => {
                 undo();
                 dismissToast(t.id);

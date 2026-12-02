@@ -70,3 +70,38 @@ test('Schnellcodier-Fenster – Codename, der mit einer Ziffer beginnt, lässt s
   await expect(page.locator('.stripe-label')).toHaveText(/2020 Pandemie/);
   expect(errors).toEqual([]);
 });
+
+test('Absatznummer markiert ohne Sprecherkennung; Entf entfernt die ausgewählte Codierung', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  await page.getByTitle('Dokument aus eingefügtem Text erstellen').click();
+  await page.locator('.modal textarea').fill('I: Wie geht es?\nB: Gut, danke. #00:00:05-0#\nB: Wirklich.');
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await expect(page.locator('.para')).toHaveCount(3);
+
+  await page.locator('.para').nth(1).locator('.pnum').click();
+  await expect(page.locator('.quick-code')).toBeVisible();
+  await page.keyboard.type('Befinden');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.stripe')).toHaveCount(1);
+  // codiert ist der Beitrag selbst – nicht „B:“ und nicht die Zeitmarke
+  await expect(page.locator('.para .tx.coded')).toHaveText(['Gut, danke.']);
+
+  // Codierstreifen anklicken, Entf drücken → Codierung weg, Rückgängig nennt den Schritt
+  await page.locator('.stripe').first().click();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.stripe')).toHaveCount(0);
+  const undoBtn = page.locator('.toast button.link', { hasText: 'Rückgängig' });
+  await expect(undoBtn).toHaveAttribute('title', 'Rückgängig machen: Codierung „Befinden“ entfernt');
+  await undoBtn.click();
+  await expect(page.locator('.stripe')).toHaveCount(1);
+
+  // im Codebaum gilt Entf weiterhin dem Code (mit Rückfrage), nicht der ausgewählten Codierung
+  await page.locator('.stripe').first().click();
+  await page.locator('.code-row', { hasText: 'Befinden' }).click();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.stripe')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

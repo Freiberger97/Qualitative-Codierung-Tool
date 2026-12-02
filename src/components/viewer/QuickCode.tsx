@@ -7,7 +7,8 @@ import type { ID } from '../../model/types';
 import { useStore, setPending } from '../../store/store';
 import { codePreorder } from '../../store/derived';
 import { getPath } from '../../model/codeTree';
-import { expandToParagraph, expandToSentence, trimRange } from '../../model/segments';
+import { expandToSentence, trimRange } from '../../model/segments';
+import { expandToCodableParagraphs } from '../../model/progress';
 import * as A from '../../store/actions';
 import { mayEditCodebook } from '../../model/codebookLock';
 import { t } from '../../i18n';
@@ -209,7 +210,7 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
         </button>
         <button
           className="small"
-          onClick={() => onExpand(...expandToParagraph(doc.text, pending.start, pending.end))}
+          onClick={() => onExpand(...expandToCodableParagraphs(doc, pending.start, pending.end))}
           title={t("Markierung auf ganze Absätze erweitern")}
         >
           <Pilcrow size={13} /> {t("Absatz")}

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { addDocument, addCode, createEmptyProject, deleteDocument, sanitizeProject } from '../src/model/projectOps';
 import { addSegment } from '../src/model/segments';
-import { codableParagraphs, coverage, doneBy, isDone, nextUncoded, setDone } from '../src/model/progress';
+import { codableParagraphs, codableSpan, coverage, doneBy, expandToCodableParagraphs, isDone, nextUncoded, setDone } from '../src/model/progress';
+import { splitParagraphs } from '../src/model/segments';
 import { mergeProjects } from '../src/model/merge';
 
 const TEXT = ['I: Wie war der Anfang? #00:00:03-0#', 'B: Schwierig, ehrlich gesagt. #00:00:09-0#', '', 'I: Und heute?', 'B: Viel besser.', 'Ich habe Routinen.', '#00:00:30-0#'].join('\n');
@@ -63,5 +64,24 @@ describe('Codierfortschritt', () => {
     const anna2 = structuredClone(merged);
     setDone(anna2, doc.id, 'anna', false);
     expect(doneBy(mergeProjects(merged, anna2, structuredClone(merged)).merged, doc.id)).toEqual(['ben']);
+  });
+});
+
+describe('Absatz markieren: ohne Sprecherkennung und Zeitmarken', () => {
+  it('Absatznummer / Alt+↓ (codableSpan) und Knopf „Absatz“ (expandToCodableParagraphs)', () => {
+    const { doc } = setup();
+    const paras = splitParagraphs(doc.text);
+    const sl = ([a, b]: [number, number]) => doc.text.slice(a, b);
+    expect(sl(codableSpan(doc, paras[1], paras[1]))).toBe('Schwierig, ehrlich gesagt.');
+    // mehrere Absätze: Beginn hinter der Kennung des ersten, Ende vor der Zeitmarke des letzten
+    expect(sl(codableSpan(doc, paras[0], paras[1]))).toBe('Wie war der Anfang? #00:00:03-0#\nB: Schwierig, ehrlich gesagt.');
+    // eine Markierung mitten im Beitrag wird auf den Inhalt der berührten Absätze erweitert
+    const mid = doc.text.indexOf('ehrlich');
+    expect(sl(expandToCodableParagraphs(doc, mid, mid + 4))).toBe('Schwierig, ehrlich gesagt.');
+    const a = doc.text.indexOf('besser');
+    const b = doc.text.indexOf('Routinen') + 3;
+    expect(sl(expandToCodableParagraphs(doc, a, b))).toBe('Viel besser.\nIch habe Routinen.');
+    // Absatz ohne Kennung bleibt wie er ist
+    expect(sl(codableSpan(doc, paras[5], paras[5]))).toBe('Ich habe Routinen.');
   });
 });
