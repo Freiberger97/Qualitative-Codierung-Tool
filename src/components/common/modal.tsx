@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../i18n';
@@ -49,7 +50,10 @@ export function ModalHost() {
           }}
           top={i === stack.length - 1}
         >
-          {e.render(e.resolve)}
+          {/* ein Fehler in einem Dialog betrifft nur diesen Dialog */}
+          <ErrorBoundary area="Dialog" compact onReset={() => e.resolve(null)}>
+            {e.render(e.resolve)}
+          </ErrorBoundary>
         </ModalFrame>
       ))}
     </>

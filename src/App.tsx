@@ -4,6 +4,7 @@ import { lastProjectId, loadProject, saveProject } from './io/persistence';
 import { ProjectStart } from './components/projects/ProjectStart';
 import { Workspace } from './components/layout/Workspace';
 import { ModalHost } from './components/common/modal';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
 import { collectMediaGarbage } from './store/mediaGc';
@@ -132,7 +133,9 @@ export function App() {
 
   return (
     <>
-      {booting ? <div className="boot">{t("Lade …")}</div> : hasProject ? <Workspace /> : <ProjectStart />}
+      <ErrorBoundary area="Arbeitsfläche">
+        {booting ? <div className="boot">{t("Lade …")}</div> : hasProject ? <Workspace /> : <ProjectStart />}
+      </ErrorBoundary>
       <ModalHost />
       <Toasts />
     </>
