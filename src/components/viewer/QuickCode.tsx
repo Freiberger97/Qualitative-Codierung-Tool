@@ -9,6 +9,7 @@ import { codePreorder } from '../../store/derived';
 import { getPath } from '../../model/codeTree';
 import { expandToParagraph, expandToSentence, trimRange } from '../../model/segments';
 import * as A from '../../store/actions';
+import { mayEditCodebook } from '../../model/codebookLock';
 import { t } from '../../i18n';
 import { useAiSuggest } from '../ai/AiSuggest';
 
@@ -45,6 +46,7 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
     if (!usingTouch()) inputRef.current?.focus({ preventScroll: true });
   }, [pending.start, pending.end]);
 
+  const lock = project.codebookLock;
   const items = useMemo<Item[]>(() => {
     const q = query.trim().toLowerCase();
     const out: Item[] = [];
@@ -85,14 +87,14 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
       });
     }
     const exact = all.some((r) => r.code.name.toLowerCase() === q);
-    const lock = project.codebookLock;
-    if (!exact && !(lock && lock.by !== getCoderIdentity().id)) {
+    // „neuer Code“ nur anbieten, wenn das Kategoriensystem für mich nicht gesperrt ist
+    if (!exact && mayEditCodebook(lock, getCoderIdentity().id)) {
       if (selectedCodeId)
         out.push({ kind: 'newSub', label: t("„{0}“ als Subcode", [query.trim()]), hint: t("unter {0}", [project.codes[selectedCodeId].name]) });
       out.push({ kind: 'new', label: t("„{0}“ als neuen Code", [query.trim()]), hint: t("oberste Ebene") });
     }
     return out;
-  }, [query, project.codes, recent, selectedCodeId]);
+  }, [query, project.codes, recent, selectedCodeId, lock]);
 
   useEffect(() => setActive(0), [query]);
 
