@@ -704,10 +704,14 @@ function DocumentView({ doc }: { doc: QDocument }) {
     }
     e.preventDefault();
     const items: MenuItem[] = [...playItem(spanOffset), { header: tr("Codierungen an dieser Stelle") }];
+    // Codieren mehrere Personen, steht die Person dabei – sonst sind gleiche Codes nicht zu unterscheiden
+    const coderIds = new Set(ids.map((id) => p.segments[id].coderId ?? ''));
+    const me = getCoderIdentity();
+    const who = (id: ID) => (coderIds.size > 1 ? ` (${coderName(p, p.segments[id].coderId, me)})` : '');
     for (const id of ids) {
       const c = p.codes[p.segments[id].codeId];
       items.push({
-        label: tr("{0} – auswählen", [c?.name]),
+        label: tr("{0} – auswählen", [`${c?.name}${who(id)}`]),
         icon: <span className="swatch" style={{ background: c?.color }} />,
         onClick: () => select({ kind: 'segment', id }),
       });
@@ -715,7 +719,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
     items.push({ divider: true });
     for (const id of ids) {
       const c = p.codes[p.segments[id].codeId];
-      items.push({ label: tr("„{0}“ entfernen", [c?.name]), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
+      items.push({ label: tr("„{0}“ entfernen", [`${c?.name}${who(id)}`]), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
     }
     openMenu({ x: e.clientX, y: e.clientY }, items);
   };
