@@ -4,6 +4,7 @@ import { splitParagraphs, trimRange } from '../model/segments';
 import { coderName } from '../model/coders';
 import { findTimeMarks, formatClock } from '../model/timecodes';
 import { safeColor } from '../model/colors';
+import { EXPORT_CSP } from './download';
 import { t, getLang, locale } from '../i18n';
 
 /**
@@ -127,6 +128,7 @@ export function codedDocumentHtml(project: Project, documentId: ID, opts: CodedD
 ${head}
 <head>
 <meta charset="utf-8">
+${EXPORT_CSP}
 <title>${esc(t('{0} – codiert', [doc.name]))}</title>
 <style>
   @page { size: A4; margin: 1.8cm 1.5cm; }

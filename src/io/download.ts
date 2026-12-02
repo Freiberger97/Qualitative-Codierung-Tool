@@ -32,6 +32,13 @@ export function exportName(label: string, projectName: string): string {
   return `${safeFilename(plain)}_${safeFilename(projectName)}`;
 }
 
+/**
+ * Für exportierte und gedruckte HTML-Dokumente: kein Skript, keine Nachladungen. Die Inhalte
+ * (Interviewtexte, Codenamen, Kommentare) stammen oft aus fremden Dateien; selbst wenn etwas
+ * unmaskiert durchrutschte, liefe es beim Öffnen der Datei bzw. im Druckfenster nicht.
+ */
+export const EXPORT_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`;
+
 export function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }

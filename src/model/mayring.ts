@@ -1,4 +1,5 @@
 import type { ID, Project, Segment } from './types';
+import { EXPORT_CSP } from '../io/download';
 import { addCode } from './projectOps';
 import { findSibling, getPath } from './codeTree';
 import { addSegment, paragraphLabel, splitParagraphs } from './segments';
@@ -97,7 +98,7 @@ export function mayringHtml(project: Project, segments: Segment[], title: string
     .map((r) => `<tr><td>${e(r.fall)}<br><small>${e(r.stelle)}</small></td><td>${e(r.text)}</td><td>${e(r.paraphrase)}</td><td>${e(r.generalization)}</td><td>${e(r.reduction)}</td></tr>`)
     .join('\n');
   const catList = cats.map((c) => `<li><b>${e(c.label)}</b> (${c.segments.length})${c.generalizations.length ? `: ${e(c.generalizations.join('; '))}` : ''}</li>`).join('');
-  return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${e(title)}</title>
+  return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8">${EXPORT_CSP}<title>${e(title)}</title>
 <style>body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;margin:24px}table{border-collapse:collapse;width:100%}
 th,td{border:1px solid #c8ced6;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eef1f5}small{color:#666}@page{size:landscape}</style>
 </head><body><h1>${e(title)}</h1>${project.abstractionLevel ? `<p><b>${e(t('Abstraktionsniveau'))}:</b> ${e(project.abstractionLevel)}</p>` : ''}

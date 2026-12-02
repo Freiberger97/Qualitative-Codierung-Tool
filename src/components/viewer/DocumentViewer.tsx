@@ -46,6 +46,7 @@ import { importDocumentsInteractive, newDocumentFromText, editDocumentText } fro
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
+import { segClass, segIdOfClass } from './segClass';
 import { t as tr, locale } from '../../i18n';
 import { findTimeMarks, offsetAtTime, timeAt, formatClock, maskedText, type TimeMark } from '../../model/timecodes';
 import { MediaBar } from '../media/MediaBar';
@@ -104,7 +105,7 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
     if (b <= a) continue;
     const covering = segs.filter((s) => s.start <= a && s.end >= b);
     let cls = 'tx';
-    for (const s of covering) cls += ` s-${s.id}`;
+    for (const s of covering) cls += ` ${segClass(s.id)}`;
     if (pStart >= 0 && a >= pStart && b <= pEnd) cls += ' pending';
     const mark = marks?.find((m) => m.start <= a && m.end >= b);
     let style: CSSProperties | undefined;
@@ -454,7 +455,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
       const c = project.codes[s.codeId];
       if (!c) return;
       rules.push(
-        `.doc-text .s-${id} { background-color: ${withAlpha(c.color, strong ? 0.42 : 0.34)} !important; ${
+        `.doc-text .${segClass(id!)} { background-color: ${withAlpha(c.color, strong ? 0.42 : 0.34)} !important; ${
           strong ? `outline: 1px solid ${withAlpha(c.color, 0.7)};` : ''
         } }`,
       );
@@ -684,9 +685,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
     const span = target.closest('.tx') as HTMLElement | null;
     if (!span) return;
     const ids = Array.from(span.classList)
-      .filter((c) => c.startsWith('s-'))
-      .map((c) => c.slice(2))
-      .filter((id) => p.segments[id]);
+      .map(segIdOfClass)
+      .filter((id): id is ID => !!id && !!p.segments[id]);
     const spanOffset = Number(span.dataset.s);
     if (!ids.length) {
       const play = playItem(spanOffset).slice(0, 1);

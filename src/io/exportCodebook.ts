@@ -9,6 +9,7 @@ import { findTimeMarks, formatClock, readableRange, segmentTimeRange } from '../
 import { t, getLang, locale } from '../i18n';
 import { toCsv } from '../model/csv';
 import { safeColor } from '../model/colors';
+import { EXPORT_CSP } from './download';
 
 /** Sprache und Datum der Exporte folgen der Oberfläche */
 const htmlLang = () => getLang();
@@ -87,6 +88,7 @@ export function codebookHtml(project: Project, opts: CodebookHtmlOptions = {}): 
 ${wordHead}
 <head>
 <meta charset="utf-8">
+${EXPORT_CSP}
 <title>${escHtml(t('Codierleitfaden – {0}', [project.name]))}</title>
 <style>
   @page { size: A4 landscape; margin: 1.5cm; }
@@ -203,7 +205,7 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
 </div>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8"><title>${escHtml(title)}</title>
+  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8">${EXPORT_CSP}<title>${escHtml(title)}</title>
 <style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;margin:24px;color:#1b1f24}
 h1{font-size:16pt} .seg{border-left:4px solid #999;padding:6px 10px;margin:0 0 12px;page-break-inside:avoid}
@@ -266,7 +268,7 @@ export function summaryTableHtml(project: Project, o: SummaryTableOptions): stri
       return `<tr>${cells.join('')}</tr>`;
     })
     .join('\n');
-  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8"><title>${escHtml(t('Themenmatrix – {0}', [project.name]))}</title>
+  return `<!doctype html><html lang="${htmlLang()}"><head><meta charset="utf-8">${EXPORT_CSP}<title>${escHtml(t('Themenmatrix – {0}', [project.name]))}</title>
 <style>
 body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;margin:24px;color:#1b1f24}
 h1{font-size:16pt} table{border-collapse:collapse;width:100%} th,td{border:1px solid #c8ced6;padding:6px 8px;vertical-align:top;text-align:left}

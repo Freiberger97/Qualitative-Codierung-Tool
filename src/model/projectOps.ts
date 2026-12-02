@@ -349,6 +349,10 @@ export function sanitizeProject(p: Project): Project {
     // Codierung einer nicht (mehr) eingetragenen Person → Platzhalter anlegen
     if (s.coderId && !p.coders[s.coderId])
       p.coders[s.coderId] = { id: s.coderId, name: t('Person {0}', [s.coderId.slice(0, 4)]), color: nextCoderColor(p) };
+    if (!Number.isFinite(s.start) || !Number.isFinite(s.end)) {
+      delete p.segments[s.id];
+      continue;
+    }
     s.start = Math.max(0, Math.min(s.start, doc.text.length));
     s.end = Math.max(s.start, Math.min(s.end, doc.text.length));
     if (s.end <= s.start) delete p.segments[s.id];

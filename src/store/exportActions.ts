@@ -88,6 +88,7 @@ export function printCodebook() {
     toast(t("Pop-up wurde blockiert. Bitte als HTML exportieren und drucken."), 'error');
     return;
   }
+  // codebookHtml enthält EXPORT_CSP: im Druckfenster (gleicher Ursprung wie die App) läuft kein Skript
   w.document.write(codebookHtml(project()));
   w.document.close();
   setTimeout(() => w.print(), 300);
