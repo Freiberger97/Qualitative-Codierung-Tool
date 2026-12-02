@@ -4257,6 +4257,33 @@ button.seg-time-badge {
 .split-banner {
   gap: 8px;
 }
+.split-banner.done {
+  background: rgba(39, 174, 96, 0.12);
+  border-bottom-color: rgba(39, 174, 96, 0.4);
+  color: var(--text);
+}
+.split-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-left: 6px;
+  font-size: 12px;
+}
+.split-legend span {
+  flex: none;
+}
+.split-legend kbd {
+  font-size: 11px;
+}
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
 .split-chips {
   display: flex;
   flex-wrap: wrap;

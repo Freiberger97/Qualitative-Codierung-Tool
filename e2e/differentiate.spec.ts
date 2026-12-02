@@ -31,6 +31,9 @@ test('Ausdifferenzieren: Segmente einer Kategorie per Klick und Ziffer auf Subco
   await page.getByRole('button', { name: 'Ausdifferenzieren' }).click();
   const banner = page.locator('.split-banner');
   await expect(banner).toContainText('3 von 3 Segmenten');
+  // Ziffernlegende bleibt oberhalb der Liste sichtbar
+  await expect(banner.locator('.split-legend')).toContainText('1 psychisch');
+  await expect(banner.locator('.split-legend')).toContainText('2 körperlich');
 
   // Klick auf einen Subcode; das Gewicht bleibt erhalten
   const cards = page.locator('.seg-card');
@@ -52,7 +55,9 @@ test('Ausdifferenzieren: Segmente einer Kategorie per Klick und Ziffer auf Subco
   await page.locator('.modal input').fill('sozial');
   await page.keyboard.press('Enter');
   await expect(cards.nth(2).locator('.split-chip.active')).toContainText('sozial');
-  await expect(banner).toContainText('0 von 3 Segmenten');
+  // alles verteilt: eigener Hinweis mit Angebot, den Modus zu beenden
+  await expect(banner).toContainText('Alle 3 Segmente sind auf Subcodes verteilt.');
+  await expect(banner.getByRole('button', { name: 'Ausdifferenzieren beenden' })).toBeVisible();
   await expect.poll(() => codeTree(page)).toEqual(['1:Belastungen', '2:psychisch', '2:körperlich', '2:sozial']);
 
   // erneuter Klick auf den aktiven Subcode legt das Segment zurück; rückgängig machbar

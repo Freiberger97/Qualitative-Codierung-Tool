@@ -1729,5 +1729,17 @@
  "„{0}“ wieder als offen markiert": "“{0}” marked as open again",
  "„{0}“ wird jetzt in einem anderen Tab bearbeitet und wurde hier geschlossen.": "“{0}” is now being edited in another tab and has been closed here.",
  "„{0}“ zusammenführen mit …": "Merge “{0}” with …",
- "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)"
+ "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)",
+ "Aktive Filter": "Active filters",
+ "Alle Filter zurücksetzen": "Reset all filters",
+ "Alle {0} Segmente sind auf Subcodes verteilt.": "All {0} segments have been assigned to subcodes.",
+ "Ausdifferenzieren beenden": "Finish differentiating",
+ "Dokumente: {0} von {1}": "Documents: {0} of {1}",
+ "Filter entfernen": "Remove filter",
+ "Filter zurücksetzen": "Reset filters",
+ "Filter „{0}“ entfernen": "Remove filter “{0}”",
+ "Gefiltert:": "Filtered:",
+ "Gewicht ≥ {0}": "Weight ≥ {0}",
+ "Sie können einzelne Zuordnungen noch ändern oder das Ausdifferenzieren beenden.": "You can still change individual assignments or finish differentiating.",
+ "Text: „{0}“": "Text: “{0}”"
 }

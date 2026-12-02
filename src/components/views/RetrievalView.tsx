@@ -155,6 +155,36 @@ export function RetrievalView() {
     .filter(Boolean)
     .join(' · ');
 
+  /** Filter jenseits der Codeauswahl – als Chips über der Liste, einzeln oder zusammen zurücksetzbar */
+  const activeFilters: { key: string; label: string; clear: () => void }[] = [];
+  if (filter.documentIds) {
+    const n = filter.documentIds.filter((id) => project.documents[id]).length;
+    activeFilters.push({ key: 'docs', label: tr("Dokumente: {0} von {1}", [n, docsOrdered.length]), clear: () => setRetrieval({ documentIds: null }) });
+  }
+  if (filter.minWeight > 0)
+    activeFilters.push({
+      key: 'weight',
+      label: filter.minWeight === 1 ? tr("nur gewichtete (≥ 1)") : filter.minWeight >= 100 ? tr("Gewicht = 100") : tr("Gewicht ≥ {0}", [filter.minWeight]),
+      clear: () => setRetrieval({ minWeight: 0 }),
+    });
+  if (filter.mode !== 'any') activeFilters.push({ key: 'mode', label: MODE_LABELS[filter.mode], clear: () => setRetrieval({ mode: 'any' }) });
+  for (const id of filter.excludeCodeIds)
+    activeFilters.push({
+      key: `not-${id}`,
+      label: tr('ohne {0}', [project.codes[id]?.name ?? '?']),
+      clear: () => setRetrieval({ excludeCodeIds: filter.excludeCodeIds.filter((x) => x !== id) }),
+    });
+  filter.variables.forEach((v, i) => {
+    if (!v.name) return;
+    activeFilters.push({
+      key: `var-${i}`,
+      label: `${v.name} ${tr(v.op)} ${v.value || '…'}`,
+      clear: () => setRetrieval({ variables: filter.variables.filter((_, j) => j !== i) }),
+    });
+  });
+  if (filter.text.trim()) activeFilters.push({ key: 'text', label: tr("Text: „{0}“", [filter.text.trim()]), clear: () => setRetrieval({ text: '' }) });
+  const resetFilters = () => setRetrieval({ documentIds: null, minWeight: 0, mode: 'any', excludeCodeIds: [], variables: [], text: '' });
+
   const exportMenu = (el: HTMLElement) =>
     openMenuAt(
       el,
@@ -435,17 +465,51 @@ export function RetrievalView() {
             </button>
           </div>
         </div>
+        {filter.codeIds.length > 0 && activeFilters.length > 0 && (
+          <div className="active-filters" role="group" aria-label={tr("Aktive Filter")}>
+            <span className="muted small">{tr("Gefiltert:")}</span>
+            {activeFilters.map((f) => (
+              <span key={f.key} className="chip">
+                {f.label}
+                <button className="icon-btn small" aria-label={tr("Filter „{0}“ entfernen", [f.label])} title={tr("Filter entfernen")} onClick={f.clear}>
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+            {activeFilters.length > 1 && (
+              <button className="link small" onClick={resetFilters}>
+                {tr("Alle Filter zurücksetzen")}
+              </button>
+            )}
+          </div>
+        )}
         {split && (
-          <div className="filter-banner split-banner" role="status">
+          <div className={`filter-banner split-banner ${openCount === 0 && results.length ? 'done' : ''}`} role="status">
             <Split size={14} />
-            <span>
-              {tr("Ausdifferenzieren von „{0}“: {1} von {2} Segmenten liegen noch direkt in der Kategorie.", [project.codes[splitParent!].name, openCount, results.length])}{' '}
-              {subcodes.length
-                ? tr("Subcode anklicken – oder Segment auswählen und die Ziffer des Subcodes drücken.")
-                : tr("Noch keine Subcodes: Legen Sie beim ersten Segment einen an.")}
-            </span>
-            <button className="link small" onClick={() => setSplitOn(false)}>
-              {tr("Beenden")}
+            {openCount === 0 && results.length ? (
+              <span>
+                <strong>{tr("Alle {0} Segmente sind auf Subcodes verteilt.", [results.length])}</strong>{' '}
+                {tr("Sie können einzelne Zuordnungen noch ändern oder das Ausdifferenzieren beenden.")}
+              </span>
+            ) : (
+              <span>
+                {tr("Ausdifferenzieren von „{0}“: {1} von {2} Segmenten liegen noch direkt in der Kategorie.", [project.codes[splitParent!].name, openCount, results.length])}{' '}
+                {subcodes.length
+                  ? tr("Subcode anklicken – oder Segment auswählen und die Ziffer des Subcodes drücken.")
+                  : tr("Noch keine Subcodes: Legen Sie beim ersten Segment einen an.")}
+                {subcodes.length > 0 && (
+                  <span className="split-legend" aria-hidden="true">
+                    {subcodes.slice(0, 9).map((k, i) => (
+                      <span key={k.id}>
+                        <kbd>{i + 1}</kbd> {k.name}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+            )}
+            <button className={openCount === 0 && results.length ? 'small primary' : 'link small'} onClick={() => setSplitOn(false)}>
+              {openCount === 0 && results.length ? tr("Ausdifferenzieren beenden") : tr("Beenden")}
             </button>
           </div>
         )}
@@ -461,6 +525,11 @@ export function RetrievalView() {
           ) : results.length === 0 ? (
             <div className="view-empty">
               <p className="muted">{tr("Keine Segmente für diese Auswahl.")}</p>
+              {activeFilters.length > 0 && (
+                <button className="small" onClick={resetFilters}>
+                  {tr("Filter zurücksetzen")}
+                </button>
+              )}
             </div>
           ) : (
             <div className="seg-list">
