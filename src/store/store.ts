@@ -70,6 +70,12 @@ export interface HistoryEntry {
   label: string;
   key?: string;
   time: number;
+  /**
+   * Noch einzurechnende Übernahmen aus dem Abgleich (je Übernahme: Stand davor → zusammengeführter
+   * Stand). Sie werden erst beim Rückgängig/Wiederholen bzw. nach und nach im Hintergrund
+   * eingerechnet – alle Schritte auf einmal blockierten bei großen Projekten die Oberfläche.
+   */
+  rebases?: { base: Project; merged: Project }[];
 }
 
 export interface Toast {
@@ -325,22 +331,55 @@ export function applyExternalProject(next: Project, base?: Project) {
   let newPast: HistoryEntry[] = [];
   let newFuture: HistoryEntry[] = [];
   if (base && base === project) {
-    try {
-      // eigene ältere Stände: Löschmarken nicht anwenden, sonst ließe sich ein Löschen nicht mehr zurücknehmen
-      const rebase = (e: HistoryEntry): HistoryEntry => ({
-        ...e,
-        project: { ...mergeProjects(base, e.project, merged, { tombstones: false }).merged, id: project.id },
-      });
-      newPast = past.slice(-REBASE_LIMIT).map(rebase);
-      newFuture = future.slice(-REBASE_LIMIT).map(rebase);
-    } catch (err) {
-      console.warn('Rückgängig-Verlauf konnte nicht angepasst werden', err);
-      newPast = [];
-      newFuture = [];
-    }
+    // nur vormerken (siehe HistoryEntry.rebases); dieselben Einträge bleiben bestehen
+    const step = { base, merged };
+    newPast = past.slice(-REBASE_LIMIT);
+    newFuture = future.slice(-REBASE_LIMIT);
+    for (const e of [...newPast, ...newFuture]) e.rebases = [...(e.rebases ?? []), step];
+    scheduleRebase();
   }
   setState({ project: merged, past: newPast, future: newFuture, saveState: 'pending' });
   sanitizeUi();
+}
+
+/**
+ * Stand eines Rückgängig-Eintrags mit allen vorgemerkten Übernahmen. Eigene ältere Stände: Löschmarken
+ * nicht anwenden, sonst ließe sich ein Löschen nicht mehr zurücknehmen. Null, wenn das Einrechnen
+ * scheitert (dann lieber nicht zurücknehmen, als die Arbeit anderer zu verwerfen).
+ */
+function resolveEntry(e: HistoryEntry, id: ID, max = Infinity): Project | null {
+  let n = 0;
+  try {
+    while (e.rebases?.length && n++ < max) {
+      const [r, ...rest] = e.rebases;
+      e.project = { ...mergeProjects(r.base, e.project, r.merged, { tombstones: false }).merged, id };
+      e.rebases = rest.length ? rest : undefined;
+    }
+    return e.project;
+  } catch (err) {
+    console.warn('Rückgängig-Stand konnte nicht angepasst werden', err);
+    return null;
+  }
+}
+
+/** Vorgemerkte Übernahmen nach und nach im Hintergrund einrechnen (je Schritt eine) */
+let rebaseTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleRebase() {
+  if (rebaseTimer || typeof setTimeout === 'undefined') return;
+  rebaseTimer = setTimeout(() => {
+    rebaseTimer = null;
+    const { project, past, future } = get();
+    if (!project) return;
+    // neueste zuerst: die werden am ehesten zurückgenommen
+    const pending = [...past].reverse().concat([...future].reverse()).find((e) => e.rebases?.length);
+    if (!pending) return;
+    if (resolveEntry(pending, project.id, 1) === null) pending.rebases = undefined;
+    scheduleRebase();
+  }, 40);
+}
+
+function unableToUndo() {
+  toast(tr("Dieser Schritt lässt sich nach dem Abgleich nicht mehr zurücknehmen."), 'error', { ms: 5000 });
 }
 
 /** Verwirft den letzten Undo-Schritt stillschweigend, wenn `key` passt (z. B. leer angelegter Code). */
@@ -349,7 +388,9 @@ export function revertLast(key: string): boolean {
   const last = past[past.length - 1];
   if (!last || last.key !== key) return false;
   const { project } = get();
-  setState({ project: project ? carryTombstones(project, last.project, { revive: true }) : last.project, past: past.slice(0, -1), saveState: 'pending' });
+  const target = project ? resolveEntry(last, project.id) : last.project;
+  if (!target) return false;
+  setState({ project: project ? carryTombstones(project, target, { revive: true }) : target, past: past.slice(0, -1), saveState: 'pending' });
   sanitizeUi();
   return true;
 }
@@ -381,10 +422,12 @@ export function undo() {
   const { project, past, future } = get();
   if (!project || !past.length) return;
   const entry = past[past.length - 1];
-  if (!historyAllowed(project, entry.project)) return;
+  const target = resolveEntry(entry, project.id);
+  if (!target) return unableToUndo();
+  if (!historyAllowed(project, target)) return;
   setState({
     // wiederhergestellte Objekte gelten als frisch geändert: so bleibt das Zurücknehmen eines Löschens auch bei anderen bestehen
-    project: carryTombstones(project, keepSettings(project, entry.project), { revive: true }),
+    project: carryTombstones(project, keepSettings(project, target), { revive: true }),
     past: past.slice(0, -1),
     future: [...future, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',
@@ -397,9 +440,11 @@ export function redo() {
   const { project, past, future } = get();
   if (!project || !future.length) return;
   const entry = future[future.length - 1];
-  if (!historyAllowed(project, entry.project)) return;
+  const target = resolveEntry(entry, project.id);
+  if (!target) return unableToUndo();
+  if (!historyAllowed(project, target)) return;
   setState({
-    project: carryTombstones(project, keepSettings(project, entry.project), { revive: true }),
+    project: carryTombstones(project, keepSettings(project, target), { revive: true }),
     future: future.slice(0, -1),
     past: [...past, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',
