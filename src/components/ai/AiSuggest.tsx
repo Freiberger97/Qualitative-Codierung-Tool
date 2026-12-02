@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Sparkles, Plus, Loader2 } from 'lucide-react';
 import type { ID } from '../../model/types';
+import { getPath } from '../../model/codeTree';
 import { aiJson } from '../../ai/client';
 import { resolveCodeRefs, suggestPrompt, type SuggestResult } from '../../ai/tasks';
 import { useStore } from '../../store/store';
@@ -63,6 +64,7 @@ export function useAiSuggest(docId: ID, start: number, end: number): { button: R
   };
 
   const codes = useStore.getState().project?.codes ?? {};
+  const parentPath = (id: ID) => (codes[id] ? getPath(codes, id).split(' › ').slice(0, -1).join(' › ') : '');
   const panel =
     state.kind === 'idle' ? null : (
       <div className="qc-ai" aria-live="polite">
@@ -82,7 +84,8 @@ export function useAiSuggest(docId: ID, start: number, end: number): { button: R
               <button key={it.id} className="qc-item qc-ai-item" onClick={() => A.applyCode(it.id)} title={it.reason}>
                 <span className="swatch" style={{ background: codes[it.id]?.color }} />
                 <span className="qc-label">{codes[it.id]?.name}</span>
-                <span className="qc-hint">{it.reason}</span>
+                {/* bei gleichnamigen Codes zählt die Kategorie darüber */}
+                <span className="qc-hint">{[parentPath(it.id), it.reason].filter(Boolean).join(' · ')}</span>
               </button>
             ))}
             {state.newCode && (

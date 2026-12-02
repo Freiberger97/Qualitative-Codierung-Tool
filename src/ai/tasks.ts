@@ -89,7 +89,12 @@ export function suggestPrompt(project: Project, doc: QDocument, start: number, e
   };
 }
 
-/** Kategorienamen der Antwort den Codes zuordnen (Pfad, sonst Name; ohne Groß-/Kleinschreibung) */
+/**
+ * Kategorienamen der Antwort den Codes zuordnen (ohne Groß-/Kleinschreibung): ganzer Pfad, sonst
+ * ein eindeutiges Pfadende („Arbeit > negativ“ trifft „Belastungen > Arbeit > negativ“), sonst ein
+ * eindeutiger Name. Gibt es den Namen mehrfach („negativ“ unter „Familie“ und unter „Arbeit“) und
+ * passt der Pfad nicht, wird nicht geraten – ein Klick würde sonst die falsche Kategorie vergeben.
+ */
 export function resolveCodeRefs(project: Project, refs: string[]): (ID | null)[] {
   const norm = (s: string) =>
     s
@@ -97,15 +102,20 @@ export function resolveCodeRefs(project: Project, refs: string[]): (ID | null)[]
       .replace(/\s*[>›/]\s*/g, '>')
       .replace(/\s+/g, ' ')
       .trim();
-  const byPath = new Map<string, ID>();
-  const byName = new Map<string, ID>();
-  for (const c of Object.values(project.codes)) {
-    byPath.set(norm(getPath(project.codes, c.id, ' > ')), c.id);
-    if (!byName.has(norm(c.name))) byName.set(norm(c.name), c.id);
-  }
+  const paths: [string, ID][] = Object.values(project.codes).map((c) => [norm(getPath(project.codes, c.id, ' > ')), c.id]);
+  const byPath = new Map(paths);
+  const unique = (ids: ID[]) => (ids.length === 1 ? ids[0] : null);
   return refs.map((r) => {
     const n = norm(r.replace(/^[-–•\s]+/, ''));
-    return byPath.get(n) ?? byName.get(n) ?? byName.get(n.split('>').pop() ?? '') ?? null;
+    if (!n) return null;
+    const exact = byPath.get(n);
+    if (exact) return exact;
+    // Pfadende (ganze Ebenen), z. B. ohne die oberste Kategorie
+    const suffix = unique(paths.filter(([p]) => p.endsWith(`>${n}`)).map(([, id]) => id));
+    if (suffix) return suffix;
+    // nur der letzte Name – wenn er eindeutig ist
+    const last = n.split('>').pop() ?? '';
+    return unique(paths.filter(([p]) => p === last || p.endsWith(`>${last}`)).map(([, id]) => id));
   });
 }
 
@@ -198,20 +208,35 @@ export function locateQuote(text: string, from: number, to: number, quote: strin
   const exact = hay.indexOf(q);
   if (exact >= 0) return [from + exact, from + exact + q.length];
   // tolerant: Leerraum vereinheitlichen, Kleinschreibung
+  // map[k] = Position im Text, aus der Zeichen k der vereinfachten Fassung stammt. Die Kleinschreibung
+  // kann länger sein („İ“ → „i̇“, zwei Zeichen) – dann zeigen beide Zeichen auf dieselbe Stelle.
   const map: number[] = [];
+  const ends: number[] = [];
   let norm = '';
-  for (let i = 0; i < hay.length; i++) {
-    const ch = hay[i];
+  for (let i = 0; i < hay.length; ) {
+    const cp = hay.codePointAt(i)!;
+    const ch = String.fromCodePoint(cp);
+    const next = i + ch.length;
     if (/\s/.test(ch)) {
-      if (norm.endsWith(' ')) continue;
-      norm += ' ';
-    } else norm += ch.toLowerCase();
-    map.push(i);
+      if (!norm.endsWith(' ')) {
+        norm += ' ';
+        map.push(i);
+        ends.push(next);
+      }
+    } else
+      for (const unit of ch.toLowerCase().split('')) {
+        norm += unit;
+        map.push(i);
+        ends.push(next);
+      }
+    i = next;
   }
   const nq = q.toLowerCase().replace(/\s+/g, ' ');
   const at = norm.indexOf(nq);
   if (at < 0) return null;
-  return [from + map[at], from + map[at + nq.length - 1] + 1];
+  const start = map[at];
+  const end = ends[at + nq.length - 1];
+  return Number.isFinite(start) && Number.isFinite(end) && end > start ? [from + start, from + end] : null;
 }
 
 export function resolveAutocode(doc: QDocument, chunk: Chunk, result: AutocodeResult): ProposedSegment[] {
