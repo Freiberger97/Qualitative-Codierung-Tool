@@ -247,7 +247,10 @@ export function importQdc(xml: string): QdcImport {
 
 /** Importiert ein REFI-QDA-Projekt (.qdpx). Unterstützt Textquellen. */
 export function importQdpx(data: Uint8Array): { project: Project; warnings: string[] } {
-  const files = unzipSync(data);
+  // Nur Projektbeschreibung und Textquellen entpacken: Projekte aus MAXQDA, ATLAS.ti oder NVivo
+  // enthalten oft Aufnahmen und PDFs (hunderte MB) – sie würden sonst vollständig in den Speicher
+  // entpackt, und ein Eintrag in einem nicht unterstützten Verfahren (Deflate64) brach den Import ab.
+  const files = unzipSync(data, { filter: (f) => /\.(qde|txt)$/i.test(f.name) });
   const qdeName = Object.keys(files).find((n) => n.toLowerCase().endsWith('.qde'));
   if (!qdeName) throw new Error(tr("Die QDPX-Datei enthält keine project.qde."));
   const doc = parseXml(strFromU8(files[qdeName]));
