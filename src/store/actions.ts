@@ -5,7 +5,7 @@ import { ensureCoder, UNASSIGNED } from '../model/coders';
 import { getCoderIdentity, setParticipantName } from '../io/participant';
 import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
-import { addSegment, adjustSegmentsForEdit, clipText, makeSegment, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
+import { addSegment, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment, maxWeight, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
@@ -807,11 +807,20 @@ export function copySegmentToCoder(segmentId: ID, coderId: ID) {
   if (!s) return;
   const target = coderId === UNASSIGNED ? undefined : coderId;
   update(t("Codierung für andere Person übernommen"), (p) => {
+    const seg = makeSegment(s.documentId, s.codeId, s.start, s.end, '', target);
+    // ersetzt werden nur die Grenzen: Kommentar, Gewicht und Analyse der Person bleiben erhalten
+    const comments: string[] = [];
     for (const o of Object.values(p.segments)) {
-      if (o.documentId === s.documentId && o.codeId === s.codeId && (o.coderId ?? '') === (target ?? '') && o.start < s.end && s.start < o.end)
+      if (o.documentId === s.documentId && o.codeId === s.codeId && (o.coderId ?? '') === (target ?? '') && o.start < s.end && s.start < o.end) {
+        if (o.comment.trim()) comments.push(o.comment.trim());
+        seg.weight = maxWeight(seg.weight, o.weight);
+        joinAnalysis(seg, o);
         delete p.segments[o.id];
+      }
     }
-    const seg = makeSegment(s.documentId, s.codeId, s.start, s.end, s.comment, target);
+    if (s.comment.trim() && !comments.includes(s.comment.trim())) comments.push(s.comment.trim());
+    seg.comment = comments.join('\n\n');
+    if (seg.weight === undefined) delete seg.weight;
     p.segments[seg.id] = seg;
   });
   toast(t("Codierung übernommen"), 'success', { undo: true });

@@ -172,7 +172,7 @@ export function addSegment(
 const ANALYSIS_FIELDS = ['paraphrase', 'generalization', 'reduction'] as const;
 
 /** Mayring-Felder zweier vereinigter Segmente zusammenführen (unterschiedliche Angaben bleiben beide erhalten). */
-function joinAnalysis(target: Segment, other: Segment) {
+export function joinAnalysis(target: Segment, other: Segment) {
   for (const f of ANALYSIS_FIELDS) {
     const a = target[f]?.trim();
     const b = other[f]?.trim();
@@ -181,7 +181,7 @@ function joinAnalysis(target: Segment, other: Segment) {
 }
 
 /** Beim Vereinigen zweier Segmente bleibt das höhere Gewicht erhalten. */
-function maxWeight(a: number | undefined, b: number | undefined): number | undefined {
+export function maxWeight(a: number | undefined, b: number | undefined): number | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   return Math.max(a, b);
