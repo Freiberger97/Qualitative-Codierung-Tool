@@ -305,7 +305,8 @@ export function replaceProject(label: string, next: Project, opts: { undoable?: 
   // vor dem Einschalten (oder vor einem Passwortwechsel) darf sie nicht aus- oder zurückschalten.
   const replacement = carryTombstones(
     project,
-    { ...next, id: project.id, encryption: project.encryption, encryptionOff: project.encryptionOff },
+    // ebenso die Sperre des Kategoriensystems: eine Sicherung von vor dem Sperren hebt sie nicht auf
+    { ...next, id: project.id, encryption: project.encryption, encryptionOff: project.encryptionOff, codebookLock: project.codebookLock },
     { revive: true },
   );
   if (opts.undoable === false) {
@@ -369,13 +370,33 @@ export function canUndo() {
   return get().past.length > 0;
 }
 
+/**
+ * Rückgängig/Wiederholen dürfen das von jemand anderem gesperrte Kategoriensystem nicht ändern
+ * (die Sperre kann nach dem Schritt per Abgleich eingetroffen sein). Liefert false mit Hinweis.
+ */
+function historyAllowed(project: Project, target: Project): boolean {
+  const lock = project.codebookLock;
+  if (!lock || mayEditCodebook(lock, getCoderIdentity().id) || !codebookChanged(project.codes, target.codes)) return true;
+  toast(tr("Dieser Schritt ändert das gesperrte Kategoriensystem (gesperrt von {0}) und kann nicht zurückgenommen werden.", [lock.byName || 'der Projektleitung']), 'error', {
+    ms: 6000,
+  });
+  return false;
+}
+
+/** Projekteinstellungen, die Rückgängig/Wiederholen nie verändern */
+const keepSettings = (project: Project, target: Project): Project =>
+  target.codebookLock === project.codebookLock && target.encryption === project.encryption && target.encryptionOff === project.encryptionOff
+    ? target
+    : { ...target, codebookLock: project.codebookLock, encryption: project.encryption, encryptionOff: project.encryptionOff };
+
 export function undo() {
   const { project, past, future } = get();
   if (!project || !past.length) return;
   const entry = past[past.length - 1];
+  if (!historyAllowed(project, entry.project)) return;
   setState({
     // wiederhergestellte Objekte gelten als frisch geändert: so bleibt das Zurücknehmen eines Löschens auch bei anderen bestehen
-    project: carryTombstones(project, entry.project, { revive: true }),
+    project: carryTombstones(project, keepSettings(project, entry.project), { revive: true }),
     past: past.slice(0, -1),
     future: [...future, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',
@@ -388,8 +409,9 @@ export function redo() {
   const { project, past, future } = get();
   if (!project || !future.length) return;
   const entry = future[future.length - 1];
+  if (!historyAllowed(project, entry.project)) return;
   setState({
-    project: carryTombstones(project, entry.project, { revive: true }),
+    project: carryTombstones(project, keepSettings(project, entry.project), { revive: true }),
     future: future.slice(0, -1),
     past: [...past, { project, label: entry.label, time: Date.now() }],
     saveState: 'pending',

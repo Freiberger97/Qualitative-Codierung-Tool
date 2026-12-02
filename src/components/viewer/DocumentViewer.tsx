@@ -47,6 +47,7 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
 import { segClass, segIdOfClass } from './segClass';
+import { mayEditCodebook } from '../../model/codebookLock';
 import { t as tr, locale } from '../../i18n';
 import { findTimeMarks, offsetAtTime, timeAt, formatClock, maskedText, type TimeMark } from '../../model/timecodes';
 import { MediaBar } from '../media/MediaBar';
@@ -666,18 +667,23 @@ function DocumentView({ doc }: { doc: QDocument }) {
             setPending(null);
           },
         },
-        {
-          label: tr("Neuer Code …"),
-          icon: <Plus size={15} />,
-          onClick: async () => {
-            const name = await promptDialog({ title: tr("Neuer Code"), label: tr("Name des neuen Codes (oberste Ebene)") });
-            if (name) {
-              useStore.setState({ pending: pend });
-              A.createCodeAndApply(name, null);
-            }
-          },
-        },
-        { label: tr("In-Vivo codieren"), icon: <Quote size={15} />, onClick: () => A.inVivoCode(null) },
+        // neue Codes nur, wenn das Kategoriensystem nicht von jemand anderem gesperrt ist
+        ...(mayEditCodebook(p.codebookLock, getCoderIdentity().id)
+          ? ([
+              {
+                label: tr("Neuer Code …"),
+                icon: <Plus size={15} />,
+                onClick: async () => {
+                  const name = await promptDialog({ title: tr("Neuer Code"), label: tr("Name des neuen Codes (oberste Ebene)") });
+                  if (name) {
+                    useStore.setState({ pending: pend });
+                    A.createCodeAndApply(name, null);
+                  }
+                },
+              },
+              { label: tr("In-Vivo codieren"), icon: <Quote size={15} />, onClick: () => A.inVivoCode(null) },
+            ] as MenuItem[])
+          : []),
       ];
       openMenu({ x: e.clientX, y: e.clientY }, items);
       return;

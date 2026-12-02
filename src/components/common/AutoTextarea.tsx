@@ -13,13 +13,16 @@ interface Props {
   className?: string;
   ariaLabel?: string;
   autoFocus?: boolean;
+  /** z. B. Codedefinitionen bei gesperrtem Kategoriensystem */
+  readOnly?: boolean;
+  title?: string;
 }
 
 /**
  * Mitwachsendes Textfeld. Änderungen werden lokal gehalten und verzögert
  * gespeichert, damit nicht jeder Tastendruck einen Undo-Schritt erzeugt.
  */
-export function AutoTextarea({ value, onChange, placeholder, minRows = 2, className, ariaLabel, autoFocus }: Props) {
+export function AutoTextarea({ value, onChange, placeholder, minRows = 2, className, ariaLabel, autoFocus, readOnly, title }: Props) {
   const [local, setLocal] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -75,6 +78,8 @@ export function AutoTextarea({ value, onChange, placeholder, minRows = 2, classN
       placeholder={placeholder}
       aria-label={ariaLabel}
       autoFocus={autoFocus}
+      readOnly={readOnly}
+      title={title}
       onFocus={() => (focused.current = true)}
       onBlur={() => {
         focused.current = false;

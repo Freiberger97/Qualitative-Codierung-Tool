@@ -48,6 +48,7 @@ import { coverage, doneBy } from '../../model/progress';
 import { showVariablesDialog } from '../tools/VariablesDialog';
 import { coderName } from '../../model/coders';
 import { getCoderIdentity } from '../../io/participant';
+import { mayEditCodebook } from '../../model/codebookLock';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { openAutocode } from '../ai/AutocodeDialog';
@@ -123,8 +124,11 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
 function CodeInspector({ id }: { id: ID }) {
   const aiOn = useAiConfigured();
   const project = useViewProject();
-  useStore((s) => s.project?.codebookLock); // neu zeichnen, wenn sich die Sperre ändert
+  const lock = useStore((s) => s.project?.codebookLock); // neu zeichnen, wenn sich die Sperre ändert
   const lockedHint = definitionDraftBlocked();
+  // gesperrtes Kategoriensystem: Eingaben würden ohnehin abgelehnt – das Feld soll das zeigen, statt Getipptes stehen zu lassen
+  const readOnly = !mayEditCodebook(lock, getCoderIdentity().id);
+  const lockTitle = readOnly ? t("Kategoriensystem gesperrt (von {0})", [lock?.byName ?? '']) : undefined;
   const freqs = useFrequencies();
   const code = project.codes[id];
   const f = freqs.get(id);
@@ -192,6 +196,8 @@ function CodeInspector({ id }: { id: ID }) {
       <Field label={t("Definition")} icon={<BookOpen size={13} />} hint={t("Was erfasst diese Kategorie? Inhaltliche Beschreibung (Codierleitfaden).")}>
         <AutoTextarea
           value={code.description}
+          readOnly={readOnly}
+          title={lockTitle}
           onChange={(v) => A.setCodeField(id, 'description', v)}
           placeholder={t("Was erfasst diese Kategorie? Wann wird sie vergeben?")}
         />
@@ -200,6 +206,8 @@ function CodeInspector({ id }: { id: ID }) {
         <AutoTextarea
           className="anchor"
           value={code.anchorExamples}
+          readOnly={readOnly}
+          title={lockTitle}
           onChange={(v) => A.setCodeField(id, 'anchorExamples', v)}
           placeholder={t("Typische Textstellen, die diese Kategorie veranschaulichen …")}
         />
@@ -207,12 +215,20 @@ function CodeInspector({ id }: { id: ID }) {
       <Field label={t("Kodierregeln / Abgrenzung")} icon={<Ruler size={13} />} hint={t("Regeln für Zweifelsfälle und zur Abgrenzung gegenüber anderen Kategorien.")}>
         <AutoTextarea
           value={code.codingRules}
+          readOnly={readOnly}
+          title={lockTitle}
           onChange={(v) => A.setCodeField(id, 'codingRules', v)}
           placeholder={t("Wann wird NICHT codiert? Abgrenzung zu ähnlichen Kategorien …")}
         />
       </Field>
       <Field label={t("Memo")} icon={<StickyNote size={13} />} hint={t("Eigene Notizen, Ideen und Überlegungen zum Code.")}>
-        <AutoTextarea value={code.memo} onChange={(v) => A.setCodeField(id, 'memo', v)} placeholder={t("Gedanken, Hypothesen, offene Fragen …")} />
+        <AutoTextarea
+          value={code.memo}
+          readOnly={readOnly}
+          title={lockTitle}
+          onChange={(v) => A.setCodeField(id, 'memo', v)}
+          placeholder={t("Gedanken, Hypothesen, offene Fragen …")}
+        />
       </Field>
 
       <div className="field">

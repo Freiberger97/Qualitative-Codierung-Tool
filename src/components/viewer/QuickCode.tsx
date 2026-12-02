@@ -194,9 +194,11 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
       {ai.panel}
       <div className="qc-foot">
         {ai.button}
-        <button className="small" onClick={() => A.inVivoCode(null)} title={t("Markierten Text als Codenamen verwenden")}>
-          <Quote size={13} /> {t("In-Vivo")}
-        </button>
+        {mayEditCodebook(lock, getCoderIdentity().id) && (
+          <button className="small" onClick={() => A.inVivoCode(null)} title={t("Markierten Text als Codenamen verwenden")}>
+            <Quote size={13} /> {t("In-Vivo")}
+          </button>
+        )}
         <button
           className="small"
           onClick={() => onExpand(...expandToSentence(doc.text, pending.start, pending.end))}
