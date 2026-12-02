@@ -70,7 +70,7 @@ export function finishEditing(id: ID, name: string | null): 'kept' | 'discarded'
   if (n && project().codes[id] && project().codes[id].name !== n) {
     if (isFresh) {
       freshCodes.add(id);
-      freshUpdate(id, `Code „${n}“ erstellt`, (p) => {
+      freshUpdate(id, t("Code „{0}“ erstellt", [n]), (p) => {
         p.codes[id].name = n;
       });
       freshCodes.delete(id);

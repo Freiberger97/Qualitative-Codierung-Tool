@@ -401,9 +401,9 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
       codebookLock: undefined,
     } as Project);
 
-  const codes = mergeCollection('code', b.codes, local.codes, remote.codes, (c) => `Code „${c.name}“`, conflicts, tombs('codes'));
-  const docs = mergeCollection('document', b.documents, local.documents, remote.documents, (d) => `Dokument „${d.name}“`, conflicts, tombs('documents'));
-  const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => `Gruppe „${g.name}“`, conflicts, tombs('documentGroups'));
+  const codes = mergeCollection('code', b.codes, local.codes, remote.codes, (c) => t('Code „{0}“', [c.name]), conflicts, tombs('codes'));
+  const docs = mergeCollection('document', b.documents, local.documents, remote.documents, (d) => t('Dokument „{0}“', [d.name]), conflicts, tombs('documents'));
+  const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => t('Gruppe „{0}“', [g.name]), conflicts, tombs('documentGroups'));
 
   // Dokument auf einer Seite gelöscht, auf der anderen aber weiter codiert oder zusammengefasst
   // → das Dokument bleibt samt allen Codierungen erhalten (wie bei Codes).
@@ -445,7 +445,7 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   if (keptDocs.length)
     conflicts.push({
       kind: 'document',
-      label: keptDocs.length === 1 ? `Dokument „${keptDocs[0]}“` : t("{0} Dokumente", [keptDocs.length]),
+      label: keptDocs.length === 1 ? t('Dokument „{0}“', [keptDocs[0]]) : t("{0} Dokumente", [keptDocs.length]),
       message: t("auf einer Seite gelöscht, auf der anderen aber weiter codiert – bleibt mit allen Codierungen erhalten"),
     });
 
@@ -455,36 +455,36 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
     rebaseSegments(b.segments, b.documents, docs.items),
     rebaseSegments(lSeg, local.documents, docs.items),
     rebaseSegments(rSeg, remote.documents, docs.items),
-    () => 'Codierung',
+    () => t('Codierung'),
     conflicts,
     tombs('segments'),
   );
-  const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => `Person „${c.name}“`, conflicts);
-  const changelog = mergeCollection('change', b.changelog ?? {}, local.changelog ?? {}, remote.changelog ?? {}, () => 'Verlaufseintrag', []);
-  const logbook = mergeCollection('log', b.logbook ?? {}, local.logbook ?? {}, remote.logbook ?? {}, (e) => `Logbuch-Eintrag vom ${e.date}`, conflicts, tombs('logbook'));
+  const coders = mergeCollection('coder', b.coders ?? {}, local.coders ?? {}, remote.coders ?? {}, (c) => t('Person „{0}“', [c.name]), conflicts);
+  const changelog = mergeCollection('change', b.changelog ?? {}, local.changelog ?? {}, remote.changelog ?? {}, () => t('Verlaufseintrag'), []);
+  const logbook = mergeCollection('log', b.logbook ?? {}, local.logbook ?? {}, remote.logbook ?? {}, (e) => t('Logbuch-Eintrag vom {0}', [e.date]), conflicts, tombs('logbook'));
   // „fertig codiert“: je Person und Dokument ein eigener Eintrag – verschiedene Personen stoßen nie zusammen
-  const progress = mergeCollection('progress', b.progress ?? {}, lProg, rProg, () => 'Codierfortschritt', [], tombs('progress'));
+  const progress = mergeCollection('progress', b.progress ?? {}, lProg, rProg, () => t('Codierfortschritt'), [], tombs('progress'));
   const summaries = mergeCollection(
     'summary',
     b.summaries ?? {},
     lSum,
     rSum,
-    (s) => `Zusammenfassung „${local.documents[s.documentId]?.name ?? remote.documents[s.documentId]?.name ?? 'Dokument'}“`,
+    (s) => t('Zusammenfassung „{0}“', [local.documents[s.documentId]?.name ?? remote.documents[s.documentId]?.name ?? t('Dokument')]),
     conflicts,
     tombs('summaries'),
   );
 
   const merged: Project = {
     ...local,
-    name: mergeScalar('Projektname', b.name, local.name, remote.name, conflicts),
-    memo: mergeScalar('Projektmemo', b.memo, local.memo, remote.memo, conflicts),
-    author: mergeScalar('Autor', b.author, local.author, remote.author, conflicts),
+    name: mergeScalar(t('Projektname'), b.name, local.name, remote.name, conflicts),
+    memo: mergeScalar(t('Projektmemo'), b.memo, local.memo, remote.memo, conflicts),
+    author: mergeScalar(t('Autor'), b.author, local.author, remote.author, conflicts),
     variableNames: mergeList(b.variableNames, local.variableNames, remote.variableNames),
     ...mergeEncryption(b, local, remote, conflicts),
-    speakerRoles: mergeScalar('Sprecherrollen', b.speakerRoles, local.speakerRoles, remote.speakerRoles, conflicts),
-    abstractionLevel: mergeScalar('Abstraktionsniveau', b.abstractionLevel, local.abstractionLevel, remote.abstractionLevel, conflicts),
+    speakerRoles: mergeScalar(t('Sprecherrollen'), b.speakerRoles, local.speakerRoles, remote.speakerRoles, conflicts),
+    abstractionLevel: mergeScalar(t('Abstraktionsniveau'), b.abstractionLevel, local.abstractionLevel, remote.abstractionLevel, conflicts),
     // gleichzeitig gesperrt: wer zuerst gesperrt hat, behält die Sperre
-    codebookLock: mergeScalar('Sperre des Kategoriensystems', b.codebookLock, local.codebookLock, remote.codebookLock, conflicts, (l, r) =>
+    codebookLock: mergeScalar(t('Sperre des Kategoriensystems'), b.codebookLock, local.codebookLock, remote.codebookLock, conflicts, (l, r) =>
       l && r && l.since !== r.since ? l.since < r.since : undefined,
     ),
     codes: { ...codes.items },

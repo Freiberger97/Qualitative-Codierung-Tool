@@ -1,4 +1,5 @@
 import type { Coder, ID, Project } from './types';
+import { t } from '../i18n';
 
 /** Farben zur Unterscheidung der codierenden Personen (bewusst anders als die Codefarben). */
 export const CODER_COLORS = ['#3d5a80', '#d1495b', '#2a9d8f', '#9c6644', '#6d597a', '#c9a227', '#457b9d', '#b5838d'];
@@ -22,16 +23,16 @@ export function ensureCoder(project: Project, who: { id: ID; name: string }): Co
     if (name && existing.name !== name) existing.name = name;
     return existing;
   }
-  const c: Coder = { id: who.id, name: name || 'Ohne Namen', color: nextCoderColor(project) };
+  const c: Coder = { id: who.id, name: name || t('Ohne Namen'), color: nextCoderColor(project) };
   project.coders[who.id] = c;
   return c;
 }
 
 export function coderName(project: Project, id: ID | undefined, me?: { id: ID; name: string }): string {
-  if (!id || id === UNASSIGNED) return 'ohne Zuordnung';
+  if (!id || id === UNASSIGNED) return t('ohne Zuordnung');
   if (project.coders?.[id]?.name) return project.coders[id].name;
-  if (me && me.id === id) return me.name || 'Sie';
-  return 'Unbekannt';
+  if (me && me.id === id) return me.name || t('Sie');
+  return t('Unbekannt');
 }
 
 export function initials(name: string): string {

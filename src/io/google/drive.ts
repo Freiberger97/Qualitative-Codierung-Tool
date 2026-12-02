@@ -1,4 +1,5 @@
 import { AuthRequiredError, getToken } from './auth';
+import { t } from '../../i18n';
 
 /** Minimale Google-Drive-v3-Schnittstelle, die QualiCode benötigt. */
 
@@ -71,13 +72,13 @@ function messageFor(status: number, body: string): string {
   }
   switch (status) {
     case 401:
-      return 'Google-Anmeldung abgelaufen';
+      return t('Google-Anmeldung abgelaufen');
     case 403:
-      return reason || 'Kein Zugriff auf diese Datei';
+      return reason || t('Kein Zugriff auf diese Datei');
     case 404:
-      return 'Datei nicht gefunden oder für QualiCode nicht freigegeben';
+      return t('Datei nicht gefunden oder für QualiCode nicht freigegeben');
     default:
-      return reason || `Google Drive meldet Fehler ${status}`;
+      return reason || t('Google Drive meldet Fehler {0}', [status]);
   }
 }
 

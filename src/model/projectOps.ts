@@ -18,6 +18,7 @@ import { pruneProgress } from './progress';
 import { CHANGELOG_LIMIT, pruneChangelog } from './changelog';
 import { dropPresent, pruneTombstones } from './tombstones';
 import type { OutlineNode } from './outline';
+import { t } from '../i18n';
 
 /**
  * Operationen auf Projektebene. Alle Funktionen mutieren das übergebene Projekt
@@ -104,10 +105,10 @@ export type MergeResult = { ok: true; moved: number } | { ok: false; reason: str
 export function mergeCodes(project: Project, sourceId: ID, targetId: ID): MergeResult {
   const source = project.codes[sourceId];
   const target = project.codes[targetId];
-  if (!source || !target) return { ok: false, reason: 'Code nicht gefunden.' };
-  if (sourceId === targetId) return { ok: false, reason: 'Ein Code kann nicht mit sich selbst zusammengeführt werden.' };
+  if (!source || !target) return { ok: false, reason: t('Code nicht gefunden.') };
+  if (sourceId === targetId) return { ok: false, reason: t('Ein Code kann nicht mit sich selbst zusammengeführt werden.') };
   if (isDescendant(project.codes, sourceId, targetId))
-    return { ok: false, reason: 'Ein Code kann nicht in einen seiner eigenen Subcodes zusammengeführt werden.' };
+    return { ok: false, reason: t('Ein Code kann nicht in einen seiner eigenen Subcodes zusammengeführt werden.') };
 
   let moved = 0;
   for (const s of Object.values(project.segments)) {
@@ -123,7 +124,7 @@ export function mergeCodes(project: Project, sourceId: ID, targetId: ID): MergeR
     if (!a.trim()) return b;
     return `${a}\n\n[${label}] ${b}`;
   };
-  const label = `aus „${source.name}“`;
+  const label = t('aus „{0}“', [source.name]);
   target.description = appendText(target.description, source.description, label);
   target.anchorExamples = appendText(target.anchorExamples, source.anchorExamples, label);
   target.codingRules = appendText(target.codingRules, source.codingRules, label);
@@ -347,7 +348,7 @@ export function sanitizeProject(p: Project): Project {
     }
     // Codierung einer nicht (mehr) eingetragenen Person → Platzhalter anlegen
     if (s.coderId && !p.coders[s.coderId])
-      p.coders[s.coderId] = { id: s.coderId, name: `Person ${s.coderId.slice(0, 4)}`, color: nextCoderColor(p) };
+      p.coders[s.coderId] = { id: s.coderId, name: t('Person {0}', [s.coderId.slice(0, 4)]), color: nextCoderColor(p) };
     s.start = Math.max(0, Math.min(s.start, doc.text.length));
     s.end = Math.max(s.start, Math.min(s.end, doc.text.length));
     if (s.end <= s.start) delete p.segments[s.id];

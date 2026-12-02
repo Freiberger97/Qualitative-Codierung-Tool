@@ -1,7 +1,7 @@
 import { loadScript } from './loadScript';
 import { getGoogleConfig, pickerConfigured } from './config';
 import { getToken } from './auth';
-import { t } from '../../i18n';
+import { t, getLang } from '../../i18n';
 
 /**
  * Google-Dateiauswahl (Picker). Wird benötigt, um für QualiCode Dateien zu
@@ -35,8 +35,8 @@ export async function pickDriveFile(opts: { fileId?: string; title?: string } = 
       .setAppId(cfg.appId)
       .setOAuthToken(token)
       .setDeveloperKey(cfg.apiKey)
-      .setLocale('de')
-      .setTitle(opts.title ?? 'QualiCode-Projekt (.qcproj) auswählen')
+      .setLocale(getLang())
+      .setTitle(opts.title ?? t('QualiCode-Projekt (.qcproj) auswählen'))
       .addView(opts.fileId ? shared : own)
       .addView(opts.fileId ? own : shared)
       .setCallback((data: any) => {

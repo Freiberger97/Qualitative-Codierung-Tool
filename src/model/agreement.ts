@@ -2,6 +2,7 @@ import type { ID, Project, Segment } from './types';
 import { buildIndex, getAncestors, preorder } from './codeTree';
 import { paragraphAt, splitParagraphs } from './segments';
 import { segmentCoderKey } from './coders';
+import { t } from '../i18n';
 
 /**
  * Intercoder-Übereinstimmung zwischen zwei codierenden Personen.
@@ -122,13 +123,13 @@ export function overlapRatio(a: { start: number; end: number }, b: { start: numb
 
 /** Einordnung nach Landis & Koch (1977). */
 export function kappaLabel(k: number | null): string {
-  if (k === null) return 'nicht bestimmbar';
-  if (k < 0) return 'schlecht';
-  if (k <= 0.2) return 'gering';
-  if (k <= 0.4) return 'ausreichend';
-  if (k <= 0.6) return 'mittelmäßig';
-  if (k <= 0.8) return 'beachtlich';
-  return 'fast vollkommen';
+  if (k === null) return t('nicht bestimmbar');
+  if (k < 0) return t('schlecht');
+  if (k <= 0.2) return t('gering');
+  if (k <= 0.4) return t('ausreichend');
+  if (k <= 0.6) return t('mittelmäßig');
+  if (k <= 0.8) return t('beachtlich');
+  return t('fast vollkommen');
 }
 
 function measured(t: Table2x2): Measured {
