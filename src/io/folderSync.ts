@@ -265,27 +265,37 @@ const TEXT_GRACE_MS = 24 * 3600_000;
  * Räumt den Text-Unterordner auf: Texte, auf die keine Projektdatei mehr verweist
  * (frühere Fassungen, gelöschte Dokumente), werden entfernt. In einem verschlüsselten
  * Projekt verschwinden unverschlüsselte Texte sofort, alles andere nach einer Schonfrist.
+ *
+ * Die Schonfrist zählt ab dem Zeitpunkt, zu dem DIESES Gerät den Text zum ersten Mal ohne
+ * Verweis gesehen hat (`orphans`) – nicht ab dem Änderungszeitpunkt der Datei: Sync-Programme
+ * übernehmen den Zeitpunkt der Quelle, ein eben angekommener Text kann also „alt“ aussehen,
+ * und die zugehörige Projektdatei kommt womöglich erst später an.
  */
-async function cleanTexts(sub: DirLike, existing: Set<string>, referenced: Set<string>, encrypted: boolean, now: number): Promise<number> {
-  let removed = 0;
+async function cleanTexts(
+  sub: DirLike,
+  existing: Set<string>,
+  referenced: Set<string>,
+  encrypted: boolean,
+  now: number,
+  orphans: Record<string, number>,
+): Promise<Record<string, number>> {
+  const next: Record<string, number> = {};
   for (const name of existing) {
     if (referenced.has(name) || !/\.(txt|enc)$/.test(name)) continue;
     if (!(encrypted && name.endsWith('.txt'))) {
-      try {
-        const f = await (await sub.getFileHandle(name)).getFile();
-        if (now - f.lastModified < TEXT_GRACE_MS) continue;
-      } catch {
+      const since = orphans[name] ?? now;
+      if (now - since < TEXT_GRACE_MS) {
+        next[name] = since;
         continue;
       }
     }
     try {
       await sub.removeEntry(name);
-      removed++;
     } catch {
       /* schon entfernt */
     }
   }
-  return removed;
+  return next;
 }
 
 /* ------------------------------------------------------------------ */
@@ -319,6 +329,8 @@ export interface FolderSyncState {
   lastSyncAt: number | null;
   /** Ausgangsstände, deren Datei gerade fehlt: Schlüssel → seit wann (ms). Sie bleiben vorerst erhalten. */
   gone?: Record<string, number>;
+  /** Texte ohne Verweis: Dateiname → seit wann dieses Gerät sie so sieht (Schonfrist beim Aufräumen) */
+  orphans?: Record<string, number>;
 }
 
 /** Schlüssel des Ausgangsstands: je Person (übersteht Umbenennungen der Datei), sonst je Dateiname */
@@ -577,7 +589,9 @@ export async function folderSyncOnce(
           for (const p of Object.values(next.peers)) {
             for (const f of p.textFiles ?? []) if (!current.encryption || f.endsWith('.enc')) referenced.add(f);
           }
-          await cleanTexts(texts.sub, texts.existing, referenced, !!current.encryption, now).catch(() => 0);
+          next.orphans = await cleanTexts(texts.sub, texts.existing, referenced, !!current.encryption, now, state.orphans ?? {}).catch(
+            () => state.orphans ?? {},
+          );
         }
       } catch (e) {
         if (!(e instanceof LockedError)) throw e;
