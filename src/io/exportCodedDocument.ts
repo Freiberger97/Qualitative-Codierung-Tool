@@ -1,6 +1,6 @@
 import type { ID, Project, Segment } from '../model/types';
 import { getPath, preorder } from '../model/codeTree';
-import { splitParagraphs } from '../model/segments';
+import { splitParagraphs, trimRange } from '../model/segments';
 import { coderName } from '../model/coders';
 import { findTimeMarks, formatClock } from '../model/timecodes';
 import { safeColor } from '../model/colors';
@@ -45,8 +45,15 @@ export function codedDocumentHtml(project: Project, documentId: ID, opts: CodedD
   if (!doc) return '';
   const text = doc.text;
   const withComments = opts.comments !== false;
+  // Grenzen ohne Leerraum am Rand: Ein Segment, das samt Absatzende codiert wurde (etwa aus anderen
+  // Programmen über REFI-QDA), schließt seine Klammer so am letzten Wort statt nirgends.
   const segs: Numbered[] = Object.values(project.segments)
     .filter((s) => s.documentId === documentId && project.codes[s.codeId] && s.end > s.start)
+    .map((s) => {
+      const [start, end] = trimRange(text, s.start, s.end);
+      return { ...s, start, end };
+    })
+    .filter((s) => s.end > s.start)
     .sort((a, b) => a.start - b.start || b.end - a.end || a.id.localeCompare(b.id))
     .map((seg, i) => ({ seg, n: i + 1 }));
   const marks = findTimeMarks(text);
