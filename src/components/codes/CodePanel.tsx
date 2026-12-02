@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { getCoderIdentity } from '../../io/participant';
 import type { Code, ID } from '../../model/types';
-import { visibleRows, getChildren, isDescendant, topLevelSelection, type FlatCode } from '../../model/codeTree';
+import { visibleRows, getChildren, isDescendant, matchesCodeFilter, topLevelSelection, type FlatCode } from '../../model/codeTree';
 import {
   useStore,
   select,
@@ -303,7 +303,11 @@ export function CodePanel() {
     const b = rows.findIndex((r) => r.code.id === id);
     if (a < 0 || b < 0) return [id];
     const [from, to] = a <= b ? [a, b] : [b, a];
-    return rows.slice(from, to + 1).map((r) => r.code.id);
+    // beim Filtern nur Treffer – die mitgezeigten Oberkategorien sind bloß Kontext
+    return rows
+      .slice(from, to + 1)
+      .filter((r) => r.code.id === id || r.code.id === anchorRef.current || matchesCodeFilter(r.code, filter))
+      .map((r) => r.code.id);
   };
 
   const onRowClick = (id: ID, mods: { toggle: boolean; range: boolean } = { toggle: false, range: false }) => {
@@ -523,8 +527,12 @@ export function CodePanel() {
       default:
         if (mod && e.key.toLowerCase() === 'a' && rows.length) {
           e.preventDefault();
-          if (!selectedId) select({ kind: 'code', id: rows[0].code.id }, { keepMulti: true });
-          setCodeMulti(rows.map((r) => r.code.id));
+          // beim Filtern nur die Treffer auswählen, nicht die als Kontext gezeigten Oberkategorien
+          // (Löschen oder Zusammenführen träfe sonst alle ausgeblendeten Subcodes mit)
+          const hits = rows.filter((r) => matchesCodeFilter(r.code, filter));
+          if (!hits.length) break;
+          if (!selectedId || !hits.some((r) => r.code.id === selectedId)) select({ kind: 'code', id: hits[0].code.id }, { keepMulti: true });
+          setCodeMulti(hits.map((r) => r.code.id));
         } else if (mod && e.key.toLowerCase() === 'm' && multi.length > 1) {
           e.preventDefault();
           void A.mergeCodesInteractive(multi);

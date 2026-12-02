@@ -214,6 +214,12 @@ export function preorder(codes: CodeMap, index?: TreeIndex): FlatCode[] {
  * Sichtbare Zeilen für die Baumansicht. Mit `filter` werden passende Codes
  * samt ihrer Vorfahren gezeigt (Einklappen wird dann ignoriert).
  */
+/** Passt ein Code zum Filter der Baumansicht? (Name oder Definition) */
+export function matchesCodeFilter(c: Code, filter: string | undefined): boolean {
+  const q = filter?.trim().toLowerCase();
+  return !q || `${c.name}\n${c.description}`.toLowerCase().includes(q);
+}
+
 export function visibleRows(codes: CodeMap, collapsed: Set<ID>, filter?: string, index?: TreeIndex): FlatCode[] {
   const all = preorder(codes, index);
   const q = filter?.trim().toLowerCase();
@@ -221,8 +227,7 @@ export function visibleRows(codes: CodeMap, collapsed: Set<ID>, filter?: string,
     const keep = new Set<ID>();
     for (const row of all) {
       const c = row.code;
-      const hay = `${c.name}\n${c.description}`.toLowerCase();
-      if (hay.includes(q)) {
+      if (matchesCodeFilter(c, q)) {
         keep.add(c.id);
         for (const a of getAncestors(codes, c.id)) keep.add(a.id);
       }

@@ -855,7 +855,8 @@ export async function deleteCodesInteractive(ids: ID[]) {
   const all = new Set(list.flatMap((id) => [id, ...tree.getDescendantIds(p.codes, id, idx)]));
   const segs = Object.values(p.segments).filter((s) => all.has(s.codeId)).length;
   const ok = await confirmDialog({
-    title: t("{0} Codes löschen?", [list.length]),
+    // Gesamtzahl einschließlich Subcodes – sonst klingt „2 Codes löschen?“ harmloser, als es ist
+    title: t("{0} Codes löschen?", [all.size]),
     message: segs
       ? t('Gelöscht werden {0} Codes (inklusive Subcodes) und {1} Codierung(en).', [all.size, segs])
       : t('Gelöscht werden {0} Codes (inklusive Subcodes).', [all.size]),
