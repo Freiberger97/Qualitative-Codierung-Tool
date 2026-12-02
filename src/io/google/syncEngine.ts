@@ -52,7 +52,10 @@ export interface PrevBase {
   project: Project;
 }
 
-const MAX_ANCESTORS = 64;
+/** Länge der Abstammungskette: bei minütlichem Abgleich die Arbeit mehrerer Tage */
+const MAX_ANCESTORS = 2000;
+/** kurze Kennung einer Fassung (64 Bit genügen; hält die Kette klein) */
+const newRev = () => uid().replace(/-/g, '').slice(0, 16);
 
 export type SyncStatus = 'unchanged' | 'pushed' | 'pulled' | 'merged' | 'readonly-local-changes';
 
@@ -159,7 +162,11 @@ export async function syncOnce(
         remote = got.project;
         const lineage = got.lineage;
         // Baut die Drive-Fassung auf der zuletzt hier bekannten auf? (Dateien ohne Kennung: ja, wie bisher)
-        const known = !lineage || !link.remoteRev || lineage.rev === link.remoteRev || lineage.ancestors.includes(link.remoteRev);
+        // Ist die Kette voll und die eigene Kennung nicht (mehr) darin, lässt sich „überschrieben“ nicht von
+        // „lange abwesend“ unterscheiden – dann gilt wie früher der gespeicherte Ausgangsstand.
+        const truncated = !!lineage && lineage.ancestors.length >= MAX_ANCESTORS - 1;
+        const known =
+          !lineage || !link.remoteRev || lineage.rev === link.remoteRev || lineage.ancestors.includes(link.remoteRev) || truncated;
         if (lineage) parent = downloaded = lineage;
         if (known && !localChanged) {
           result = remote;
@@ -205,7 +212,7 @@ export async function syncOnce(
       // Kurz vor dem Hochladen prüfen, ob inzwischen jemand anderes gespeichert hat
       // (Drive v3 bietet keine bedingten Schreibzugriffe – das Zeitfenster bleibt so minimal;
       // was trotzdem überschrieben wird, fängt die Abstammung beim nächsten Abgleich auf)
-      const mine: RemoteLineage = { rev: uid(), ancestors: parent ? [parent.rev, ...parent.ancestors].slice(0, MAX_ANCESTORS) : [] };
+      const mine: RemoteLineage = { rev: newRev(), ancestors: parent ? [parent.rev, ...parent.ancestors].slice(0, MAX_ANCESTORS) : [] };
       const content = await remoteContent(result, mine); // vor der letzten Prüfung: kann nach dem Passwort fragen
       const again = await api.getMeta(link.fileId);
       if (fingerprint(again) !== fp) continue; // neu zusammenführen
@@ -237,7 +244,7 @@ export async function syncOnce(
 
 /** Legt eine neue Projektdatei in Drive an. */
 export async function createRemote(api: DriveApi, project: Project): Promise<SyncLink> {
-  const first: RemoteLineage = { rev: uid(), ancestors: [] };
+  const first: RemoteLineage = { rev: newRev(), ancestors: [] };
   const meta = await api.create(`${project.name}.qcproj`, await remoteContent(project, first), { qualicode: '1', projectId: project.id });
   return linkFromMeta(
     { projectId: project.id, fileId: meta.id, fileName: meta.name, remoteFingerprint: null, lastSyncAt: Date.now(), canEdit: true, remoteRev: first.rev, remoteAncestors: [] },
