@@ -23,7 +23,7 @@ import {
   type PeerInfo,
   type FolderProject,
 } from '../io/folderSync';
-import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData } from '../io/folderStore';
+import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData, dirHandleKey, webdavConfigKey } from '../io/folderStore';
 import { getParticipant } from '../io/participant';
 import { whenClaimed } from '../io/projectLock';
 import { WebDavDir, type WebDavConfig } from '../io/webdav';
@@ -64,9 +64,9 @@ export const useFolder = create<FolderState>(() => ({
 /** Für die Anzeige: abgelöste Dateien (ältere Datei derselben Person) weglassen */
 const visiblePeers = (peers: Record<string, PeerInfo>) => Object.values(peers).filter((p) => p.ignored !== 'superseded');
 
-const handleKey = (projectId: ID) => `dir:${projectId}`;
+const handleKey = dirHandleKey;
 /** Zugangsdaten für Nextcloud direkt (WebDAV) */
-const webdavKey = (projectId: ID) => `webdav:${projectId}`;
+const webdavKey = webdavConfigKey;
 const SYNC_INTERVAL = 60_000;
 
 let dir: DirLike | null = null;

@@ -3,7 +3,7 @@ import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, 
 import { switchLanguage } from '../../store/exportActions';
 import { installApp, useCanInstall } from '../../pwa';
 import type { ProjectMeta } from '../../model/types';
-import { deleteProject, listProjects, loadProject, saveProject } from '../../io/persistence';
+import { listProjects, loadProject, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
 import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
@@ -11,8 +11,8 @@ import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
 import { showDriveDialog } from '../drive/DriveDialog';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
-import { deleteAllBackups } from '../../io/backups';
-import { unlinkFile } from '../../io/fileBackup';
+import { purgeProject } from '../../store/purgeProject';
+import { openElsewhere } from '../../io/projectLock';
 import { t, locale, getLang } from '../../i18n';
 
 function formatDate(iso: string) {
@@ -61,9 +61,12 @@ export function ProjectStart() {
       danger: true,
     });
     if (!ok) return;
-    await deleteProject(m.id);
-    await deleteAllBackups(m.id).catch(() => undefined);
-    await unlinkFile(m.id).catch(() => undefined);
+    // in einem anderen Tab geöffnet: der würde es beim nächsten Speichern wieder anlegen
+    if (await openElsewhere(m.id)) {
+      toast(t("„{0}“ ist in einem anderen Tab geöffnet. Bitte dort schließen und dann löschen.", [m.name]), 'error', { ms: 7000 });
+      return;
+    }
+    await purgeProject(m.id);
     void refresh();
   };
 

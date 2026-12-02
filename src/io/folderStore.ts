@@ -2,6 +2,10 @@ import { createStore, get, set, del, keys, delMany } from 'idb-keyval';
 import type { ID, Project } from '../model/types';
 import { emptyFolderState, type FolderSyncState, type PeerBaseStore } from './folderSync';
 
+/** Schlüssel des gespeicherten Ordnerzugriffs bzw. der Nextcloud-Zugangsdaten (WebDAV) je Projekt */
+export const dirHandleKey = (projectId: ID) => `dir:${projectId}`;
+export const webdavConfigKey = (projectId: ID) => `webdav:${projectId}`;
+
 /** Abgleichzustand und zuletzt gelesene Fassungen je Projekt (IndexedDB). */
 let store: ReturnType<typeof createStore> | null = null;
 const db = () => (store ??= createStore('qualicode-folder', 'folder'));
