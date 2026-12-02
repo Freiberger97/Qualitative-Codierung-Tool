@@ -55,4 +55,22 @@ describe('Kein Klartext im Ordner nach dem Einschalten der Verschlüsselung', ()
     expect(benFile).not.toContain('Vertrauliche Notiz von Ben');
     expect(plainTexts(dir)).toEqual([]);
   });
+
+  it('auch wenn Anna das Projekt gleichzeitig umbenennt (anderer Dateiname)', async () => {
+    const dir = new MemDir();
+    const start = createSampleProject();
+    const anna = person('Anna', 'aaaa11', start);
+    const ben = person('Ben', 'bbbb22', start);
+    await rounds(dir, [anna, ben], 2);
+    const { config, keys } = await createEncryption('gemeinsames Passwort', 1000);
+    await rememberKeys(keys, false);
+    anna.project = { ...anna.project, name: 'Ganz anderer Name', encryption: config };
+    await sync(dir, anna);
+    clearKeyMemory();
+    clearTextCache();
+    ben.project = produce(ben.project, (d) => void addCode(d, { name: 'Vertrauliche Notiz von Ben' }));
+    const r = await sync(dir, ben);
+    expect(r.writeBlocked).toBe(true);
+    expect(dir.files.get(ownFileName(start, ben.who))!.content).not.toContain('Vertrauliche Notiz von Ben');
+  });
 });

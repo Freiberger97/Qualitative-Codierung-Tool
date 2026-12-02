@@ -1,6 +1,6 @@
 import { useStore, openProject, closeProject, toast } from './store';
 import { loadProject, saveProject } from '../io/persistence';
-import { claimProject, holdsProject, onTakeoverRequest, releaseProject, requestTakeover } from '../io/projectLock';
+import { claimProject, holdsProject, markClosing, onTakeoverRequest, releaseProject, requestTakeover } from '../io/projectLock';
 import { confirmDialog } from '../components/common/modal';
 import { folderSyncIdle } from './folderService';
 import { driveSyncIdle } from './driveService';
@@ -38,9 +38,18 @@ export function startTabGuard(): () => void {
   let current: string | null = null;
   const onProject = (id: string | null) => {
     if (id === current) return;
+    const previous = current;
     current = id;
-    if (!id) releaseProject();
-    else if (!holdsProject(id)) void guard(id);
+    if (previous) {
+      // Sperre erst freigeben, wenn laufende Abgleiche fertig sind: Ein anderer Tab soll das Projekt erst
+      // laden, wenn dessen Ergebnis gespeichert ist (sonst überschriebe er es mit einem älteren Stand)
+      markClosing(previous);
+      void Promise.allSettled([folderSyncIdle(), driveSyncIdle()]).then(() => {
+        if (current !== previous) releaseProject(previous);
+        else markClosing(null);
+      });
+    }
+    if (id && !holdsProject(id)) void guard(id);
   };
   onProject(useStore.getState().project?.id ?? null);
   const unsub = useStore.subscribe((s, prev) => {
@@ -52,6 +61,8 @@ export function startTabGuard(): () => void {
     if (s.project?.id !== id) return;
     void (async () => {
       const name = s.project!.name;
+      // keine neuen Abgleiche mehr beginnen, während übergeben wird
+      markClosing(id);
       try {
         // Einen laufenden Abgleich erst zu Ende führen: Sein Ergebnis muss in dem Stand stecken,
         // den der andere Tab gleich lädt.
@@ -62,6 +73,7 @@ export function startTabGuard(): () => void {
         // nicht übergeben: der andere Tab bekäme einen älteren Stand, die letzten Änderungen hier gingen verloren
         console.error(e);
         toast(t("Das Projekt konnte nicht gespeichert werden und bleibt deshalb in diesem Tab geöffnet."), 'error', { ms: 8000 });
+        markClosing(null);
         return;
       }
       if (useStore.getState().project?.id !== id) return;

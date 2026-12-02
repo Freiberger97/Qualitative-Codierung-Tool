@@ -33,15 +33,26 @@ export function setLockManager(m: LockManagerLike | null | undefined) {
 
 let held: { id: string; release: () => void } | null = null;
 const claims = new Map<string, Promise<boolean>>();
+/** Projekt, das dieser Tab gerade belegen will (null: keines – eine spät gewährte Sperre wird gleich zurückgegeben) */
+let wanted: string | null = null;
+/** Projekt wird gerade geschlossen bzw. übergeben: keine neuen Abgleiche mehr beginnen */
+let closing: string | null = null;
 
 /** Hält dieser Tab das Projekt? (Ohne Web Locks: immer ja.) */
 export function holdsProject(id: string): boolean {
   return !locks() || held?.id === id;
 }
 
-/** Ergebnis des laufenden bzw. letzten Belegungsversuchs für dieses Projekt. */
-export function whenClaimed(id: string): Promise<boolean> {
-  return claims.get(id) ?? Promise.resolve(holdsProject(id));
+/** Ergebnis des laufenden bzw. letzten Belegungsversuchs für dieses Projekt (false, solange es geschlossen wird). */
+export async function whenClaimed(id: string): Promise<boolean> {
+  if (closing === id) return false;
+  const ok = await (claims.get(id) ?? Promise.resolve(holdsProject(id)));
+  return ok && closing !== id;
+}
+
+/** Ab jetzt keine neuen Abgleiche für dieses Projekt (es wird geschlossen oder an einen anderen Tab übergeben). */
+export function markClosing(id: string | null) {
+  closing = id;
 }
 
 /**
@@ -52,12 +63,15 @@ export function claimProject(id: string, waitMs = 0): Promise<boolean> {
   const l = locks();
   if (!l || held?.id === id) return Promise.resolve(true);
   if (held) releaseProject();
+  wanted = id;
+  if (closing === id) closing = null;
   const attempt = new Promise<boolean>((resolve) => {
     const ctl = waitMs > 0 ? new AbortController() : null;
     const timer = ctl ? setTimeout(() => ctl.abort(), waitMs) : undefined;
     l.request(lockName(id), ctl ? { signal: ctl.signal } : { ifAvailable: true }, (lock) => {
       if (timer) clearTimeout(timer);
-      if (!lock) {
+      // inzwischen geschlossen oder anderes Projekt geöffnet: Sperre gleich wieder freigeben
+      if (!lock || wanted !== id) {
         resolve(false);
         return;
       }
@@ -76,9 +90,11 @@ export function claimProject(id: string, waitMs = 0): Promise<boolean> {
 }
 
 export function releaseProject(id?: string) {
+  if (id === undefined || wanted === id) wanted = null;
   if (!held || (id !== undefined && held.id !== id)) return;
   held.release();
   held = null;
+  if (closing === id || id === undefined) closing = null;
 }
 
 /** Ist das Projekt gerade in einem ANDEREN Tab geöffnet? */

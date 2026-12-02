@@ -573,7 +573,14 @@ export async function folderSyncOnce(
   let writeBlocked = false;
   // Hat jemand das Projekt verschlüsselt und hier fehlt noch das Passwort, darf dieser Rechner
   // nicht weiter Klartext in den Ordner schreiben.
-  const lockedHere = locked.filter((l) => l.file.startsWith(ownSlug));
+  // verschlüsselte Datei dieses Projekts? (Name beginnt mit dem Projektnamen – oder gehört einer Person,
+  // deren Datei wir schon als zu diesem Projekt gehörig kennen; sie kann das Projekt umbenannt haben)
+  const knownPeers = new Set(
+    Object.values(state.peers)
+      .filter((p) => p.participantId)
+      .map((p) => participantSlug({ id: p.participantId!, name: p.participantName })),
+  );
+  const lockedHere = locked.filter((l) => l.file.startsWith(ownSlug) || knownPeers.has(l.file.split('.').slice(-2, -1)[0] ?? ''));
   if (changed || !ownExists || renamed) {
     if (!current.encryption && lockedHere.length) writeBlocked = true;
     else {

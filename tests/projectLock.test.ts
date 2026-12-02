@@ -1,4 +1,4 @@
-import { claimProject, holdsProject, openElsewhere, releaseProject, setLockManager, whenClaimed } from '../src/io/projectLock';
+import { claimProject, holdsProject, markClosing, openElsewhere, releaseProject, setLockManager, whenClaimed } from '../src/io/projectLock';
 
 /** Sperrverwaltung im Speicher – wie navigator.locks, von mehreren „Tabs“ geteilt */
 class FakeLocks {
@@ -73,5 +73,29 @@ describe('Ein Projekt ist nur in einem Tab geöffnet', () => {
     await Promise.resolve();
     setLockManager(new FakeLocks());
     expect(await claimProject('p3', 30)).toBe(false);
+  });
+
+  it('wird das Projekt geschlossen, bevor die Sperre gewährt ist, wird sie gleich wieder freigegeben', async () => {
+    let freeOther!: () => void;
+    void new FakeLocks().request('qualicode:project:p4', {}, () => new Promise<void>((r) => (freeOther = r)));
+    await Promise.resolve();
+    setLockManager(new FakeLocks());
+    const pending = claimProject('p4', 2000);
+    releaseProject(); // Projekt geschlossen, bevor die Sperre kam
+    freeOther();
+    expect(await pending).toBe(false);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(FakeLocks.held.has('qualicode:project:p4')).toBe(false);
+  });
+
+  it('während des Schließens beginnen keine neuen Abgleiche', async () => {
+    setLockManager(new FakeLocks());
+    expect(await claimProject('p5')).toBe(true);
+    expect(await whenClaimed('p5')).toBe(true);
+    markClosing('p5');
+    expect(await whenClaimed('p5')).toBe(false);
+    markClosing(null);
+    expect(await whenClaimed('p5')).toBe(true);
+    releaseProject();
   });
 });
