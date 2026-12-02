@@ -5,7 +5,7 @@ import { ensureCoder, UNASSIGNED } from '../model/coders';
 import { getCoderIdentity, setParticipantName } from '../io/participant';
 import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
-import { addSegment, segmentAdder, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment, maxWeight, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
+import { absorbNeighbours, addSegment, segmentAdder, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment, maxWeight, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
@@ -464,6 +464,7 @@ export function setCaseSummary(documentId: ID, codeId: ID | null, text: string) 
 }
 
 export function setSegmentRange(id: ID, start: number, end: number) {
+  let kept = id;
   update(t("Segmentgrenzen angepasst"), (p) => {
     const s = p.segments[id];
     if (!s) return;
@@ -472,8 +473,11 @@ export function setSegmentRange(id: ID, start: number, end: number) {
     if (b > a) {
       s.start = a;
       s.end = b;
+      // reicht die Codierung jetzt an eine gleiche heran, werden beide eine (wie beim Codieren)
+      kept = absorbNeighbours(p.segments, id);
     }
   });
+  if (kept !== id) select({ kind: 'segment', id: kept });
 }
 
 export function segmentReference(id: ID): string {

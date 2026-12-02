@@ -10,6 +10,7 @@ import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
 import { carryTombstones } from '../model/tombstones';
+import { diffHunks, mapPosition } from '../model/textDiff';
 import { t as tr } from '../i18n';
 
 setAutoFreeze(true);
@@ -42,6 +43,8 @@ export interface PendingSelection {
   end: number;
   /** Bildschirmposition für das Schnellcodier-Fenster */
   rect?: { left: number; top: number; bottom: number; right: number };
+  /** Text des Dokuments, auf den sich die Positionen beziehen (wird bei Textänderungen nachgeführt) */
+  docText?: string;
 }
 
 export interface RetrievalFilter {
@@ -448,7 +451,17 @@ function sanitizeUi() {
     const first = Object.values(p.documents).sort((a, b) => a.order - b.order)[0];
     patch.activeDocumentId = first?.id ?? null;
   }
-  if (s.pending && !p.documents[s.pending.documentId]) patch.pending = null;
+  if (s.pending) {
+    const doc = p.documents[s.pending.documentId];
+    if (!doc) patch.pending = null;
+    else if (s.pending.docText !== undefined && s.pending.docText !== doc.text) {
+      // Text geändert (Bearbeiten, Rückgängig, Abgleich): Markierung mitführen, sonst zeigte sie auf andere Wörter
+      const hunks = diffHunks(s.pending.docText, doc.text);
+      const start = mapPosition(hunks, s.pending.start, false);
+      const end = mapPosition(hunks, s.pending.end, true);
+      patch.pending = end > start ? { ...s.pending, start, end, docText: doc.text, rect: undefined } : null;
+    }
+  }
   if (s.editingCodeId && !p.codes[s.editingCodeId]) patch.editingCodeId = null;
   const recent = s.recentCodeIds.filter((id) => p.codes[id]);
   if (recent.length !== s.recentCodeIds.length) patch.recentCodeIds = recent;
@@ -511,7 +524,8 @@ export function showSegment(segmentId: ID) {
 }
 
 export function setPending(pending: PendingSelection | null) {
-  setState({ pending });
+  const text = pending ? get().project?.documents[pending.documentId]?.text : undefined;
+  setState({ pending: pending && text !== undefined ? { ...pending, docText: text } : pending });
 }
 
 export function toggleCollapsed(id: ID, value?: boolean) {

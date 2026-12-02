@@ -173,6 +173,21 @@ export function segmentAdder(segments: Record<ID, Segment>) {
   };
 }
 
+/**
+ * Nach dem Verschieben der Grenzen eines Segments: Codierungen desselben Codes und derselben
+ * Person, die es jetzt berührt oder überlappt, werden mit ihm vereinigt (wie beim Codieren) –
+ * sonst stünde dieselbe Stelle doppelt in Häufigkeiten und Segmentliste.
+ */
+export function absorbNeighbours(segments: Record<ID, Segment>, id: ID): ID {
+  const s = segments[id];
+  if (!s) return id;
+  const others = Object.values(segments).filter(
+    (o) => o.id !== id && o.documentId === s.documentId && o.codeId === s.codeId && (o.coderId ?? '') === (s.coderId ?? '') && touchesOrOverlaps(o, s),
+  );
+  if (!others.length) return id;
+  return mergeInto(segments, others, s.documentId, s.codeId, s.start, s.end, s.comment, s.coderId, s) ?? id;
+}
+
 /** Neues Segment anlegen bzw. mit den berührten/überlappenden Segmenten `same` vereinigen */
 function mergeInto(
   segments: Record<ID, Segment>,
@@ -183,7 +198,12 @@ function mergeInto(
   end: number,
   comment: string,
   coderId: ID | undefined,
+  /** vorhandenes Segment, das in die Vereinigung eingeht (Gewicht, Analyse; wird ggf. entfernt) */
+  incoming?: Segment,
 ): ID | null {
+  if (incoming) {
+    same = [...same, incoming];
+  }
   if (same.length === 0) {
     const seg = makeSegment(documentId, codeId, start, end, comment, coderId);
     segments[seg.id] = seg;

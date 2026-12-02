@@ -680,7 +680,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
                 onClick: async () => {
                   const name = await promptDialog({ title: tr("Neuer Code"), label: tr("Name des neuen Codes (oberste Ebene)") });
                   if (name) {
-                    useStore.setState({ pending: pend });
+                    setPending(pend);
                     A.createCodeAndApply(name, null);
                   }
                 },
