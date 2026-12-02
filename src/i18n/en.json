@@ -1614,6 +1614,7 @@
  "{0} Werte eingefügt": "{0} values pasted",
  "{0} Werte importiert": "{0} values imported",
  "{0} Werte werden gesetzt oder geändert.": "{0} values will be set or changed.",
+ "{0} auf beiden Seiten geändert – je Feld die neuere Fassung übernommen": "{0} changed on both sides – the newer version of each field was adopted",
  "{0} auf beiden Seiten geändert – {1} (neuere) Fassung übernommen": "{0} changed on both sides – {1} (newer) version kept",
  "{0} auf beiden Seiten geändert – {1} Fassung übernommen": "{0} changed on both sides – {1} version kept",
  "{0} auf beiden Seiten gleichzeitig geändert – {1} Fassung übernommen": "{0} changed on both sides at the same time – {1} version adopted",

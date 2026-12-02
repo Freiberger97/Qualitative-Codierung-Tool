@@ -26,6 +26,8 @@ export interface Code {
   createdBy?: ID;
   createdAt: string;
   updatedAt: string;
+  /** Änderungszeitpunkt je Feld (siehe model/fieldTimes.ts) */
+  fieldTimes?: Record<string, string>;
 }
 
 export interface DocumentGroup {
@@ -33,6 +35,7 @@ export interface DocumentGroup {
   name: string;
   order: number;
   updatedAt?: string;
+  fieldTimes?: Record<string, string>;
 }
 
 export interface QDocument {
@@ -50,6 +53,7 @@ export interface QDocument {
   original?: OriginalRef;
   createdAt: string;
   updatedAt: string;
+  fieldTimes?: Record<string, string>;
 }
 
 /** „Von dieser Person fertig codiert“ – je Dokument und Person ein Eintrag */
@@ -93,6 +97,7 @@ export interface Segment {
   createdAt: string;
   /** letzte Änderung (entscheidet, wenn zwei Personen dieselbe Codierung ändern); fehlt bei älteren Codierungen */
   updatedAt?: string;
+  fieldTimes?: Record<string, string>;
 }
 
 /**
@@ -107,6 +112,7 @@ export interface CaseSummary {
   codeId: ID | null;
   text: string;
   updatedAt: string;
+  fieldTimes?: Record<string, string>;
 }
 
 /** Person, die codiert (für Zuordnung und Intercoder-Übereinstimmung). */
@@ -172,6 +178,7 @@ export interface LogEntry {
   authorId?: ID;
   createdAt: string;
   updatedAt: string;
+  fieldTimes?: Record<string, string>;
 }
 
 /** Eintrag im Änderungsverlauf */

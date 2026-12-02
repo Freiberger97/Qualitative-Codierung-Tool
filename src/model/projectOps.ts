@@ -17,6 +17,7 @@ import { moveSummaries, pruneSummaries } from './summaries';
 import { pruneProgress } from './progress';
 import { CHANGELOG_LIMIT, pruneChangelog } from './changelog';
 import { dropPresent, pruneTombstones } from './tombstones';
+import { sanitizeFieldTimes } from './fieldTimes';
 import type { OutlineNode } from './outline';
 import { t } from '../i18n';
 
@@ -297,6 +298,8 @@ export function sanitizeProject(p: Project): Project {
   }
   const off = p.encryptionOff;
   if (off !== undefined && (p.encryption || !off || typeof off.keyId !== 'string' || typeof off.proof !== 'string')) delete p.encryptionOff;
+  for (const coll of [p.codes, p.documents, p.documentGroups, p.segments, p.summaries, p.logbook] as Record<string, { fieldTimes?: Record<string, string> }>[])
+    for (const e of Object.values(coll)) if (e && typeof e === 'object') sanitizeFieldTimes(e);
   for (const c of Object.values(p.codes)) {
     c.description ??= '';
     c.anchorExamples ??= '';

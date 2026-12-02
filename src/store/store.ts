@@ -10,6 +10,7 @@ import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
 import { carryTombstones } from '../model/tombstones';
+import { stampChanges } from '../model/fieldTimes';
 import { diffHunks, mapPosition } from '../model/textDiff';
 import { t as tr } from '../i18n';
 
@@ -209,23 +210,6 @@ export interface UpdateOptions {
   coalesceAlways?: boolean;
 }
 
-/**
- * Geänderte Codierungen, Dokumente und Gruppen erhalten den Änderungszeitpunkt. Er entscheidet,
- * welche Fassung gilt, wenn zwei Personen dasselbe Objekt gleichzeitig ändern.
- */
-function touchChanged(prev: Project, next: Project, draft: Project, iso: string) {
-  type Stamped = Record<ID, { updatedAt?: string }>;
-  for (const coll of ['segments', 'documents', 'documentGroups'] as const) {
-    const a = prev[coll] as Stamped;
-    const b = next[coll] as Stamped;
-    if (a === b) continue;
-    for (const [id, e] of Object.entries(b)) {
-      const old = a[id];
-      if (old !== e && e.updatedAt === old?.updatedAt) (draft[coll] as Stamped)[id].updatedAt = iso;
-    }
-  }
-}
-
 /** Führt eine Projektänderung durch und legt einen Undo-Schritt an. */
 export function update(label: string, recipe: (draft: Project) => void, opts: UpdateOptions = {}): boolean {
   const { project, past } = get();
@@ -244,7 +228,8 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   const iso = nowIso();
   const stamped0 = produce(next, (d) => {
     d.updatedAt = iso;
-    touchChanged(project, next, d, iso);
+    // Änderungszeitpunkt je Objekt und Feld: entscheidet, wenn zwei Personen dasselbe ändern
+    stampChanges(project, next, d, iso);
     // Änderungsverlauf: wer hat wann was geändert
     recordChange(d, ensureCoder(d, getCoderIdentity()).id, label);
   });

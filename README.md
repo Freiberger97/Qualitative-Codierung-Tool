@@ -326,7 +326,7 @@ Projekte lassen sich in Google Drive speichern, mit anderen teilen und gemeinsam
 - **In Google Drive speichern:** Das Projekt wird als `.qcproj`-Datei in „Meine Ablage“ angelegt und danach **jede Minute synchronisiert**, außerdem beim Verlassen der Seite und auf Knopfdruck.
 - **Gemeinsam arbeiten:** Haben mehrere Personen gleichzeitig geändert, führt QualiCode die Stände per Drei-Wege-Abgleich zusammen. Grundlage ist der Stand der letzten Synchronisation, verglichen wird je Code, Dokument, Segment und Feld. Vor jeder Übernahme entsteht ein Sicherungspunkt. Die Regeln (auch für den gemeinsamen Ordner):
   - Unterschiedliche Änderungen bleiben alle erhalten – auch verschiedene Variablen am selben Dokument und Textkorrekturen an **verschiedenen Stellen** desselben Dokuments.
-  - Wird dasselbe Feld auf beiden Seiten geändert, gilt die neuere Fassung, und der Konflikt wird angezeigt. Bei Gleichstand entscheidet der Inhalt, sodass **alle dieselbe Fassung** erhalten (nicht jede Person ihre eigene).
+  - Wird dasselbe Feld auf beiden Seiten geändert, gilt die neuere Änderung **dieses Feldes** (jedes Feld trägt seinen eigenen Änderungszeitpunkt), und der Konflikt wird angezeigt. Bei Gleichstand entscheidet der Inhalt. So erhalten **alle dieselbe Fassung** – auch zu dritt oder mehr, wenn die Beteiligten eine Kollision zu verschiedenen Zeitpunkten sehen.
   - Codierungen werden zuerst in den zusammengeführten Text umgerechnet und dann verglichen. Korrigiert jemand den Text, während andere codieren, bleibt jede Codierung an ihrer Textstelle.
   - Gelöscht gegen geändert: Die geänderte Fassung bleibt erhalten. Codes, mit denen auf der anderen Seite noch codiert wurde, und Dokumente, die auf der anderen Seite weiter codiert wurden, werden nicht gelöscht.
   - Gelöschtes bleibt gelöscht: Das Projekt führt **Löschmarken**. Sie verhindern, dass etwas zurückkommt, nur weil eine andere Person es noch nicht gelöscht hatte. Nehmen Sie ein Löschen mit `Strg+Z` zurück, gilt das auch bei den anderen.
@@ -467,6 +467,7 @@ e2e/            Browser-Tests (Playwright)
 - Segmente tragen optional `paraphrase`, `generalization` und `reduction` (zusammenfassende Inhaltsanalyse); das Projekt das `abstractionLevel`.
 - `CaseSummary`: Zelle der Themenmatrix (Dokument × Code bzw. `null` für „Fall gesamt“), Schlüssel `dokument|code`.
 
+- `fieldTimes` an Codes, Dokumenten, Gruppen, Codierungen, Zusammenfassungen und Logbuch-Einträgen: Änderungszeitpunkt je Feld (Variablen je Name), gesetzt von `update`; entscheidet beim Abgleich, welche von zwei gleichzeitigen Änderungen eines Feldes gilt (`src/model/fieldTimes.ts`).
 - `Project.deleted`: Löschmarken (`<Kürzel>:<ID>` → Zeitpunkt) für Codes, Dokumente, Gruppen, Segmente, Zusammenfassungen, Logbuch und Fortschritt (`src/model/tombstones.ts`). Marken von Segmenten verfallen nach 120 Tagen.
 - `Project.encryptionOff`: Nachweis für das absichtliche Ausschalten der Verschlüsselung (HMAC mit dem bisherigen Schlüssel).
 

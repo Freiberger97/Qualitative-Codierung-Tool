@@ -3,6 +3,7 @@ import { normalizeSegments } from './segments';
 import { sanitizeProject } from './projectOps';
 import { diffHunks, mapPosition, merge3Text, type Hunk } from './textDiff';
 import { dropPresent, pruneTombstones, tombKey, unionTombstones, type TombCollection, type Tombstones } from './tombstones';
+import { fieldTime } from './fieldTimes';
 import { t } from '../i18n';
 
 /**
@@ -43,6 +44,7 @@ export interface MergeResult {
 }
 
 type Entity = object;
+type Stamped = { updatedAt?: string; fieldTimes?: Record<string, string> };
 
 function stableEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -60,7 +62,7 @@ function stableEqual(a: unknown, b: unknown): boolean {
 }
 
 /** Für die Änderungserkennung irrelevante Felder */
-const VOLATILE = new Set(['updatedAt']);
+const VOLATILE = new Set(['updatedAt', 'fieldTimes']);
 
 function contentEqual(a: Entity | undefined, b: Entity | undefined): boolean {
   if (a === b) return true;
@@ -71,12 +73,6 @@ function contentEqual(a: Entity | undefined, b: Entity | undefined): boolean {
     if (!stableEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
   }
   return true;
-}
-
-function newer(l: Entity, r: Entity): 'local' | 'remote' | 'tie' {
-  const lu = (l as { updatedAt?: string }).updatedAt ?? '';
-  const ru = (r as { updatedAt?: string }).updatedAt ?? '';
-  return ru > lu ? 'remote' : lu > ru ? 'local' : 'tie';
 }
 
 /** Darstellung mit sortierten Schlüsseln – für eine Entscheidung, die auf allen Seiten gleich ausfällt */
@@ -199,9 +195,12 @@ function mergeCollection<T extends Entity & { id: ID }>(
       rv: unknown;
       value?: unknown;
       clash?: boolean;
+      /** bei einer Kollision: welche Seite gewinnt, und ob nach Zeitpunkt entschieden */
+      side?: 'local' | 'remote';
+      byTime?: boolean;
     }
     const slots: Slot[] = [];
-    const fields = new Set([...Object.keys(l), ...Object.keys(r)]);
+    const fields = new Set([...Object.keys(l), ...Object.keys(r)].filter((f) => !VOLATILE.has(f)));
     const resolve = (slot: Slot, bv: unknown, hasBase: boolean) => {
       const { lv, rv } = slot;
       if (stableEqual(lv, rv)) slot.value = lv;
@@ -224,15 +223,20 @@ function mergeCollection<T extends Entity & { id: ID }>(
         for (const k of new Set([...Object.keys(lv), ...Object.keys(rv)])) resolve({ field: f, key: k, lv: lv[k], rv: rv[k] }, bo[k], !!b);
       } else resolve({ field: f, lv, rv }, bv, !!b);
     }
-    // Wer gewinnt, wenn beide dasselbe Feld geändert haben? Die neuere Fassung; bei
-    // Gleichstand entscheidet der Inhalt – so kommen beide Seiten zum selben Ergebnis.
-    const clashing = slots.filter((x) => x.clash && !VOLATILE.has(x.field));
-    let winner = newer(l, r);
-    const byTime = winner !== 'tie';
-    if (winner === 'tie') winner = stableString(clashing.map((x) => x.lv)) >= stableString(clashing.map((x) => x.rv)) ? 'local' : 'remote';
+    // Wer gewinnt, wenn beide dasselbe Feld geändert haben? Die neuere Änderung DIESES Feldes
+    // (siehe fieldTimes.ts); bei Gleichstand entscheidet der Inhalt – so kommen alle Beteiligten
+    // zum selben Ergebnis, auch wenn sie die Kollision zu verschiedenen Zeitpunkten sehen.
+    const clashing = slots.filter((x) => x.clash);
+    for (const x of clashing) {
+      const key = x.key === undefined ? x.field : `${x.field}.${x.key}`;
+      const lt = fieldTime(l as Stamped, key);
+      const rt = fieldTime(r as Stamped, key);
+      x.byTime = lt !== rt;
+      x.side = lt > rt ? 'local' : rt > lt ? 'remote' : stableString(x.lv) >= stableString(x.rv) ? 'local' : 'remote';
+    }
     const out: Record<string, unknown> = {};
     for (const x of slots) {
-      const v = x.clash ? (winner === 'local' ? x.lv : x.rv) : x.value;
+      const v = x.clash ? (x.side === 'local' ? x.lv : x.rv) : x.value;
       if (x.key === undefined) out[x.field] = v;
       else {
         const o = (out[x.field] ??= {}) as Record<string, unknown>;
@@ -240,18 +244,34 @@ function mergeCollection<T extends Entity & { id: ID }>(
       }
     }
     for (const f of PER_KEY) if (f in l || f in r) out[f] ??= {};
+    // Zeitpunkte: jeweils der spätere (symmetrisch – alle erhalten dieselben)
+    const lu = (l as { updatedAt?: string }).updatedAt;
+    const ru = (r as { updatedAt?: string }).updatedAt;
+    if (lu !== undefined || ru !== undefined) out.updatedAt = (lu ?? '') >= (ru ?? '') ? lu : ru;
+    const lft = (l as { fieldTimes?: Record<string, string> }).fieldTimes;
+    const rft = (r as { fieldTimes?: Record<string, string> }).fieldTimes;
+    if (lft || rft) {
+      const ft: Record<string, string> = { ...(rft ?? {}) };
+      for (const [k, v] of Object.entries(lft ?? {})) if (!ft[k] || v > ft[k]) ft[k] = v;
+      out.fieldTimes = ft;
+    }
     items[id] = out as T;
     origin.set(id, 'both');
     if (clashing.length) {
       const names = Array.from(new Set(clashing.map((x) => (x.key === undefined ? fieldLabel(x.field) : `${fieldLabel(x.field)} „${x.key}“`)))).join(', ');
-      const side = winner === 'local' ? t("lokale") : t("entfernte");
+      const sides = new Set(clashing.map((x) => x.side));
+      const byTime = clashing.some((x) => x.byTime);
+      const side = clashing[0].side === 'local' ? t("lokale") : t("entfernte");
       conflicts.push({
         kind,
         id,
         label: label(l),
-        message: byTime
-          ? t("{0} auf beiden Seiten geändert – {1} (neuere) Fassung übernommen", [names, side])
-          : t("{0} auf beiden Seiten gleichzeitig geändert – {1} Fassung übernommen", [names, side]),
+        message:
+          sides.size > 1
+            ? t("{0} auf beiden Seiten geändert – je Feld die neuere Fassung übernommen", [names])
+            : byTime
+              ? t("{0} auf beiden Seiten geändert – {1} (neuere) Fassung übernommen", [names, side])
+              : t("{0} auf beiden Seiten gleichzeitig geändert – {1} Fassung übernommen", [names, side]),
       });
     }
   }
