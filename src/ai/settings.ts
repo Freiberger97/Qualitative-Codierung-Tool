@@ -17,6 +17,27 @@ export interface AiSettings {
   rememberKey?: boolean;
   /** ein Schlüssel ist eingerichtet (auch wenn er gerade nicht vorliegt) */
   hasKey?: boolean;
+  /** Dienst, für den der Schlüssel eingegeben wurde (siehe keyDestination) – nur dorthin wird er gesendet */
+  keyFor?: string;
+}
+
+/**
+ * Wohin ein Schlüssel gehört: Anthropic bzw. Rechner (Host) der OpenAI-kompatiblen Adresse.
+ * Ein Schlüssel wird nie an einen anderen Dienst gesendet als den, für den er eingegeben wurde.
+ */
+export function keyDestination(s: Pick<AiSettings, 'provider' | 'baseUrl'>): string {
+  if (s.provider === 'anthropic') return 'anthropic';
+  try {
+    return `openai:${new URL(s.baseUrl.trim()).host.toLowerCase()}`;
+  } catch {
+    return `openai:${s.baseUrl.trim().toLowerCase()}`;
+  }
+}
+
+/** Schlüssel für eine Anfrage an `s` – leer, wenn er für einen anderen Dienst eingegeben wurde */
+export function keyForRequest(s: AiSettings): string {
+  if (!s.apiKey) return '';
+  return !s.keyFor || s.keyFor === keyDestination(s) ? s.apiKey : '';
 }
 
 const SESSION_KEY = 'qualicode:aiKey';

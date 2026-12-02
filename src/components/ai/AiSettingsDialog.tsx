@@ -8,6 +8,7 @@ import {
   onAiSettingsChange,
   saveAiSettings,
   keyMissing,
+  keyDestination,
   serviceKey,
   serviceLabel,
   type AiProvider,
@@ -114,6 +115,9 @@ function AiSettingsBody({ close }: { close: () => void }) {
   const [model, setModel] = useState(DEFAULT_MODELS.openai);
   const [apiKey, setApiKey] = useState('');
   const [rememberKey, setRememberKey] = useState(true);
+  /** Dienst, für den der Schlüssel im Feld gilt */
+  const [keyFor, setKeyFor] = useState('');
+  const [keyCleared, setKeyCleared] = useState(false);
   const [existing, setExisting] = useState<AiSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -126,9 +130,21 @@ function AiSettingsBody({ close }: { close: () => void }) {
       setBaseUrl(s.baseUrl || DEFAULT_OPENAI_URL);
       setModel(s.model);
       setApiKey(s.apiKey);
+      setKeyFor(s.keyFor ?? keyDestination(s));
       setRememberKey(s.rememberKey !== false);
     });
   }, []);
+
+  // Wechselt der Dienst (Anbieter oder Rechner der Adresse), gilt der Schlüssel nicht mehr: Er würde
+  // sonst unbemerkt (das Feld ist verdeckt) an den neuen Dienst gesendet.
+  const dest = keyDestination({ provider, baseUrl });
+  useEffect(() => {
+    if (apiKey && keyFor && keyFor !== dest) {
+      setApiKey('');
+      setKeyFor('');
+      setKeyCleared(true);
+    }
+  }, [dest, apiKey, keyFor]);
 
   const current = (): AiSettings => ({
     provider,
@@ -136,6 +152,7 @@ function AiSettingsBody({ close }: { close: () => void }) {
     model: model.trim(),
     apiKey: apiKey.trim(),
     rememberKey,
+    keyFor: apiKey.trim() ? dest : undefined,
   });
   const valid = model.trim() && (provider === 'anthropic' ? apiKey.trim() : /^https?:\/\//.test(baseUrl.trim()));
 
@@ -228,7 +245,18 @@ function AiSettingsBody({ close }: { close: () => void }) {
         <label className="field-label" htmlFor="ai-key">
           {provider === 'anthropic' ? t('API-Schlüssel') : t('API-Schlüssel (falls nötig)')}
         </label>
-        <input id="ai-key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+        <input
+          id="ai-key"
+          type="password"
+          autoComplete="off"
+          value={apiKey}
+          onChange={(e) => {
+            setApiKey(e.target.value);
+            setKeyFor(dest);
+            setKeyCleared(false);
+          }}
+        />
+        {keyCleared && !apiKey && <p className="small muted">{t('Der bisherige Schlüssel gehört zu einem anderen Dienst und wurde aus dem Feld entfernt. Geben Sie bei Bedarf den Schlüssel für diesen Dienst ein.')}</p>}
         {apiKey.trim() && (
           <label className="check small">
             <input type="checkbox" checked={rememberKey} onChange={(e) => setRememberKey(e.target.checked)} />

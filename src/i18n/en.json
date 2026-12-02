@@ -380,6 +380,7 @@
  "Der Zielcode liegt unterhalb eines ausgewählten Codes. Wählen Sie einen Zielcode außerhalb der Auswahl oder einen der ausgewählten Codes.": "The target code is below one of the selected codes. Choose a target code outside the selection or one of the selected codes.",
  "Der Zugriff auf Google Drive wurde nicht erlaubt.": "Access to Google Drive was not granted.",
  "Der andere Tab hat das Projekt nicht freigegeben. Bitte schließen Sie es dort.": "The other tab did not release the project. Please close it there.",
+ "Der bisherige Schlüssel gehört zu einem anderen Dienst und wurde aus dem Feld entfernt. Geben Sie bei Bedarf den Schlüssel für diesen Dienst ein.": "The previous key belongs to a different service and has been removed from the field. Enter the key for this service if it needs one.",
  "Der bisherige Text von „{0}“ wird durch das Transkript ersetzt. Codierungen in geänderten Passagen können entfallen.": "The current text of “{0}” will be replaced by the transcript. Codings in changed passages may be lost.",
  "Der gemeinsame Ordner enthält verschlüsselte Projektdateien.": "The shared folder contains encrypted project files.",
  "Detailbereich": "Details panel",

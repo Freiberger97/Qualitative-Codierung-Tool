@@ -1,4 +1,4 @@
-import type { AiSettings } from './settings';
+import { keyForRequest, type AiSettings } from './settings';
 import { parseJsonLoose } from './json';
 import { t } from '../i18n';
 
@@ -40,7 +40,7 @@ async function anthropicText(s: AiSettings, req: AiRequest, fetchImpl?: typeof f
   const Anthropic = mod.default;
   // Der Schlüssel gehört der Person selbst und liegt nur auf ihrem Gerät; ohne eigenen Server geht es nicht anders.
   const client = new Anthropic({
-    apiKey: s.apiKey,
+    apiKey: keyForRequest(s),
     dangerouslyAllowBrowser: true,
     maxRetries: 2,
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
@@ -95,7 +95,7 @@ async function openaiText(s: AiSettings, req: AiRequest, fetchImpl: typeof fetch
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(s.apiKey ? { Authorization: `Bearer ${s.apiKey}` } : {}),
+        ...(keyForRequest(s) ? { Authorization: `Bearer ${keyForRequest(s)}` } : {}),
       },
       body: JSON.stringify({
         model: s.model,
