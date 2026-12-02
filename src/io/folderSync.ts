@@ -6,7 +6,7 @@ import { hashCache, sha256 } from './hash';
 import { DecryptError, encryptText, isEnvelope, LockedError, macHex, parseEnvelope, decryptEnvelope } from './crypto';
 import { getKeys } from './keystore';
 import { acceptsPlaintext, keysFor, openSealed, sealForProject } from './secure';
-import { carryTombstones } from '../model/tombstones';
+import { carryTombstones, hasNewTombstones, sameTombstones } from '../model/tombstones';
 import { t as tr } from '../i18n';
 
 /**
@@ -529,11 +529,13 @@ export async function folderSyncOnce(
       base = (await bases.load(name)) ?? null;
       if (base) baseRemovals.add(name);
     }
-    if (!sameContent(parsed.project, current)) {
+    if (!sameContent(parsed.project, current) || hasNewTombstones(parsed.project.deleted, current, now)) {
       const m = mergeProjects(base, current, parsed.project);
       if (!sameContent(m.merged, current)) {
         current = m.merged;
         mergedFrom.push(parsed.participant?.name || name);
+      } else if (!sameTombstones(m.merged.deleted, current.deleted)) {
+        current = m.merged; // nur neue Löschmarken: still übernehmen (und mit der eigenen Datei weitergeben)
       }
       conflicts.push(...m.conflicts);
     }
@@ -568,7 +570,8 @@ export async function folderSyncOnce(
     }
   }
 
-  const changed = !lastWritten || !sameContent(current, lastWritten);
+  // auch neue Löschmarken allein sind ein Grund, die eigene Datei zu schreiben
+  const changed = !lastWritten || !sameContent(current, lastWritten) || !sameTombstones(current.deleted, lastWritten.deleted);
   let wrote = false;
   let writeBlocked = false;
   // Hat jemand das Projekt verschlüsselt und hier fehlt noch das Passwort, darf dieser Rechner

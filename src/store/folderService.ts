@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ID, Project } from '../model/types';
 import { sameContent, type MergeConflict } from '../model/merge';
+import { sameTombstones } from '../model/tombstones';
 import { unlockDialog } from '../components/security/unlock';
 import { useStore, toast, openProject } from './store';
 import { adoptSynced } from './syncApply';
@@ -167,6 +168,9 @@ export function syncFolderNow(interactive = false): Promise<void> {
         await runBackup('before-sync', true);
         ({ diverged } = await adoptSynced(project, res.project));
         if (res.mergedFrom.length) toast(t("Änderungen von {0} übernommen", [res.mergedFrom.join(', ')]), 'info', { ms: 4000 });
+      } else if (!sameTombstones(res.project.deleted, project.deleted)) {
+        // nur Löschmarken: ohne Sicherung und Meldung übernehmen
+        ({ diverged } = await adoptSynced(project, res.project));
       }
       // getrennt oder Projekt gewechselt: nichts weiter festschreiben (der nächste Abgleich holt es nach)
       if (gen !== generation) return;

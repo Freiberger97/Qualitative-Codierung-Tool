@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Project } from '../model/types';
 import { sameContent, type MergeConflict } from '../model/merge';
+import { sameTombstones } from '../model/tombstones';
 import { useStore, toast, openProject } from './store';
 import { adoptSynced } from './syncApply';
 import { runBackup } from './backupService';
@@ -157,6 +158,8 @@ export async function syncNow(interactive = false): Promise<void> {
             'info',
             { ms: 4000 },
           );
+      } else if (!sameTombstones(out.project.deleted, project.deleted)) {
+        await adoptSynced(project, out.project); // nur Löschmarken: ohne Sicherung und Meldung
       }
       // inzwischen getrennt oder neu verknüpft: nichts zurückschreiben (sonst wäre die Verknüpfung wieder da)
       if (gen !== linkGeneration) return;

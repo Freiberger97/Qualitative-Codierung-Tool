@@ -5,7 +5,7 @@ import type { DriveApi, DriveFileMeta } from './drive';
 import { DriveError } from './drive';
 import { acceptsPlaintext, openSealed, sealForProject } from '../secure';
 import { isEnvelope } from '../crypto';
-import { carryTombstones } from '../../model/tombstones';
+import { carryTombstones, sameTombstones } from '../../model/tombstones';
 import { uid } from '../../model/ids';
 import { t } from '../../i18n';
 
@@ -196,7 +196,7 @@ export async function syncOnce(
       }
     }
 
-    const needUpload = !remote || !sameContent(result, remote);
+    const needUpload = !remote || !sameContent(result, remote) || !sameTombstones(result.deleted, remote.deleted);
     if (needUpload) {
       if (!next.canEdit) {
         // Nur Lesezugriff: entfernte Änderungen übernehmen, lokale bleiben lokal

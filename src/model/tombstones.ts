@@ -52,11 +52,40 @@ export function pruneTombstones(tombs: Tombstones, now = Date.now()): Tombstones
   const cap = (list: [string, number][], limit: number) => {
     if (list.length <= limit) return list;
     dropped = true;
-    return list.sort((a, b) => b[1] - a[1]).slice(0, limit);
+    // bei gleichem Zeitpunkt nach Schlüssel – alle behalten so dieselben Marken
+    return list.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, limit);
   };
   const s = cap(short, SHORT_LIMIT);
   const l = cap(long, LONG_LIMIT);
   return dropped ? Object.fromEntries([...l, ...s]) : tombs;
+}
+
+/** Dieselben Löschmarken? (fehlend und leer gelten als gleich) */
+export function sameTombstones(a: Tombstones | undefined, b: Tombstones | undefined): boolean {
+  if (a === b) return true;
+  const ka = a ? Object.keys(a) : [];
+  if (ka.length !== (b ? Object.keys(b).length : 0)) return false;
+  return ka.every((k) => b![k] === a![k]);
+}
+
+/**
+ * Bringt `from` Löschmarken mit, die `into` noch nicht (oder älter) kennt – für Objekte, die
+ * `into` gar nicht hat? Dann unterscheiden sich die Stände nur in den Marken; sie sollen
+ * trotzdem übernommen und weitergegeben werden (z. B. wenn die Datei der löschenden Person
+ * später verschwindet). Abgelaufene Marken zählen nicht.
+ */
+export function hasNewTombstones(from: Tombstones | undefined, into: Project, now = Date.now()): boolean {
+  if (!from) return false;
+  const mine = into.deleted ?? {};
+  for (const [k, t] of Object.entries(from)) {
+    if (typeof t !== 'number' || !Number.isFinite(t) || (mine[k] ?? -Infinity) >= t) continue;
+    if (SHORT_LIVED.has(k.slice(0, 1)) && now - t > SHORT_DAYS * DAY) continue;
+    const coll = COLLECTION[k.slice(0, 1)];
+    const items = coll ? (into[coll] as Record<string, unknown> | undefined) : undefined;
+    if (items && k.slice(2) in items) continue; // vorhanden: das klärt die Zusammenführung des Inhalts
+    return true;
+  }
+  return false;
 }
 
 /** Vereinigt zwei Sätze von Löschmarken (jeweils der spätere Zeitpunkt). */
