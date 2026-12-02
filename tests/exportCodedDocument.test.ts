@@ -75,3 +75,27 @@ describe('Dokument mit Codierungen exportieren', () => {
     expect(tint('kein-hex')).toBe('#eef1f5');
   });
 });
+
+describe('Farben aus Dateien', () => {
+  it('eine präparierte Codefarbe kommt nicht als HTML in Exporte', async () => {
+    const { parseProjectFile, serializeProject } = await import('../src/io/projectFile');
+    const { codebookHtml } = await import('../src/io/exportCodebook');
+    const evil = '#fff"><img src=x onerror=alert(1)>';
+    const p = createSampleProject();
+    const code = Object.values(p.codes)[0];
+    const coder = { id: 'c1', name: 'X', color: 'red" onmouseover="alert(1)' };
+    const crafted = produce(p, (d) => {
+      d.codes[code.id].color = evil;
+      d.coders = { c1: coder };
+    });
+    const loaded = parseProjectFile(serializeProject(crafted));
+    expect(loaded.codes[code.id].color).toBe('#ffffff');
+    expect(loaded.coders.c1.color).toBe('#5b6472');
+    // gültige Farben bleiben unverändert (auch Großschreibung)
+    const upper = parseProjectFile(serializeProject(produce(p, (d) => void (d.codes[code.id].color = '#E6194B'))));
+    expect(upper.codes[code.id].color).toBe('#E6194B');
+    // Exporte maskieren auch ohne vorheriges Laden
+    const doc = Object.values(p.documents)[0];
+    for (const html of [codedDocumentHtml(crafted, doc.id), codebookHtml(crafted)]) expect(html).not.toContain('onerror');
+  });
+});

@@ -3,6 +3,7 @@ import { getPath, preorder } from '../model/codeTree';
 import { splitParagraphs } from '../model/segments';
 import { coderName } from '../model/coders';
 import { findTimeMarks, formatClock } from '../model/timecodes';
+import { safeColor } from '../model/colors';
 import { t, getLang, locale } from '../i18n';
 
 /**
@@ -51,7 +52,7 @@ export function codedDocumentHtml(project: Project, documentId: ID, opts: CodedD
   const marks = findTimeMarks(text);
   const coders = new Set(segs.map((x) => x.seg.coderId ?? ''));
   const showCoder = coders.size > 1;
-  const color = (s: Segment) => project.codes[s.codeId].color;
+  const color = (s: Segment) => safeColor(project.codes[s.codeId].color);
   const bracket = (x: Numbered, open: boolean) =>
     `<span class="mk" style="color:${color(x.seg)}">${open ? `[${x.n}` : `${x.n}]`}</span>`;
 
@@ -106,7 +107,7 @@ export function codedDocumentHtml(project: Project, documentId: ID, opts: CodedD
   for (const x of segs) counts.set(x.seg.codeId, (counts.get(x.seg.codeId) ?? 0) + 1);
   const legend = preorder(project.codes)
     .filter((r) => counts.has(r.code.id))
-    .map((r) => `<span class="lg"><span class="sw" style="background-color:${r.code.color}">&nbsp;</span> ${esc(`${r.number} ${getPath(project.codes, r.code.id)}`)} (${counts.get(r.code.id)})</span>`)
+    .map((r) => `<span class="lg"><span class="sw" style="background-color:${safeColor(r.code.color)}">&nbsp;</span> ${esc(`${r.number} ${getPath(project.codes, r.code.id)}`)} (${counts.get(r.code.id)})</span>`)
     .join(' ');
   const variables = project.variableNames
     .filter((v) => (doc.variables[v] ?? '').trim())

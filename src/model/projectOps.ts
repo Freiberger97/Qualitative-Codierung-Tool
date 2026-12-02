@@ -10,7 +10,7 @@ import {
   removeCode,
   renumber,
 } from './codeTree';
-import { nextRootColor } from './colors';
+import { nextRootColor, safeColor } from './colors';
 import { nextCoderColor } from './coders';
 import { normalizeSegments } from './segments';
 import { moveSummaries, pruneSummaries } from './summaries';
@@ -260,6 +260,7 @@ export function sanitizeProject(p: Project): Project {
   p.segments ??= {};
   p.variableNames ??= [];
   p.coders ??= {};
+  for (const c of Object.values(p.coders)) if (c && typeof c === 'object') c.color = safeColor(c.color, '#5b6472');
   p.summaries ??= {};
   p.logbook ??= {};
   p.changelog ??= {};
@@ -300,7 +301,7 @@ export function sanitizeProject(p: Project): Project {
     c.anchorExamples ??= '';
     c.codingRules ??= '';
     c.memo ??= '';
-    c.color ??= '#7b8fa1';
+    c.color = safeColor(c.color);
     if (c.parentId && !p.codes[c.parentId]) c.parentId = null;
   }
   // Zyklen auflösen

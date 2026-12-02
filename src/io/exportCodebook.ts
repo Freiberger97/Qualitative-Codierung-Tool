@@ -8,6 +8,7 @@ import { getSummary } from '../model/summaries';
 import { findTimeMarks, formatClock, readableRange, segmentTimeRange } from '../model/timecodes';
 import { t, getLang, locale } from '../i18n';
 import { toCsv } from '../model/csv';
+import { safeColor } from '../model/colors';
 
 /** Sprache und Datum der Exporte folgen der Oberfläche */
 const htmlLang = () => getLang();
@@ -70,7 +71,7 @@ export function codebookHtml(project: Project, opts: CodebookHtmlOptions = {}): 
       const weight = r.depth === 0 ? 'font-weight:700;' : r.depth === 1 ? 'font-weight:600;' : '';
       return `<tr>
   <td class="nr">${r.number}</td>
-  <td style="padding-left:${6 + r.depth * 14}px;${weight}"><span class="sw" style="background:${c.color}"></span>${escHtml(c.name)}</td>
+  <td style="padding-left:${6 + r.depth * 14}px;${weight}"><span class="sw" style="background:${safeColor(c.color)}"></span>${escHtml(c.name)}</td>
   <td><p>${para(c.description)}</p></td>
   <td class="anchor"><p>${para(c.anchorExamples)}</p></td>
   <td><p>${para(c.codingRules)}</p></td>
@@ -195,7 +196,7 @@ export function segmentsHtml(project: Project, segments: Segment[], title: strin
       if (!paras) paraCache.set(d.id, (paras = splitParagraphs(d.text)));
       const time = segTime(d.text, s.start, s.end);
       const timeLabel = time ? ` · ${t('Aufnahme {0}', [`${time.from}${time.to ? `–${time.to}` : ''}`])}` : '';
-      return `<div class="seg" style="border-left-color:${c.color}">
+      return `<div class="seg" style="border-left-color:${safeColor(c.color)}">
   <div class="src"><b>${escHtml(getPath(project.codes, c.id))}</b> · ${escHtml(d.name)}, ${paragraphLabel(paras, s.start, s.end)}${timeLabel}${s.weight !== undefined ? ` · ${t('Gewicht {0}', [s.weight])}` : ''}</div>
   <div class="txt">${para(readableRange(d.text, s.start, s.end))}</div>
   ${s.comment.trim() ? `<div class="cmt">${t('Kommentar')}: ${para(s.comment)}</div>` : ''}

@@ -68,6 +68,18 @@ export function normalizeHex(input: string | null | undefined, fallback = '#7b8f
   return `#${h.toLowerCase()}`;
 }
 
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}){1,2}$/;
+
+/**
+ * Farbe aus einer Datei (Projektdatei, gemeinsamer Ordner, Import) übernehmen: gültige
+ * Hex-Farben bleiben unverändert, alles andere wird ersetzt. Farben landen in HTML-Exporten
+ * in Attributen – ein Wert wie `red"><script>` darf dort nicht ankommen.
+ */
+export function safeColor(input: unknown, fallback = '#7b8fa1'): string {
+  if (typeof input === 'string' && HEX_COLOR.test(input)) return input;
+  return normalizeHex(typeof input === 'string' ? input : null, fallback);
+}
+
 /** Wählt für eine neue Hauptkategorie die am wenigsten benutzte Palettenfarbe. */
 export function nextRootColor(usedColors: string[]): string {
   const counts = new Map<string, number>(PALETTE.map((c) => [c, 0]));
