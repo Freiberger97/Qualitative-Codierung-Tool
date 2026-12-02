@@ -226,6 +226,21 @@ export function htmlToText(html: string): string {
 /* Einstieg                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Binärdatei statt Text? (Per Drag & Drop kommen auch Formate an, die die Dateiauswahl
+ * ausfiltert: Word 97–2003, LibreOffice, Excel, ZIP, Bilder …) Sie würden sonst als
+ * Zeichensalat importiert. UTF-16-Text (mit BOM) ist erlaubt.
+ */
+function binaryKind(bytes: Uint8Array): 'zip' | 'ole' | 'binary' | null {
+  const at = (...sig: number[]) => sig.every((b, i) => bytes[i] === b);
+  if (at(0x50, 0x4b, 0x03, 0x04)) return 'zip';
+  if (at(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return 'ole';
+  if (at(0xff, 0xfe) || at(0xfe, 0xff)) return null;
+  const n = Math.min(bytes.length, 8192);
+  for (let i = 0; i < n; i++) if (bytes[i] === 0) return 'binary';
+  return null;
+}
+
 export async function importDocumentFile(file: File, removeEmptyLines = true): Promise<ImportedDocument> {
   const ext = file.name.toLowerCase().split('.').pop() ?? '';
   const name = baseName(file.name);
@@ -259,9 +274,17 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
         throw new Error(tr("Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln."));
       break;
     }
-    default:
+    default: {
+      const kind = binaryKind(new Uint8Array(buf));
+      if (kind)
+        throw new Error(
+          kind === 'binary'
+            ? tr("Keine Textdatei – kann nicht importiert werden. Unterstützt werden DOCX, PDF, RTF, TXT, Markdown, HTML sowie VTT/SRT.")
+            : tr("Dieses Format wird nicht unterstützt. Bitte in Word oder LibreOffice als DOCX (oder als PDF/RTF) speichern und dann importieren."),
+        );
       text = decodeText(buf);
       if (looksLikeSubtitles(text)) text = cuesToTranscript(parseSubtitles(text));
+    }
   }
   // NFC: „ü“ als ein Zeichen – macOS-Dateinamen und manche PDFs liefern „u“ + Trema, was Suche und Anonymisierung verfehlen würden
   return { name: name.normalize('NFC'), text: normalizeText(text, removeEmptyLines).normalize('NFC'), ...(pages ? { pages } : {}) };
