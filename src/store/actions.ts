@@ -678,6 +678,22 @@ export function importVariables(plan: VariableImportPlan) {
   update(t("Dokumentvariablen importiert"), (p) => applyVariableImport(p, plan));
 }
 
+/** Variable aus dem ganzen Projekt löschen – mit Rückfrage, wenn Dokumente schon Werte haben */
+export async function removeVariableInteractive(name: string) {
+  const used = Object.values(project().documents).filter((d) => (d.variables[name] ?? '').trim()).length;
+  if (used) {
+    const ok = await confirmDialog({
+      title: t("Variable „{0}“ löschen?", [name]),
+      message: tn("{0} Dokument hat einen Wert für diese Variable.", "{0} Dokumente haben einen Wert für diese Variable.", used),
+      confirmLabel: t("Löschen"),
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  removeVariable(name);
+  toast(t("Variable „{0}“ entfernt", [name]), 'info', { undo: true });
+}
+
 export function removeVariable(name: string) {
   update(t("Variable „{0}“ entfernt", [name]), (p) => {
     p.variableNames = p.variableNames.filter((v) => v !== name);

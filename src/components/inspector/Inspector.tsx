@@ -578,7 +578,7 @@ function DocumentInspector({ id }: { id: ID }) {
                   <VariableInput value={doc.variables[v] ?? ''} onCommit={(val) => A.setDocumentVariable(id, v, val)} />
                 </td>
                 <td>
-                  <button className="icon-btn small" title={t("Variable „{0}“ aus dem Projekt entfernen", [v])} onClick={() => A.removeVariable(v)}>
+                  <button className="icon-btn small" title={t("Variable „{0}“ aus dem Projekt entfernen", [v])} onClick={() => void A.removeVariableInteractive(v)}>
                     <X size={12} />
                   </button>
                 </td>

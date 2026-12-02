@@ -123,7 +123,12 @@ function ModalFrame({ children, onClose, top }: { children: ReactNode; onClose: 
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target !== e.currentTarget) return;
+        // erst das aktive Feld verlassen: Felder, die beim Verlassen speichern (z. B. die
+        // Variablentabelle), sollen ihre Eingabe übernehmen, bevor der Dialog verschwindet
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && ref.current?.contains(active)) active.blur();
+        onClose();
       }}
     >
       <div className="modal" ref={ref} role="dialog" aria-modal="true">
