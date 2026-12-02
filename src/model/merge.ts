@@ -527,8 +527,18 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
 
   const segItems: Record<ID, Segment> = { ...segs.items };
 
-  // Codes wiederherstellen, die auf einer Seite gelöscht, auf der anderen aber verwendet werden
+  // Codes wiederherstellen, die auf einer Seite gelöscht, auf der anderen aber verwendet werden –
+  // aber nur, wenn dort NACH dem Löschen codiert wurde. Eine alte Codierung (etwa aus der lange
+  // liegen gebliebenen Datei einer Person, deren Löschmarke für Codierungen schon verfallen ist)
+  // holt einen gelöschten Code nicht zurück.
   let resurrected = 0;
+  const allMarks = honor ? unionTombstones(local.deleted, remote.deleted) : {};
+  const usedAfterDelete = (codeId: ID, item: { updatedAt?: string; createdAt?: string }) => {
+    const t = allMarks[tombKey('codes', codeId)];
+    if (t === undefined) return true;
+    const when = Date.parse(item.updatedAt ?? item.createdAt ?? '');
+    return Number.isFinite(when) && when > t;
+  };
   const restoreCode = (id: ID, from: Project) => {
     let cur: Code | undefined = from.codes[id];
     while (cur && !merged.codes[cur.id]) {
@@ -539,15 +549,18 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   };
   let droppedForDocs = 0;
   for (const [id, s] of Object.entries(segItems)) {
-    if (!merged.codes[s.codeId]) {
+    if (!merged.documents[s.documentId]) {
+      droppedForDocs++; // entfällt ohnehin – sein Code wird dafür nicht zurückgeholt
+      continue;
+    }
+    if (!merged.codes[s.codeId] && usedAfterDelete(s.codeId, s)) {
       const o = segs.origin.get(id);
       restoreCode(s.codeId, o === 'remote' ? remote : local);
     }
-    if (!merged.documents[s.documentId]) droppedForDocs++;
   }
   // ebenso für Fallzusammenfassungen, die auf einer Seite zu einem dort gelöschten Code geschrieben wurden
   for (const [id, s] of Object.entries(summaries.items)) {
-    if (s.codeId && !merged.codes[s.codeId] && merged.documents[s.documentId]) {
+    if (s.codeId && !merged.codes[s.codeId] && merged.documents[s.documentId] && usedAfterDelete(s.codeId, s)) {
       restoreCode(s.codeId, summaries.origin.get(id) === 'remote' ? remote : local);
     }
   }
