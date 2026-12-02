@@ -256,6 +256,7 @@
  "Code-Memos": "Code memos",
  "Code-Relationen / Überschneidungen": "Code relations / co-occurrence",
  "Code-Überschneidungen": "Code co-occurrence",
+ "Codebaum verlassen (zum nächsten Bereich)": "Leave the code tree (to the next area)",
  "Codebuch": "Codebook",
  "Codebuch / Codierleitfaden": "Codebook / coding guide",
  "Codebuch „{0}“ importiert": "Codebook “{0}” imported",
@@ -1663,6 +1664,9 @@
  "{0}× in {1} Dokument(en)": "{0}× in {1} document(s)",
  "{0}↑ / {0}↓": "{0}↑ / {0}↓",
  "{0}↓ / {0}↑ (im Text)": "{0}↓ / {0}↑ (in the text)",
+ "{0}⇧←": "{0}⇧←",
+ "{0}⇧→": "{0}⇧→",
+ "{0}⇧→ / {0}⇧←": "{0}⇧→ / {0}⇧←",
  "{1} Fälle × {2} Kategorien · {0} Zusammenfassung geschrieben": "{1} cases × {2} categories · {0} summary written",
  "{1} Fälle × {2} Kategorien · {0} Zusammenfassungen geschrieben": "{1} cases × {2} categories · {0} summaries written",
  "· geändert": "· modified",
@@ -1725,6 +1729,5 @@
  "„{0}“ wieder als offen markiert": "“{0}” marked as open again",
  "„{0}“ wird jetzt in einem anderen Tab bearbeitet und wurde hier geschlossen.": "“{0}” is now being edited in another tab and has been closed here.",
  "„{0}“ zusammenführen mit …": "Merge “{0}” with …",
- "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)",
- "⇧Tab": "⇧Tab"
+ "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)"
 }

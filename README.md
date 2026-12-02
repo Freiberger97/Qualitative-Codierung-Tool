@@ -97,13 +97,13 @@ Das Codesystem bedienen Sie wie einen Outliner (Workflowy, Word-Gliederung):
 | Taste | Wirkung |
 | --- | --- |
 | `Enter` | neuer Code auf gleicher Ebene; beim Benennen: speichern und direkt den nächsten Code anlegen |
-| `Tab` / `Umschalt+Tab` | einrücken (zum Subcode machen) / ausrücken, auch während der Eingabe |
+| `Tab` / `Umschalt+Tab` beim Benennen, sonst `Alt+Umschalt+→` / `←` | einrücken (zum Subcode machen) / ausrücken. Außerhalb der Eingabe führt `Tab` aus dem Codebaum hinaus zum nächsten Bereich (Tastatur und Bildschirmleser bleiben nicht hängen). |
 | `Strg+Enter`, `Einfg` | neuer Subcode |
 | `F2`, Doppelklick | umbenennen |
 | `Alt+↑` / `Alt+↓` | unter Geschwistern verschieben |
 | `←` `→` `↑` `↓` | navigieren, ein-/ausklappen |
 | `Entf` | löschen (mit Wahl: Subcodes behalten oder mitlöschen) |
-| `Strg+D` / `Strg+M` | duplizieren / zusammenführen |
+| `Strg+D` / `Strg+M` (Mac: `⌘D` / `⌃M`) | duplizieren / zusammenführen |
 | `Strg`/`⌘`+Klick, `Umschalt`+Klick | mehrere Codes auswählen (einzeln bzw. Bereich); `Umschalt+↑/↓` erweitert, `Strg+A` wählt alle sichtbaren, `Esc` hebt auf |
 
 So entsteht eine ganze Hierarchie, ohne dass Sie die Tastatur verlassen: Code tippen, `Enter`, nächster Code, `Tab` für eine Ebene tiefer, und `Enter` in einer leeren Zeile beendet die Eingabe.

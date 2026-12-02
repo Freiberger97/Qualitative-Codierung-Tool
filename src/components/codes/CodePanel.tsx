@@ -47,6 +47,7 @@ import { CODE_MIME, SELECTION_MIME, dragState } from '../dnd';
 import { copyToClipboard } from '../../io/download';
 import { toOutlineText } from '../../model/outline';
 import type { CodeFrequency } from '../../model/stats';
+import { MOD_ALT } from '../keys';
 import { t } from '../../i18n';
 
 type DropPos = 'before' | 'after' | 'inside' | 'apply';
@@ -444,6 +445,11 @@ export function CodePanel() {
         break;
       case 'ArrowRight':
         e.preventDefault();
+        // Alt+Umschalt+→ / ← rückt ein bzw. aus (Tab bleibt der Weg aus dem Baum hinaus)
+        if (e.altKey && e.shiftKey) {
+          if (cur) A.indentCode(cur.code.id);
+          break;
+        }
         if (cur?.hasChildren) {
           if (collapsed[cur.code.id]) toggleCollapsed(cur.code.id, false);
           else go(idx + 1);
@@ -451,6 +457,10 @@ export function CodePanel() {
         break;
       case 'ArrowLeft':
         e.preventDefault();
+        if (e.altKey && e.shiftKey) {
+          if (cur) A.outdentCode(cur.code.id);
+          break;
+        }
         if (cur) {
           if (cur.hasChildren && !collapsed[cur.code.id]) toggleCollapsed(cur.code.id, true);
           else if (cur.code.parentId) select({ kind: 'code', id: cur.code.parentId });
@@ -479,12 +489,6 @@ export function CodePanel() {
       case 'F2':
         e.preventDefault();
         if (cur) useStore.setState({ editingCodeId: cur.code.id });
-        break;
-      case 'Tab':
-        if (!cur) return;
-        e.preventDefault();
-        if (e.shiftKey) A.outdentCode(cur.code.id);
-        else A.indentCode(cur.code.id);
         break;
       case 'Delete':
       case 'Backspace':
@@ -759,7 +763,7 @@ export function CodePanel() {
         {total > 0 && <div className="tree-drop-tail" />}
       </div>
       <div className="panel-footer tree-hint">
-        <kbd>{t("Enter")}</kbd> {t("neuer Code ·")}{' '} <kbd>{t("Tab")}</kbd> {t("einrücken ·")}{' '} <kbd>{t("⇧Tab")}</kbd> {t("ausrücken ·")}{' '} <kbd>F2</kbd> {t("umbenennen ·")}{' '} <kbd>{t("Strg")}</kbd>/<kbd>⇧</kbd>{t("+Klick Mehrfachauswahl")}
+        <kbd>{t("Enter")}</kbd> {t("neuer Code ·")}{' '} <kbd>{t("{0}⇧→", [MOD_ALT])}</kbd> {t("einrücken ·")}{' '} <kbd>{t("{0}⇧←", [MOD_ALT])}</kbd> {t("ausrücken ·")}{' '} <kbd>F2</kbd> {t("umbenennen ·")}{' '} <kbd>{t("Strg")}</kbd>/<kbd>⇧</kbd>{t("+Klick Mehrfachauswahl")}
       </div>
     </section>
   );
