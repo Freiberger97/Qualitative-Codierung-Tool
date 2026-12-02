@@ -1743,5 +1743,8 @@
  "Sie können einzelne Zuordnungen noch ändern oder das Ausdifferenzieren beenden.": "You can still change individual assignments or finish differentiating.",
  "Text: „{0}“": "Text: “{0}”",
  "Ausgewählte Codierung entfernen (Codierstreifen oder Segment anklicken)": "Remove the selected coding (click a coding stripe or segment)",
- "Rückgängig machen: {0}": "Undo: {0}"
+ "Rückgängig machen: {0}": "Undo: {0}",
+ "Code {0}": "code {0}",
+ "Die Datei ist beschädigt oder unvollständig ({0}).": "The file is damaged or incomplete ({0}).",
+ "Dokument „{0}“ ohne Text": "document “{0}” without text"
 }

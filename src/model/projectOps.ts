@@ -254,19 +254,56 @@ export function moveDocument(project: Project, id: ID, groupId: ID | null, index
   if (oldGroup !== groupId) sortedDocuments(project, oldGroup).forEach((d, i) => (project.documents[d.id].order = i));
 }
 
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const str = (x: unknown, fallback = ''): string => (typeof x === 'string' ? x : typeof x === 'number' || typeof x === 'boolean' ? String(x) : fallback);
+const finite = (x: unknown, fallback = 0): number => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
+const PROJECT_COLLECTIONS = ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries', 'logbook', 'changelog', 'progress'] as const;
+
+/**
+ * Grobe Formprüfung einer eingelesenen Projektdatei (Import, gemeinsamer Ordner, Drive), bevor
+ * sie repariert wird: Was sich nur durch Wegwerfen von Daten „reparieren“ ließe – etwa ein
+ * Dokument ohne Text –, macht die ganze Datei ungültig. Beim Abgleich hieße Reparieren sonst,
+ * dass der Text bei allen gelöscht wird.
+ */
+export function assertProjectShape(p: unknown): asserts p is Project {
+  const fail = (detail: string) => {
+    throw new Error(t("Die Datei ist beschädigt oder unvollständig ({0}).", [detail]));
+  };
+  if (!isRecord(p)) return fail('project');
+  for (const k of PROJECT_COLLECTIONS) {
+    const v = p[k];
+    if (v !== undefined && v !== null && !isRecord(v)) fail(k);
+  }
+  if (p.deleted !== undefined && p.deleted !== null && !isRecord(p.deleted)) fail('deleted');
+  for (const [k, d] of Object.entries((p.documents ?? {}) as Record<string, unknown>))
+    if (!isRecord(d) || typeof d.text !== 'string') fail(t("Dokument „{0}“ ohne Text", [isRecord(d) ? str(d.name, k) : k]));
+  for (const [k, c] of Object.entries((p.codes ?? {}) as Record<string, unknown>)) if (!isRecord(c)) fail(t("Code {0}", [k]));
+}
+
 /** Prüft und repariert ein (z. B. importiertes) Projekt. */
 export function sanitizeProject(p: Project): Project {
-  p.codes ??= {};
-  p.documents ??= {};
-  p.documentGroups ??= {};
-  p.segments ??= {};
-  p.variableNames ??= [];
-  p.coders ??= {};
-  for (const c of Object.values(p.coders)) if (c && typeof c === 'object') c.color = safeColor(c.color, '#5b6472');
-  p.summaries ??= {};
+  // Sammlungen: nur einfache Objekte; Einträge, die keine Objekte sind, verwerfen; Kennung = Schlüssel
+  for (const k of PROJECT_COLLECTIONS) {
+    const coll = (p as unknown as Record<string, unknown>)[k];
+    if (!isRecord(coll)) {
+      (p as unknown as Record<string, unknown>)[k] = {};
+      continue;
+    }
+    for (const [id, e] of Object.entries(coll)) {
+      if (!isRecord(e)) delete coll[id];
+      else if (k !== 'progress' && k !== 'changelog') e.id = id;
+    }
+  }
+  p.summaries ??= {}; // (oben gesetzt – für den Typ)
   p.logbook ??= {};
   p.changelog ??= {};
   p.progress ??= {};
+  p.name = str(p.name);
+  p.variableNames = Array.isArray(p.variableNames) ? p.variableNames.filter((v): v is string => typeof v === 'string') : [];
+  for (const c of Object.values(p.coders)) {
+    c.name = str(c.name);
+    c.color = safeColor(c.color, '#5b6472');
+  }
   for (const [k, e] of Object.entries(p.progress)) {
     if (!e || typeof e.documentId !== 'string' || typeof e.coderId !== 'string' || !p.documents?.[e.documentId]) delete p.progress[k];
     else {
@@ -290,8 +327,8 @@ export function sanitizeProject(p: Project): Project {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date ?? '')) e.date = (e.createdAt ?? new Date().toISOString()).slice(0, 10);
     }
   }
-  p.memo ??= '';
-  p.author ??= '';
+  p.memo = str(p.memo);
+  p.author = str(p.author);
   if (p.deleted !== undefined) {
     if (!p.deleted || typeof p.deleted !== 'object' || Array.isArray(p.deleted)) delete p.deleted;
     else p.deleted = pruneTombstones(dropPresent(p.deleted, p));
@@ -301,12 +338,18 @@ export function sanitizeProject(p: Project): Project {
   for (const coll of [p.codes, p.documents, p.documentGroups, p.segments, p.summaries, p.logbook] as Record<string, { fieldTimes?: Record<string, string> }>[])
     for (const e of Object.values(coll)) if (e && typeof e === 'object') sanitizeFieldTimes(e);
   for (const c of Object.values(p.codes)) {
-    c.description ??= '';
-    c.anchorExamples ??= '';
-    c.codingRules ??= '';
-    c.memo ??= '';
+    c.name = str(c.name);
+    c.description = str(c.description);
+    c.anchorExamples = str(c.anchorExamples);
+    c.codingRules = str(c.codingRules);
+    c.memo = str(c.memo);
+    c.order = finite(c.order);
     c.color = safeColor(c.color);
-    if (c.parentId && !p.codes[c.parentId]) c.parentId = null;
+    if (typeof c.parentId !== 'string' || !p.codes[c.parentId]) c.parentId = null;
+  }
+  for (const g of Object.values(p.documentGroups)) {
+    g.name = str(g.name);
+    g.order = finite(g.order);
   }
   // Zyklen auflösen
   for (const c of Object.values(p.codes)) {
@@ -321,9 +364,14 @@ export function sanitizeProject(p: Project): Project {
     }
   }
   for (const d of Object.values(p.documents)) {
-    d.memo ??= '';
-    d.variables ??= {};
-    if (d.groupId && !p.documentGroups[d.groupId]) d.groupId = null;
+    d.name = str(d.name);
+    d.text = str(d.text); // eingelesene Dateien ohne Text weist assertProjectShape vorher ab
+    d.memo = str(d.memo);
+    d.order = finite(d.order);
+    const vars: Record<string, string> = {};
+    if (isRecord(d.variables)) for (const [k, v] of Object.entries(d.variables)) if (typeof v === 'string' || typeof v === 'number') vars[k] = String(v);
+    d.variables = vars;
+    if (typeof d.groupId !== 'string' || !p.documentGroups[d.groupId]) d.groupId = null;
     if (d.original !== undefined) {
       const o = d.original;
       if (!o || o.kind !== 'pdf' || typeof o.name !== 'string') delete d.original;
@@ -344,7 +392,9 @@ export function sanitizeProject(p: Project): Project {
       delete p.segments[s.id];
       continue;
     }
-    s.comment ??= '';
+    s.comment = str(s.comment);
+    if (s.coderId !== undefined && typeof s.coderId !== 'string') delete s.coderId;
+    for (const f of ['paraphrase', 'generalization', 'reduction'] as const) if (s[f] !== undefined && typeof s[f] !== 'string') delete s[f];
     if (s.weight !== undefined) {
       if (typeof s.weight !== 'number' || !Number.isFinite(s.weight)) delete s.weight;
       else s.weight = Math.max(0, Math.min(100, Math.round(s.weight)));

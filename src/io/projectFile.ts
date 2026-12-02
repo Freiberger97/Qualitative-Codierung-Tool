@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { sanitizeProject } from '../model/projectOps';
+import { assertProjectShape, sanitizeProject } from '../model/projectOps';
 import { uid } from '../model/ids';
 import { t } from '../i18n';
 
@@ -40,7 +40,8 @@ export function parseProjectFile(text: string, newId = false): Project {
   if (!project || typeof project !== 'object' || !('codes' in project) || !('documents' in project)) {
     throw new Error(t("Die Datei enthält kein QualiCode-Projekt."));
   }
+  assertProjectShape(project);
   const p = sanitizeProject(structuredClone(project));
-  if (newId || !p.id) p.id = uid();
+  if (newId || typeof p.id !== 'string' || !p.id) p.id = uid();
   return p;
 }
