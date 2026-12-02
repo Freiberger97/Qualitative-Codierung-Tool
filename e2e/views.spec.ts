@@ -138,7 +138,9 @@ test('Kombinierte Abfrage: UND im selben Absatz, NICHT und Fallauswahl', async (
   await page.locator('.filter-section button', { hasText: 'Code ausschließen' }).click();
   await page.keyboard.type('ambivalent');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.chip', { hasText: 'ambivalent' })).toBeVisible();
+  await expect(page.locator('.filter-pane .chip', { hasText: 'ambivalent' })).toBeVisible();
+  // über der Liste als aktiver Filter
+  await expect(page.locator('.active-filters .chip', { hasText: 'ohne ambivalent' })).toBeVisible();
   await expect(page.locator('.toolbar-title')).toContainText('ohne ambivalent');
   expect(errors).toEqual([]);
 });
