@@ -14,7 +14,7 @@ vi.mock('../src/io/google/drive', async (orig) => ({
 }));
 vi.mock('../src/io/google/auth', async (orig) => ({ ...(await orig<typeof import('../src/io/google/auth')>()), currentToken: () => 'token' }));
 
-import { syncNow, useDrive } from '../src/store/driveService';
+import { syncNow, unlinkDrive, useDrive } from '../src/store/driveService';
 import { useStore, openProject, closeProject } from '../src/store/store';
 import { saveProject, loadProject } from '../src/io/persistence';
 import { setBase, setLink, getLink } from '../src/io/google/syncStore';
@@ -107,5 +107,18 @@ describe('Drive: der zusammengeführte Stand wird gespeichert, bevor Basis und F
     expect(codeNames(await reopen(start.id))).toContain('Arbeit der Kollegin'); // Tab wurde geschlossen / vom Browser verworfen
     await syncNow(false);
     expect(codeNames(await parseRemote(drive.file.content, 'x'))).toContain('Arbeit der Kollegin');
+  });
+
+  it('Verknüpfung während des Abgleichs aufgehoben: sie wird nicht wieder angelegt', async () => {
+    const { drive, start } = await setup();
+    let release!: () => void;
+    drive.gate = new Promise<void>((r) => (release = r));
+    const running = syncNow(false);
+    await new Promise((r) => setTimeout(r, 20));
+    await unlinkDrive();
+    release();
+    await running;
+    drive.gate = null;
+    expect(await getLink(start.id)).toBeUndefined();
   });
 });

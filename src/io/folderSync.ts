@@ -395,7 +395,8 @@ export async function folderSyncOnce(
   const plaintextIgnored: string[] = [];
   const locked: FolderSyncResult['locked'] = [];
   // Sicherheitsnetz: was seit dem letzten Schreiben verschwunden ist, bekommt eine Löschmarke
-  let current = lastWritten ? carryTombstones(lastWritten, local, { now }) : local;
+  // (nur ein Stand DESSELBEN Projekts – sonst gälte alles aus dem anderen Projekt als gelöscht)
+  let current = lastWritten && lastWritten.id === local.id ? carryTombstones(lastWritten, local, { now }) : local;
   let ownExists = false;
   const seen = new Set<string>();
   const resolve = textResolver(dir);

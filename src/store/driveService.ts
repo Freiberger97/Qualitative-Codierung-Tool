@@ -49,6 +49,8 @@ export const useDrive = create<DriveState>(() => ({
 
 const SYNC_INTERVAL = 60_000;
 let syncing: Promise<void> | null = null;
+/** Zählt Verknüpfen/Trennen: Ein währenddessen laufender Abgleich legt die Verknüpfung nicht wieder an. */
+let linkGeneration = 0;
 
 function setStatusFromLink(link: SyncLink | null) {
   if (!link) useDrive.setState({ link: null, status: 'off', error: null, lastConflicts: [] });
@@ -131,6 +133,7 @@ export async function syncNow(interactive = false): Promise<void> {
       if (!(await signInGoogle())) return;
     }
     useDrive.setState({ status: 'syncing', error: null });
+    const gen = linkGeneration;
     try {
       const base = (await getBase(project.id)) ?? null;
       const prev = (await getPrevBase(project.id)) ?? null;
@@ -155,6 +158,8 @@ export async function syncNow(interactive = false): Promise<void> {
             { ms: 4000 },
           );
       }
+      // inzwischen getrennt oder neu verknüpft: nichts zurückschreiben (sonst wäre die Verknüpfung wieder da)
+      if (gen !== linkGeneration) return;
       await setLink(out.link);
       await setBase(project.id, out.base);
       if (out.prevBase !== undefined) await setPrevBase(project.id, out.prevBase);
@@ -240,6 +245,7 @@ export async function saveToDrive(): Promise<boolean> {
       setStatusFromLink(null);
       return false;
     }
+    linkGeneration++;
     await setLink(link);
     await setBase(project.id, project);
     setStatusFromLink(link);
@@ -255,6 +261,7 @@ export async function saveToDrive(): Promise<boolean> {
 export async function unlinkDrive() {
   const project = useStore.getState().project;
   if (!project) return;
+  linkGeneration++;
   await removeSync(project.id);
   setStatusFromLink(null);
   toast(t("Verknüpfung mit Google Drive aufgehoben (die Datei in Drive bleibt erhalten)"));

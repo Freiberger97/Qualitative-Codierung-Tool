@@ -74,9 +74,17 @@ let dir: DirLike | null = null;
 let dirProject: ID | null = null;
 let lastWritten: Project | null = null;
 
+/**
+ * Zählt jeden Wechsel von Ordner oder Projekt (verbinden, trennen, anderes Projekt). Ein Abgleich,
+ * der währenddessen lief, schreibt danach weder Zustand noch Ausgangsstände – sonst legte er eine
+ * eben getrennte Verbindung wieder an oder übertrüge Zustand auf das nächste Projekt.
+ */
+let generation = 0;
+
 function setDir(handle: DirLike | null, projectId: ID | null) {
   dir = handle;
   dirProject = handle ? projectId : null;
+  generation++;
 }
 let running: Promise<void> | null = null;
 
@@ -139,6 +147,8 @@ export function syncFolderNow(interactive = false): Promise<void> {
       return;
     }
     useFolder.setState({ status: 'syncing', error: null });
+    const gen = generation;
+    const current = () => gen === generation && useStore.getState().project?.id === project.id;
     try {
       const state = await loadFolderState(project.id);
       const bases = peerBaseStore(project.id);
@@ -158,8 +168,11 @@ export function syncFolderNow(interactive = false): Promise<void> {
         ({ diverged } = await adoptSynced(project, res.project));
         if (res.mergedFrom.length) toast(t("Änderungen von {0} übernommen", [res.mergedFrom.join(', ')]), 'info', { ms: 4000 });
       }
+      // getrennt oder Projekt gewechselt: nichts weiter festschreiben (der nächste Abgleich holt es nach)
+      if (gen !== generation) return;
       await res.commit();
       await saveFolderState(res.state);
+      if (!current()) return;
       // eigene neue Änderungen (während des Abgleichs) beim nächsten Mal schreiben
       lastWritten = res.writeBlocked || diverged ? null : res.project;
       const notes: string[] = [];
@@ -191,6 +204,7 @@ export function syncFolderNow(interactive = false): Promise<void> {
           { ms: 8000 },
         );
     } catch (e) {
+      if (!current()) return;
       const msg = (e as Error).message;
       const perm2 = dir ? await handlePermission(dir, false) : 'denied';
       useFolder.setState({ status: perm2 === 'granted' ? 'error' : 'needs-permission', error: msg });
