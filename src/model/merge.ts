@@ -405,8 +405,9 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const docs = mergeCollection('document', b.documents, local.documents, remote.documents, (d) => t('Dokument „{0}“', [d.name]), conflicts, tombs('documents'));
   const groups = mergeCollection('group', b.documentGroups, local.documentGroups, remote.documentGroups, (g) => t('Gruppe „{0}“', [g.name]), conflicts, tombs('documentGroups'));
 
-  // Dokument auf einer Seite gelöscht, auf der anderen aber weiter codiert oder zusammengefasst
-  // → das Dokument bleibt samt allen Codierungen erhalten (wie bei Codes).
+  // Dokument auf einer Seite gelöscht, auf der anderen aber geändert (Name, Variablen, Text) oder
+  // weiter codiert bzw. zusammengefasst → das Dokument bleibt samt ALLEN Codierungen erhalten (wie
+  // bei Codes). Die löschende Seite wird behandelt, als hätte sie dessen Einträge nicht gelöscht.
   let lSeg = local.segments;
   let rSeg = remote.segments;
   let lSum = local.summaries ?? {};
@@ -415,16 +416,20 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   let rProg = remote.progress ?? {};
   const keptDocs: string[] = [];
   for (const [docId, bd] of Object.entries(b.documents)) {
-    if (docs.items[docId]) continue;
-    const side = local.documents[docId] ? 'local' : remote.documents[docId] ? 'remote' : null;
-    if (!side) continue;
+    const inLocal = !!local.documents[docId];
+    const inRemote = !!remote.documents[docId];
+    if (inLocal === inRemote) continue; // auf beiden Seiten vorhanden bzw. auf beiden gelöscht
+    const side = inLocal ? 'local' : 'remote';
     const from = side === 'local' ? local : remote;
-    const worked =
-      Object.values(from.segments).some((x) => x.documentId === docId && !contentEqual(x, b.segments[x.id])) ||
-      Object.values(from.summaries ?? {}).some((x) => x.documentId === docId && x.text.trim() !== '' && !contentEqual(x, b.summaries?.[x.id]));
-    if (!worked) continue;
-    docs.items[docId] = from.documents[docId];
-    docs.origin.set(docId, side);
+    if (!docs.items[docId]) {
+      // das Dokument selbst blieb unverändert – behalten, wenn daran weitergearbeitet wurde
+      const worked =
+        Object.values(from.segments).some((x) => x.documentId === docId && !contentEqual(x, b.segments[x.id])) ||
+        Object.values(from.summaries ?? {}).some((x) => x.documentId === docId && x.text.trim() !== '' && !contentEqual(x, b.summaries?.[x.id]));
+      if (!worked) continue;
+      docs.items[docId] = from.documents[docId];
+      docs.origin.set(docId, side);
+    }
     keptDocs.push(bd.name);
     // die löschende Seite so behandeln, als hätte sie die zugehörigen Einträge nicht gelöscht
     const restore = <T extends { documentId: ID }>(mine: Record<string, T>, baseItems: Record<string, T> | undefined): Record<string, T> => {
@@ -453,8 +458,9 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   const segs = mergeCollection(
     'segment',
     rebaseSegments(b.segments, b.documents, docs.items),
-    rebaseSegments(lSeg, local.documents, docs.items),
-    rebaseSegments(rSeg, remote.documents, docs.items),
+    // wiederhergestellte Codierungen der löschenden Seite beziehen sich auf den Ausgangstext
+    rebaseSegments(lSeg, { ...b.documents, ...local.documents }, docs.items),
+    rebaseSegments(rSeg, { ...b.documents, ...remote.documents }, docs.items),
     () => t('Codierung'),
     conflicts,
     tombs('segments'),
