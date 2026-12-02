@@ -95,11 +95,23 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
 
   const apply = () => {
     const chosen = proposals.filter((p) => p.checked);
+    const stats = { stale: 0 };
     const n = A.addSegmentsBulk(
       codeId,
-      chosen.map((p) => ({ documentId: p.docId, start: p.start, end: p.end, comment: t("KI-Vorschlag ({0}): {1}", [settings.model, p.reason]).trim() })),
+      chosen.map((p) => ({ documentId: p.docId, start: p.start, end: p.end, text: p.text, comment: t("KI-Vorschlag ({0}): {1}", [settings.model, p.reason]).trim() })),
       t("KI-Vorschläge für „{0}“ übernommen", [code.name]),
+      stats,
     );
+    if (stats.stale)
+      toast(
+        tn(
+          "{0} Vorschlag passt nicht mehr zum Text (das Dokument wurde inzwischen geändert) und wurde übersprungen.",
+          "{0} Vorschläge passen nicht mehr zum Text (das Dokument wurde inzwischen geändert) und wurden übersprungen.",
+          stats.stale,
+        ),
+        'info',
+        { ms: 8000 },
+      );
     A.addLogEntry(
       'Methode',
       t("KI-Vorcodierung „{0}“: {1} von {2} Vorschlägen nach Prüfung übernommen ({3}; {4}).", [

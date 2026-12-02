@@ -195,6 +195,8 @@ export interface ProposedSegment {
   end: number;
   reason: string;
   paragraph: number;
+  /** vorgeschlagener Text – damit die Stelle wiedergefunden wird, falls sich das Dokument inzwischen geändert hat */
+  text?: string;
 }
 
 /** Wörtliches Zitat im Absatz finden – exakt, sonst ohne Rücksicht auf Leerraum und Groß-/Kleinschreibung */
@@ -266,6 +268,7 @@ export function resolveAutocode(doc: QDocument, chunk: Chunk, result: AutocodeRe
     if (last && s.start < last.end) last.end = Math.max(last.end, s.end);
     else merged.push({ ...s });
   }
+  for (const m of merged) m.text = doc.text.slice(m.start, m.end);
   return merged;
 }
 
