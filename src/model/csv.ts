@@ -6,11 +6,25 @@ import { getLang } from '../i18n';
  */
 export const csvSep = () => (getLang() === 'en' ? ',' : ';');
 
+/**
+ * Zellen, die mit = + - @ (oder Tab/CR) beginnen, wertet Excel als Formel aus – auch in
+ * Anführungszeichen. Interviewtexte, Kommentare und Codenamen stammen oft aus fremden
+ * Dateien; `=HYPERLINK(…&B2)` könnte so beim Anklicken Nachbarzellen versenden, und ein
+ * Absatz „- also …“ erschiene als #NAME?. Solche Texte erhalten ein Apostroph davor
+ * (Formelschutz, CWE-1236). Reine Zahlen wie „-0,25“ bleiben Zahlen.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?\d+(?:[.,]\d+)*%?$/;
+
 function csvCell(v: string | number, _sep: string): string {
-  const s = String(v);
+  let s = String(v);
+  if (typeof v === 'string' && FORMULA_START.test(s) && !PLAIN_NUMBER.test(s)) s = `'${s}`;
   // immer schützen, was in irgendeiner Fassung Trennzeichen sein kann – so bleibt die Datei in beiden Sprachen einlesbar
-  return /[;,\t"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[;,\t"\n\r']/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+
+/** Formelschutz beim Wiedereinlesen entfernen (eigene Exporte, von Excel gespeicherte Dateien) */
+const unprotect = (c: string) => (c.startsWith("'") && FORMULA_START.test(c.slice(1)) ? c.slice(1) : c);
 
 export function toCsv(rows: (string | number)[][]): string {
   const sep = csvSep();
@@ -70,5 +84,5 @@ export function parseCsv(text: string, separator?: string): string[][] {
     } else cell += ch;
   }
   if (cell || row.length) rows.push([...row, cell]);
-  return rows.filter((r) => r.some((c) => c.trim()));
+  return rows.filter((r) => r.some((c) => c.trim())).map((r) => r.map(unprotect));
 }
