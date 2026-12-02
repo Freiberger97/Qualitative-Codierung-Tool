@@ -66,12 +66,14 @@ function useGlobalShortcuts() {
       const inField = !!target?.closest('input, textarea, [contenteditable="true"], select');
       const mod = e.ctrlKey || e.metaKey;
       // Schnellzugriff: auch aus Eingabefeldern heraus (außer ein Feld belegt die Taste selbst, z. B. der Transkribier-Editor)
-      if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyK' && !e.defaultPrevented) {
+      // offene Dialoge haben Vorrang: kein Schnellzugriff darüber, kein Rückgängig dahinter
+      const modalOpen = !!document.querySelector('.modal-backdrop');
+      if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyK' && !e.defaultPrevented && !modalOpen) {
         e.preventDefault();
         openCommandPalette();
         return;
       }
-      if (!mod || inField) return;
+      if (!mod || inField || modalOpen) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) {
         e.preventDefault();

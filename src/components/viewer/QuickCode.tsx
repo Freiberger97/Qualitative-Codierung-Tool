@@ -155,7 +155,8 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
           } else if (ev.key === 'Escape') {
             ev.preventDefault();
             close();
-          } else if (!query && /^[1-9]$/.test(ev.key)) {
+          } else if (!query && /^[1-9]$/.test(ev.key) && !Object.values(project.codes).some((c) => c.name.startsWith(ev.key))) {
+            // Ziffer = Kürzel – außer ein Codename beginnt mit ihr („2020 Pandemie“): dann wird gesucht
             const it = items.find((i) => i.shortcut === ev.key);
             if (it) {
               ev.preventDefault();

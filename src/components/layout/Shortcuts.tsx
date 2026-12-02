@@ -1,21 +1,22 @@
 import { openModal, ModalHeader } from '../common/modal';
 import { t } from '../../i18n';
-import { MOD, MOD_ALT } from '../keys';
+import { MOD, MOD_ALT, isMac } from '../keys';
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: t("Codesystem (Baum fokussiert)"),
     items: [
       [t("Enter"), t("Neuer Code auf gleicher Ebene darunter")],
-      [t("Strg+Enter / Einfg"), t("Neuer Subcode")],
+      [t("{0}Enter / Einfg", [MOD]), t("Neuer Subcode")],
       [t("F2 / Doppelklick"), t("Umbenennen")],
       [t("Tab / Umschalt+Tab"), t("Einrücken (zum Subcode machen) / Ausrücken")],
-      [t("Alt+↑ / Alt+↓"), t("Code unter Geschwistern verschieben")],
+      [t("{0}↑ / {0}↓", [MOD_ALT]), t("Code unter Geschwistern verschieben")],
       ['↑ ↓', t("Auswahl bewegen")],
       ['← →', t("Einklappen / Ausklappen")],
       [t("Entf"), t("Code löschen")],
-      [t("Strg+D"), t("Code duplizieren")],
-      [t("Strg+M"), t("Mit anderem Code zusammenführen")],
+      [t("{0}D", [MOD]), t("Code duplizieren")],
+      // ⌘M minimiert auf dem Mac das Fenster – dort gilt ⌃M
+      [isMac ? '⌃M' : t("{0}M", [MOD]), t("Mit anderem Code zusammenführen")],
     ],
   },
   {
@@ -36,7 +37,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("Code im Baum anklicken"), t("Markierung mit diesem Code codieren")],
       [t("Markierung auf Code ziehen"), t("Per Drag & Drop codieren")],
       [t("Absatznummer anklicken"), t("Ganzen Absatz markieren (Umschalt: erweitern)")],
-      [t("Alt+↓ / Alt+↑ (im Text)"), t("Nächsten / vorigen Absatz markieren (Umschalt: erweitern)")],
+      [t("{0}↓ / {0}↑ (im Text)", [MOD_ALT]), t("Nächsten / vorigen Absatz markieren (Umschalt: erweitern)")],
       [t("{0}N", [MOD_ALT]), t("Nächste uncodierte Stelle markieren (Interviewer-Beiträge werden übersprungen)")],
       [t("Esc"), t("Markierung aufheben")],
     ],
@@ -56,8 +57,8 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     title: t("Allgemein"),
     items: [
       [t("{0}K", [MOD]), t("Schnellzugriff: Dokument, Code, Ansicht oder Befehl suchen")],
-      [t("Strg+Z"), t("Rückgängig")],
-      [t("Strg+Y / Strg+Umschalt+Z"), t("Wiederholen")],
+      [t("{0}Z", [MOD]), t("Rückgängig")],
+      [isMac ? '⌘⇧Z' : t("Strg+Y / Strg+Umschalt+Z"), t("Wiederholen")],
     ],
   },
 ];

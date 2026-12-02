@@ -90,7 +90,7 @@ function buildEntries(views: ViewDef[], menu: MenuItem[]): PaletteEntry<Cmd>[] {
 }
 
 export function openCommandPalette() {
-  if (!useStore.getState().project || document.querySelector('.palette')) return;
+  if (!useStore.getState().project || document.querySelector('.palette, .modal-backdrop')) return;
   // Ansichten und Projektmenü erst jetzt laden (vermeidet einen Importkreis mit der Kopfleiste)
   void import('./TopBar').then(({ VIEWS, projectMenuItems }) => {
     const entries = buildEntries(VIEWS, projectMenuItems());

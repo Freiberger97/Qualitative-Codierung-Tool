@@ -620,6 +620,10 @@ function DocumentView({ doc }: { doc: QDocument }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyN' || document.querySelector('.modal')) return;
+      // nicht beim Schreiben in Memos, Kommentaren usw. (auf dem Mac ist ⌥N die Tottaste für ñ, ã …) –
+      // nur das Suchfeld des Schnellcodier-Fensters gehört zum Codierfluss
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]') && !target.closest('.quick-code')) return;
       e.preventDefault();
       gotoNextUncoded();
     };
