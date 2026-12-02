@@ -4,7 +4,7 @@ import { getChildren } from '../model/codeTree';
 import { createEmptyProject, addDocument, sanitizeProject } from '../model/projectOps';
 import { normalizeHex, nextRootColor } from '../model/colors';
 import { nowIso, uid } from '../model/ids';
-import { addSegment } from '../model/segments';
+import { segmentAdder } from '../model/segments';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 import { ensureCoder } from '../model/coders';
 import { t as tr } from '../i18n';
@@ -301,6 +301,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const sourcesEl = child(root, 'Sources');
   let skipped = 0;
   if (sourcesEl) {
+    const add = segmentAdder(project.segments);
     for (const src of Array.from(sourcesEl.children)) {
       if (src.localName !== 'TextSource') {
         skipped++;
@@ -346,7 +347,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
           const ref = child(coding, 'CodeRef')?.getAttribute('targetGUID') ?? '';
           const codeId = codeMap.get(ref);
           const coderId = coderFor(coding.getAttribute('creatingUser') ?? sel.getAttribute('creatingUser'));
-          if (codeId && end > start) addSegment(project.segments, d.id, codeId, start, end, comment, coderId);
+          if (codeId && end > start) add(d.id, codeId, start, end, comment, coderId);
         }
       }
     }

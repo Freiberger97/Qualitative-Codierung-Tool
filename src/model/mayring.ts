@@ -2,7 +2,7 @@ import type { ID, Project, Segment } from './types';
 import { EXPORT_CSP } from '../io/download';
 import { addCode } from './projectOps';
 import { findSibling, getPath } from './codeTree';
-import { addSegment, paragraphLabel, splitParagraphs } from './segments';
+import { paragraphLabel, segmentAdder, splitParagraphs } from './segments';
 import { toCsv } from './csv';
 import { t, getLang } from '../i18n';
 import { readableRange } from './timecodes';
@@ -59,7 +59,8 @@ export function reductionToCodes(
       });
       created++;
     }
-    for (const s of cat.segments) if (addSegment(p.segments, s.documentId, code.id, s.start, s.end, '', coderId)) coded++;
+    const add = segmentAdder(p.segments);
+    for (const s of cat.segments) if (add(s.documentId, code.id, s.start, s.end, '', coderId)) coded++;
   }
   return { created, coded };
 }

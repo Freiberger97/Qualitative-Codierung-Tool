@@ -5,7 +5,7 @@ import { ensureCoder, UNASSIGNED } from '../model/coders';
 import { getCoderIdentity, setParticipantName } from '../io/participant';
 import * as tree from '../model/codeTree';
 import * as ops from '../model/projectOps';
-import { addSegment, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment, maxWeight, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
+import { addSegment, segmentAdder, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment, maxWeight, normalizeSegments, paragraphLabel, recodeSegment, splitParagraphs, trimRange } from '../model/segments';
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
@@ -504,11 +504,13 @@ export function applyCodeToRanges(codeId: ID, ranges: { documentId: ID; start: n
   let n = 0;
   const code = project().codes[codeId];
   update(t("{0} Stellen mit „{1}“ codiert", [ranges.length, code?.name]), (p) => {
+    const me = ensureCoder(p, getCoderIdentity()).id;
+    const add = segmentAdder(p.segments);
     for (const r of ranges) {
       const doc = p.documents[r.documentId];
       if (!doc) continue;
       const [s, e] = trimRange(doc.text, r.start, r.end);
-      if (e > s && addSegment(p.segments, doc.id, codeId, s, e, '', ensureCoder(p, getCoderIdentity()).id)) n++;
+      if (e > s && add(doc.id, codeId, s, e, '', me)) n++;
     }
   });
   pushRecentCode(codeId);
@@ -560,6 +562,7 @@ export function addSegmentsBulk(
   update(label, (d) => {
     if (!d.codes[codeId]) return;
     const me = ensureCoder(d, getCoderIdentity()).id;
+    const add = segmentAdder(d.segments);
     for (const it of items) {
       const doc = d.documents[it.documentId];
       if (!doc) continue;
@@ -573,7 +576,7 @@ export function addSegmentsBulk(
         [from, to] = [at, at + it.text.length];
       }
       const [start, end] = trimRange(doc.text, from, to);
-      if (end > start && addSegment(d.segments, doc.id, codeId, start, end, it.comment, me)) n++;
+      if (end > start && add(doc.id, codeId, start, end, it.comment, me)) n++;
     }
   });
   return n;

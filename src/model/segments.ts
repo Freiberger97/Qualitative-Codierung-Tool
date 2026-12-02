@@ -140,6 +140,50 @@ export function addSegment(
       (s.coderId ?? '') === (coderId ?? '') &&
       touchesOrOverlaps(s, { start, end }),
   );
+  return mergeInto(segments, same, documentId, codeId, start, end, comment, coderId);
+}
+
+/**
+ * Wie addSegment für viele Segmente auf einmal (Autocodieren, Sprecherbeiträge, KI-Vorschläge,
+ * Importe): Die vorhandenen Segmente werden einmal je (Dokument, Code, Person) verzeichnet, statt
+ * für jedes neue Segment alle zu durchsuchen – sonst O(Treffer × Segmente), bei Tausenden Treffern
+ * mehrere Sekunden eingefrorene Oberfläche.
+ */
+export function segmentAdder(segments: Record<ID, Segment>) {
+  const key = (documentId: ID, codeId: ID, coderId?: ID) => `${documentId}\u0000${codeId}\u0000${coderId ?? ''}`;
+  const groups = new Map<string, Set<ID>>();
+  const group = (k: string) => {
+    let g = groups.get(k);
+    if (!g) groups.set(k, (g = new Set()));
+    return g;
+  };
+  for (const [id, s] of Object.entries(segments)) group(key(s.documentId, s.codeId, s.coderId)).add(id);
+  return (documentId: ID, codeId: ID, start: number, end: number, comment = '', coderId?: ID): ID | null => {
+    if (end <= start) return null;
+    const g = group(key(documentId, codeId, coderId));
+    const same: Segment[] = [];
+    for (const id of g) {
+      const s = segments[id];
+      if (s && touchesOrOverlaps(s, { start, end })) same.push(s);
+    }
+    const id = mergeInto(segments, same, documentId, codeId, start, end, comment, coderId);
+    for (const s of same) if (!segments[s.id]) g.delete(s.id);
+    if (id) g.add(id);
+    return id;
+  };
+}
+
+/** Neues Segment anlegen bzw. mit den berührten/überlappenden Segmenten `same` vereinigen */
+function mergeInto(
+  segments: Record<ID, Segment>,
+  same: Segment[],
+  documentId: ID,
+  codeId: ID,
+  start: number,
+  end: number,
+  comment: string,
+  coderId: ID | undefined,
+): ID | null {
   if (same.length === 0) {
     const seg = makeSegment(documentId, codeId, start, end, comment, coderId);
     segments[seg.id] = seg;

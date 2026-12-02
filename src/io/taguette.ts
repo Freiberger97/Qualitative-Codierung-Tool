@@ -3,7 +3,7 @@ import type { ID, Project } from '../model/types';
 import { createEmptyProject, addDocument, sanitizeProject, allDocumentsOrdered } from '../model/projectOps';
 import { getAncestors, getChildren, preorder } from '../model/codeTree';
 import { nextRootColor } from '../model/colors';
-import { addSegment, trimRange } from '../model/segments';
+import { segmentAdder, trimRange } from '../model/segments';
 import { nowIso, uid } from '../model/ids';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 import { t as tr } from '../i18n';
@@ -351,6 +351,7 @@ export function importTaguette(
     }
     let untagged = 0;
     let skipped = 0;
+    const add = segmentAdder(project.segments);
     for (const r of hlRows) {
       const doc = docMap.get(Number(r.document_id));
       if (!doc) continue;
@@ -365,7 +366,7 @@ export function importTaguette(
         codes = [ensurePath(['(ohne Tag)'])];
         untagged++;
       }
-      for (const c of codes) addSegment(project.segments, doc.id, c, s, e);
+      for (const c of codes) add(doc.id, c, s, e);
     }
     if (untagged) warnings.push(tr("{0} Markierung(en) ohne Tag wurden dem Code „(ohne Tag)“ zugeordnet.", [untagged]));
     if (skipped) warnings.push(tr("{0} leere Markierung(en) wurden übersprungen.", [skipped]));
