@@ -4,6 +4,8 @@ import { t as tr } from '../../i18n';
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
+  // „Rückgängig“ gilt nur, solange der gemeldete Schritt der letzte ist – sonst träfe es einen späteren
+  const latest = useStore((s) => s.past[s.past.length - 1]);
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
@@ -21,7 +23,7 @@ export function Toasts() {
               {t.action.label}
             </button>
           )}
-          {t.undo && (
+          {t.undo && t.undoEntry && t.undoEntry === latest && (
             <button
               className="link"
               onClick={() => {

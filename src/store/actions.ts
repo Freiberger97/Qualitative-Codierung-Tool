@@ -266,11 +266,12 @@ export async function mergeCodeInteractive(id: ID) {
   if (!target || target === ROOT_CHOICE) return;
   const targetName = project().codes[target]?.name;
   let result = { ok: false, reason: '' } as ops.MergeResult;
-  update(t("„{0}“ mit „{1}“ zusammengeführt", [code.name, targetName]), (p) => {
+  const done = update(t("„{0}“ mit „{1}“ zusammengeführt", [code.name, targetName]), (p) => {
     result = ops.mergeCodes(p, id, target);
   });
-  if (!result.ok) toast(result.reason, 'error');
-  else {
+  if (!result.ok) {
+    if (result.reason) toast(result.reason, 'error');
+  } else if (done) {
     select({ kind: 'code', id: target });
     toast(t("„{0}“ → „{1}“ ({2} Segmente)", [code.name, targetName, result.moved]), 'success', { undo: true });
   }

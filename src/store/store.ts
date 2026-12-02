@@ -61,7 +61,7 @@ export interface RetrievalFilter {
 
 export type HighlightMode = 'all' | 'selected' | 'none';
 
-interface HistoryEntry {
+export interface HistoryEntry {
   project: Project;
   label: string;
   key?: string;
@@ -73,6 +73,8 @@ export interface Toast {
   text: string;
   kind: 'info' | 'success' | 'error';
   undo?: boolean;
+  /** Rückgängig-Schritt, den „Rückgängig“ in dieser Meldung zurücknimmt – nur solange er der letzte ist */
+  undoEntry?: HistoryEntry;
   /** zusätzliche Schaltfläche, z. B. „Jetzt aktualisieren“ */
   action?: { label: string; run: () => void };
 }
@@ -228,6 +230,7 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   const next = produce(project, (draft) => {
     recipe(draft);
   });
+  lastCommit = null;
   if (next === project) return false;
   // gesperrtes Kategoriensystem: Änderungen an Codes nur durch die sperrende Person
   const lock = project.codebookLock;
@@ -256,9 +259,18 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
     newPast = [...past.slice(0, -1), { ...last, label: opts.coalesceAlways ? label : last.label, time: now }];
   }
   setState({ project: stamped, past: newPast, future: [], saveState: 'pending' });
+  lastCommit = { entry: newPast[newPast.length - 1], at: now };
   sanitizeUi();
   return true;
 }
+
+/**
+ * Zuletzt erfolgreich angelegter Rückgängig-Schritt. Eine Meldung mit „Rückgängig“ bindet sich an
+ * ihn: Der Knopf nimmt genau diesen Schritt zurück und verschwindet, sobald ein neuerer folgt.
+ * Wurde eine Änderung abgelehnt (z. B. gesperrtes Kategoriensystem), gibt es keinen Schritt – und
+ * keine Erfolgsmeldung.
+ */
+let lastCommit: { entry: HistoryEntry; at: number } | null = null;
 
 /**
  * Ändert eine Projekteinstellung, die nicht rückgängig gemacht werden soll
@@ -301,6 +313,7 @@ export function replaceProject(label: string, next: Project, opts: { undoable?: 
   } else {
     const newPast = [...past, { project, label, time: Date.now() }].slice(-HISTORY_LIMIT);
     setState({ project: replacement, past: newPast, future: [], saveState: 'pending' });
+    lastCommit = { entry: newPast[newPast.length - 1], at: Date.now() };
   }
   sanitizeUi();
 }
@@ -536,7 +549,13 @@ export function toast(
   kind: Toast['kind'] = 'info',
   opts: { undo?: boolean; ms?: number; action?: Toast['action'] } = {},
 ) {
-  const t: Toast = { id: uid(), text, kind, undo: opts.undo, action: opts.action };
+  let undoEntry: HistoryEntry | undefined;
+  if (opts.undo) {
+    // Erfolgsmeldung mit „Rückgängig“ nur, wenn die Aktion eben tatsächlich einen Schritt angelegt hat
+    if (!lastCommit || Date.now() - lastCommit.at > 2000) return;
+    undoEntry = lastCommit.entry;
+  }
+  const t: Toast = { id: uid(), text, kind, undo: opts.undo, undoEntry, action: opts.action };
   setState({ toasts: [...get().toasts.slice(-1), t] });
   const ms = opts.ms ?? (opts.undo ? 5000 : opts.action ? 10000 : 2500);
   if (ms > 0) setTimeout(() => dismissToast(t.id), ms);
