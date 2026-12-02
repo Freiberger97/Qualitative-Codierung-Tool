@@ -24,13 +24,14 @@ function rewriteOutsideCopies() {
 export async function setProjectEncryption(config: ProjectEncryption | undefined) {
   // Ausschalten: Nachweis mitgeben, dass es jemand mit dem Passwort war. Ohne ihn übernehmen die
   // anderen „unverschlüsselt“ nicht (eine alte Klartextdatei könnte es sonst für alle abschalten).
-  const old = useStore.getState().project?.encryption;
+  const current = useStore.getState().project;
+  const old = current?.encryption;
   let off: Project['encryptionOff'];
-  if (!config && old) {
+  if (!config && old && current) {
     const keys = await getKeys(old.keyId);
     if (keys) {
       const at = new Date().toISOString();
-      off = { keyId: old.keyId, at, proof: await encryptionOffProof(keys, at) };
+      off = { keyId: old.keyId, at, proof: await encryptionOffProof(keys, current.id, old.since, at) };
     }
   }
   updateSetting((d) => {

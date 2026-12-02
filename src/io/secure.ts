@@ -21,9 +21,14 @@ export async function sealForProject(project: Project, plain: string): Promise<s
   return keys ? encryptText(keys, project.encryption!.kdf, plain) : plain;
 }
 
-/** Nachweis fürs absichtliche Ausschalten der Verschlüsselung – nur mit dem Schlüssel zu erzeugen. */
-export function encryptionOffProof(keys: Keys, at: string): Promise<string> {
-  return macHex(keys, `qualicode-encryption-off|${keys.keyId}|${at}`);
+/**
+ * Nachweis fürs absichtliche Ausschalten der Verschlüsselung – nur mit dem Schlüssel zu erzeugen.
+ * Gebunden an das Projekt und an die Verschlüsselungsphase (`since`): Ein Nachweis aus einem
+ * anderen Projekt mit demselben Passwort oder aus einer früheren Phase (danach wieder
+ * eingeschaltet) lässt sich nicht wiederverwenden.
+ */
+export function encryptionOffProof(keys: Keys, projectId: string, since: string, at: string): Promise<string> {
+  return macHex(keys, `qualicode-encryption-off|v2|${projectId}|${keys.keyId}|${since}|${at}`);
 }
 
 /**
@@ -36,10 +41,10 @@ export async function acceptsPlaintext(local: Project, remote: Project): Promise
   const enc = local.encryption;
   if (!enc) return true;
   const off = remote.encryptionOff;
-  if (remote.encryption || !off || off.keyId !== enc.keyId) return false;
+  if (remote.encryption || !off || off.keyId !== enc.keyId || remote.id !== local.id) return false;
   const keys = await getKeys(enc.keyId);
   if (!keys) return false;
-  return (await encryptionOffProof(keys, off.at)) === off.proof;
+  return (await encryptionOffProof(keys, local.id, enc.since, off.at)) === off.proof;
 }
 
 /** Entschlüsselt eine Datei, falls sie verschlüsselt ist (sonst unverändert). */
