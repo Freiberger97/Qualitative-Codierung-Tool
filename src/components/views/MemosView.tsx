@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { getPath } from '../../model/codeTree';
 import { paragraphLabel, splitParagraphs, clipText } from '../../model/segments';
 import { select, showSegment } from '../../store/store';
-import { useProject, codePreorder } from '../../store/derived';
+import { useViewProject, codePreorder } from '../../store/derived';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { downloadText, exportName } from '../../io/download';
 import { t } from '../../i18n';
@@ -37,7 +37,8 @@ const KIND_ICON: Record<MemoItem['kind'], ReactNode> = {
 
 /** Übersicht aller Memos und Kommentare im Projekt. */
 export function MemosView() {
-  const project = useProject();
+  // Kommentare zu Codierungen nur von sichtbaren Personen (Filter „Codierende“)
+  const project = useViewProject();
   const [q, setQ] = useState('');
   const [kinds, setKinds] = useState<Record<MemoItem['kind'], boolean>>({ project: true, code: true, document: true, segment: true });
   const [tab, setTab] = useState<'memos' | 'log'>('memos');

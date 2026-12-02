@@ -399,13 +399,15 @@ function MultiCodeInspector({ ids }: { ids: ID[] }) {
 
 function SegmentInspector({ id }: { id: ID }) {
   const project = useProject();
+  // „Weitere Codes an dieser Stelle“ nur aus sichtbaren Codierungen (Filter „Codierende“, unabhängiges Codieren)
+  const view = useViewProject();
   const pending = useStore((s) => s.pending);
   const seg = project.segments[id];
   const doc = project.documents[seg.documentId];
   const code = project.codes[seg.codeId];
   const ancestors = getAncestors(project.codes, seg.codeId);
   const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
-  const others = (segmentsOfDocuments(project.segments).get(doc.id) ?? []).filter((s) => s.id !== id && overlaps(s, seg));
+  const others = (segmentsOfDocuments(view.segments).get(doc.id) ?? []).filter((s) => s.id !== id && overlaps(s, seg));
   const canAdjust = pending?.documentId === doc.id && (pending.start !== seg.start || pending.end !== seg.end);
   const times = segmentTimes(doc.text, seg.start, seg.end);
 

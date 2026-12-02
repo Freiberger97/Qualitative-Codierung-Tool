@@ -23,7 +23,7 @@ import {
 import type { ID, MediaRef, OriginalRef, QDocument } from '../../model/types';
 import { saveOriginal } from '../../io/mediaStore';
 import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../../store/store';
-import { useProject, segmentsOfDocuments } from '../../store/derived';
+import { useProject, useViewProject, segmentsOfDocuments } from '../../store/derived';
 import { sortedDocuments, sortedGroups } from '../../model/projectOps';
 import * as A from '../../store/actions';
 import { exportCodedDocument } from '../../store/exportActions';
@@ -171,7 +171,8 @@ export function DocumentPanel() {
   const collapsedGroups = useStore((s) => s.collapsedGroups);
   const selection = useStore((s) => s.selection);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-  const byDoc = segmentsOfDocuments(project.segments);
+  // Zahl der Codierungen je Dokument: nur sichtbare (Filter „Codierende“)
+  const byDoc = segmentsOfDocuments(useViewProject().segments);
   const groups = sortedGroups(project);
   const ungrouped = sortedDocuments(project, null);
   const total = Object.keys(project.documents).length;

@@ -9,7 +9,7 @@ import { addSegment, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment,
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
-import { update, updateSetting, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast } from './store';
+import { update, updateSetting, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast, setCoderFilter } from './store';
 import { choiceDialog, confirmDialog, promptDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
@@ -344,7 +344,22 @@ export function applyCode(codeId: ID, range?: { documentId: ID; start: number; e
     setPending(null);
     window.getSelection()?.removeAllRanges();
   }
+  if (segId) hintOwnCodingsHidden();
   return segId;
+}
+
+/**
+ * Blendet der Filter „Codierende“ die eigenen Codierungen aus, verschwindet eine neue Codierung
+ * sofort wieder – es sähe aus, als wäre nichts geschehen. Dann ein Hinweis mit „Mich einblenden“.
+ */
+function hintOwnCodingsHidden() {
+  const filter = state().coderFilter;
+  const me = getCoderIdentity().id;
+  if (!filter || filter.includes(me)) return;
+  toast(t("Codiert – Ihre Codierungen sind aber gerade ausgeblendet (Filter „Codierende“)."), 'info', {
+    ms: 8000,
+    action: { label: t("Mich einblenden"), run: () => setCoderFilter([...filter, me]) },
+  });
 }
 
 /** Legt einen neuen Code an und codiert damit die aktuelle Auswahl. */
