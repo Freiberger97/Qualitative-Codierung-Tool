@@ -199,12 +199,17 @@ export function rtfToText(rtf: string): string {
 
 export function htmlToText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, style, noscript').forEach((n) => n.remove());
-  const blocks = new Set('P,DIV,LI,H1,H2,H3,H4,H5,H6,TR,BLOCKQUOTE,PRE,SECTION,ARTICLE,HEADER,FOOTER,TABLE'.split(','));
+  doc.querySelectorAll('script, style, noscript, template').forEach((n) => n.remove());
+  const blocks = new Set(
+    'P,DIV,LI,H1,H2,H3,H4,H5,H6,TR,BLOCKQUOTE,PRE,SECTION,ARTICLE,HEADER,FOOTER,TABLE,CAPTION,DL,DT,DD,UL,OL,FIGCAPTION,ADDRESS,ASIDE,MAIN,NAV,HR'.split(','),
+  );
   let out = '';
+  let inPre = 0;
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      out += (node.textContent ?? '').replace(/\s+/g, ' ');
+      const data = node.textContent ?? '';
+      // <pre>: Zeilen und Leerraum bleiben, wie sie sind (Transkripte aus Textdateien)
+      out += inPre ? data.replace(/\r\n?/g, '\n') : data.replace(/\s+/g, ' ');
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -214,8 +219,14 @@ export function htmlToText(html: string): string {
       return;
     }
     const isBlock = blocks.has(el.tagName);
+    // Tabellenzellen: Inhalt nicht zusammenkleben („I:“ | „Wie geht es?“ → „I: Wie geht es?“)
+    const isCell = el.tagName === 'TD' || el.tagName === 'TH';
     if (isBlock) out += '\n';
+    if (isCell && out && !/\s$/.test(out)) out += ' ';
+    if (el.tagName === 'PRE') inPre++;
     el.childNodes.forEach(walk);
+    if (el.tagName === 'PRE') inPre--;
+    if (isCell && !/\s$/.test(out)) out += ' ';
     if (isBlock) out += '\n';
   };
   walk(doc.body);
