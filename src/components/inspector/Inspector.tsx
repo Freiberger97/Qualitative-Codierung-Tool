@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useRef, useMemo, useState, type ReactNode } from 'react';
 import {
   ChevronRight,
   GitMerge,
@@ -84,6 +84,8 @@ function Field({ label, hint, children, icon }: { label: string; hint?: string; 
 function NameInput({ value, onCommit, className, label = t('Name') }: { value: string; onCommit: (v: string) => void; className?: string; label?: string }) {
   const [local, setLocal] = useState(value);
   const [focused, setFocused] = useState(false);
+  // Esc verwirft: blur() läuft sofort und sähe sonst noch den bearbeiteten Text
+  const cancelled = useRef(false);
   const shown = focused ? local : value;
   return (
     <input
@@ -91,19 +93,22 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
       aria-label={label}
       value={shown}
       onFocus={() => {
+        cancelled.current = false;
         setLocal(value);
         setFocused(true);
       }}
       onChange={(e) => setLocal(e.target.value)}
       onBlur={() => {
         setFocused(false);
+        if (cancelled.current) return;
         if (local.trim() && local !== value) onCommit(local);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') {
+          e.stopPropagation();
+          cancelled.current = true;
           setLocal(value);
-          setFocused(false);
           (e.target as HTMLInputElement).blur();
         }
       }}

@@ -221,6 +221,7 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
   const [local, setLocal] = useState(name);
   const [focused, setFocused] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const cancelled = useRef(false);
   const value = focused ? local : name;
   useLayoutEffect(() => {
     if (ref.current) fitHeight(ref.current);
@@ -245,12 +246,14 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
       className="cb-name-input"
       value={value}
       onFocus={() => {
+        cancelled.current = false;
         setLocal(name);
         setFocused(true);
       }}
       onChange={(e) => setLocal(e.target.value.replace(/\n/g, ' '))}
       onBlur={() => {
         setFocused(false);
+        if (cancelled.current) return;
         if (local.trim() && local !== name) A.renameCode(id, local);
       }}
       onKeyDown={(e) => {
@@ -259,6 +262,9 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
           (e.target as HTMLTextAreaElement).blur();
         }
         if (e.key === 'Escape') {
+          // verwerfen: blur() läuft sofort und sähe sonst noch den bearbeiteten Namen
+          e.stopPropagation();
+          cancelled.current = true;
           setLocal(name);
           (e.target as HTMLTextAreaElement).blur();
         }
