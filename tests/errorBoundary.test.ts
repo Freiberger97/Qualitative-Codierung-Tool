@@ -15,7 +15,7 @@ describe('Darstellungsfehler', () => {
     document.body.appendChild(host);
     const root = createRoot(host);
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await act(async () => root.render(createElement('div', null, createElement('span', { className: 'rest' }, 'Rest'), createElement(ErrorBoundary, { area: 'Test' }, createElement(Fragile)))));
+    await act(async () => root.render(createElement('div', null, createElement('span', { className: 'rest' }, 'Rest'), createElement(ErrorBoundary, { area: 'Test', children: createElement(Fragile) }))));
     expect(host.querySelector('.rest')).not.toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('kaputt');
     broken = false;
