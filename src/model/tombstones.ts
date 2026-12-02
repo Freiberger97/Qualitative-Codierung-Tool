@@ -93,7 +93,7 @@ export function carryTombstones(prev: Project | null, next: Project, opts: { now
   const now = opts.now ?? Date.now();
   const before = next.deleted ?? {};
   let tombs = unionTombstones(prev?.deleted, before);
-  let revived: [TombCollection, string][] | null = null;
+  let revived: [TombCollection, string, number][] | null = null;
   if (prev) {
     for (const [coll] of TOMB_COLLECTIONS) {
       const a = (prev[coll] ?? {}) as Record<string, unknown>;
@@ -113,10 +113,11 @@ export function carryTombstones(prev: Project | null, next: Project, opts: { now
       for (const id of Object.keys(b)) {
         if (id in a) continue;
         const k = tombKey(coll, id);
-        if (tombs[k] === undefined) continue;
+        const marked = tombs[k];
+        if (marked === undefined) continue;
         if (tombs === before || tombs === prev.deleted) tombs = { ...tombs };
         delete tombs[k];
-        if (opts.revive) (revived ??= []).push([coll, id]);
+        if (opts.revive) (revived ??= []).push([coll, id, marked]);
       }
     }
   } else tombs = dropPresent(tombs, next);
@@ -124,11 +125,12 @@ export function carryTombstones(prev: Project | null, next: Project, opts: { now
   let out = next;
   if (tombs !== before && (Object.keys(tombs).length || next.deleted)) out = { ...out, deleted: tombs };
   if (revived) {
-    const iso = new Date(now).toISOString();
     const patch: Partial<Record<TombCollection, Record<string, unknown>>> = {};
-    for (const [coll, id] of revived) {
+    for (const [coll, id, marked] of revived) {
       const items = (patch[coll] ??= { ...(out[coll] as Record<string, unknown>) });
-      items[id] = { ...(items[id] as object), updatedAt: iso };
+      // nach der Löschmarke, auch wenn diese wegen einer vorgehenden Uhr in der Zukunft liegt –
+      // sonst gälte das Wiederherstellen bei den anderen als älter als das Löschen
+      items[id] = { ...(items[id] as object), updatedAt: new Date(Math.max(now, marked + 1)).toISOString() };
     }
     out = { ...out, ...(patch as Partial<Project>) };
   }
