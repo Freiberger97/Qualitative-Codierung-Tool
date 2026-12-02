@@ -2,9 +2,28 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/**
+ * Content-Security-Policy der ausgelieferten App: Skripte nur von hier und von Google (Anmeldung,
+ * Dateiauswahl für Drive), WebAssembly für sql.js, keine Plug-ins. Eingeschleuster Text – etwa aus
+ * einer präparierten Projektdatei – kann so kein Skript ausführen. Verbindungen (Nextcloud, KI-Dienst
+ * nach Wahl), Bilder, Medien und Stile bleiben offen. Nur im Build: der Entwicklungsserver braucht
+ * eingebettete Skripte.
+ */
+const CSP = [
+  "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://apis.google.com https://*.google.com https://*.gstatic.com https://*.googleapis.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'qualicode-csp',
+      apply: 'build',
+      transformIndexHtml: (html) => html.replace(/(<meta charset="UTF-8" \/>)/i, `$1\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+    },
     // Installierbar und offline nutzbar: alle Programmdateien (inkl. sql.js-WASM) werden vorab zwischengespeichert.
     VitePWA({
       registerType: 'prompt',
