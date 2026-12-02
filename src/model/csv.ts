@@ -31,29 +31,42 @@ export function toCsv(rows: (string | number)[][]): string {
   return '\uFEFF' + rows.map((r) => r.map((c) => csvCell(c, sep)).join(sep)).join('\r\n');
 }
 
-/** Trennzeichen eines Datensatzes erkennen: das häufigste von ; , Tab bis zum Zeilenende (außerhalb von Anführungszeichen) */
-function detectSeparator(text: string, from: number): string {
-  let semi = 0;
-  let comma = 0;
-  let tab = 0;
+/** Anzahl der möglichen Trennzeichen eines Datensatzes bis zum Zeilenende (außerhalb von Anführungszeichen) */
+function separatorCounts(text: string, from: number): Record<string, number> {
+  const n: Record<string, number> = { ';': 0, ',': 0, '\t': 0 };
   let quoted = false;
   for (let i = from; i < text.length; i++) {
     const ch = text[i];
     if (ch === '"') quoted = !quoted;
     else if (quoted) continue;
     else if (ch === '\n' || ch === '\r') break;
-    else if (ch === ';') semi++;
-    else if (ch === ',') comma++;
-    else if (ch === '\t') tab++;
+    else if (ch in n) n[ch]++;
   }
-  if (tab >= semi && tab >= comma && tab > 0) return '\t';
-  return comma > semi ? ',' : ';';
+  return n;
+}
+
+/** das häufigste von ; , Tab (bei Gleichstand Tab, dann Semikolon) */
+function mostFrequent(n: Record<string, number>): string {
+  if (n['\t'] >= n[';'] && n['\t'] >= n[','] && n['\t'] > 0) return '\t';
+  return n[','] > n[';'] ? ',' : ';';
+}
+
+/**
+ * Trennzeichen eines Datensatzes: das der Kopfzeile (`fileSep`), solange die Zeile es enthält.
+ * Deutsches Excel trennt mit „;“ und lässt Kommas in Zellen ungeschützt – „Pflege, Teilzeit,
+ * befristet“ darf deshalb nicht an den Kommas zerfallen. Nur eine Zeile ganz ohne dieses
+ * Zeichen (von Hand geschriebene Listen mit gemischten Trennzeichen) wird für sich erkannt.
+ */
+function lineSeparator(text: string, from: number, fileSep: string | null): string {
+  const n = separatorCounts(text, from);
+  if (fileSep && n[fileSep] > 0) return fileSep;
+  return n[';'] + n[','] + n['\t'] > 0 ? mostFrequent(n) : (fileSep ?? ';');
 }
 
 /**
  * CSV oder aus einer Tabellenkalkulation kopierte Zellen lesen. Das Trennzeichen
- * (Semikolon, Komma oder Tab) wird je Zeile erkannt; Anführungszeichen schützen
- * Trennzeichen und Zeilenumbrüche in Zellen. Leere Zeilen entfallen.
+ * (Semikolon, Komma oder Tab) wird an der ersten Zeile erkannt (siehe lineSeparator);
+ * Anführungszeichen schützen Trennzeichen und Zeilenumbrüche in Zellen. Leere Zeilen entfallen.
  */
 export function parseCsv(text: string, separator?: string): string[][] {
   const t = text.replace(/^\uFEFF/, '');
@@ -61,7 +74,8 @@ export function parseCsv(text: string, separator?: string): string[][] {
   let row: string[] = [];
   let cell = '';
   let quoted = false;
-  let sep = separator ?? detectSeparator(t, 0);
+  const fileSep = separator ?? mostFrequent(separatorCounts(t, 0));
+  let sep = fileSep;
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (quoted) {
@@ -80,7 +94,7 @@ export function parseCsv(text: string, separator?: string): string[][] {
       rows.push(row);
       row = [];
       cell = '';
-      if (!separator) sep = detectSeparator(t, i + 1);
+      if (!separator) sep = lineSeparator(t, i + 1, fileSep);
     } else cell += ch;
   }
   if (cell || row.length) rows.push([...row, cell]);
