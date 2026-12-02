@@ -4397,3 +4397,9 @@ button.seg-time-badge {
   gap: 8px;
   margin-top: 10px;
 }
+
+.autocode-warn {
+  display: block;
+  margin-top: 3px;
+  color: var(--danger);
+}

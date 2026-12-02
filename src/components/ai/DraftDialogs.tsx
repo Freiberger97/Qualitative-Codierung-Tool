@@ -124,15 +124,19 @@ export async function draftCaseSummary(docId: ID, codeId: ID): Promise<void> {
   }
   if (!text) return;
   const current = getSummary(useStore.getState().project!, docId, codeId).trim();
-  let mode: 'replace' | 'append' = 'replace';
-  if (current) {
-    const choice = await choiceDialog(t("Entwurf einfügen"), <p className="small ai-draft-preview">{text}</p>, [
-      { value: 'append', label: t("Anhängen"), description: t("Unter die bisherige Zusammenfassung setzen") },
-      { value: 'replace', label: t("Ersetzen"), description: t("Bisherige Zusammenfassung ersetzen (rückgängig machbar)"), danger: true },
-    ]);
-    if (!choice) return;
-    mode = choice;
-  }
+  // den Entwurf immer erst zeigen – auch in einer leeren Zelle wird nichts ungesehen eingefügt
+  const choice = await choiceDialog(
+    t("Entwurf einfügen"),
+    <p className="small ai-draft-preview">{text}</p>,
+    current
+      ? [
+          { value: 'append', label: t("Anhängen"), description: t("Unter die bisherige Zusammenfassung setzen") },
+          { value: 'replace', label: t("Ersetzen"), description: t("Bisherige Zusammenfassung ersetzen (rückgängig machbar)"), danger: true },
+        ]
+      : [{ value: 'replace', label: t("Einfügen"), description: t("Als Zusammenfassung übernehmen (rückgängig machbar)") }],
+  );
+  if (!choice) return;
+  const mode: 'replace' | 'append' = choice;
   A.setCaseSummary(docId, codeId, mode === 'append' ? `${current}\n\n${text}` : text);
   toast(t("KI-Entwurf eingefügt – bitte prüfen"), 'success', { undo: true });
 }

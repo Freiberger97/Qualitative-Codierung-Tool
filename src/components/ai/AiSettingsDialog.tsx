@@ -114,7 +114,8 @@ function AiSettingsBody({ close }: { close: () => void }) {
   const [baseUrl, setBaseUrl] = useState(DEFAULT_OPENAI_URL);
   const [model, setModel] = useState(DEFAULT_MODELS.openai);
   const [apiKey, setApiKey] = useState('');
-  const [rememberKey, setRememberKey] = useState(true);
+  // vertrauliche Projekte: der Schlüssel gilt zunächst nur für diese Sitzung (Häkchen setzen zum Merken)
+  const [rememberKey, setRememberKey] = useState(false);
   /** Dienst, für den der Schlüssel im Feld gilt */
   const [keyFor, setKeyFor] = useState('');
   const [keyCleared, setKeyCleared] = useState(false);

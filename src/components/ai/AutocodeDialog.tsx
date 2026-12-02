@@ -88,7 +88,8 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
     running.current = false;
     // nur gegen sichtbare Codierungen abgleichen: beim unabhängigen Codieren zählen fremde nicht
     const fresh = withoutExisting(viewProjectNow()!, codeId, found);
-    setProposals(fresh.map((p, k) => ({ ...p, key: `${p.docId}-${p.start}-${k}`, checked: true })));
+    // nicht gefundene Zitate: ganzer Absatz vorgeschlagen – erst nach Prüfung übernehmen
+    setProposals(fresh.map((p, k) => ({ ...p, key: `${p.docId}-${p.start}-${k}`, checked: !p.quoteNotFound })));
     setErrors(errs);
     setPhase('review');
   };
@@ -223,6 +224,9 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
                             <span className="muted small">{t("{0}, Abs. {1}", [doc?.name ?? '', p.paragraph])}</span>
                             <span className="autocode-text">{text.length > 500 ? `${text.slice(0, 500)} …` : text}</span>
                             {p.reason && <span className="autocode-reason small">{p.reason}</span>}
+                            {p.quoteNotFound && (
+                              <span className="autocode-warn small">{t("Das genannte Zitat steht nicht im Text – vorgeschlagen ist der ganze Absatz. Bitte prüfen.")}</span>
+                            )}
                           </span>
                         </label>
                       </li>

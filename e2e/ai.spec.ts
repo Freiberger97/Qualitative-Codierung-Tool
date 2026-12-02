@@ -97,6 +97,9 @@ test('KI-Assistenz mit eigenem Dienst: einrichten, Codes vorschlagen, Stellen pr
   await page.locator('.theme-grid tbody tr').nth(1).locator('td').nth(2).click();
   await expect(page.locator('.theme-summary textarea')).toHaveValue('');
   await page.locator('.theme-summary .link', { hasText: 'KI-Entwurf' }).click();
+  // der Entwurf wird erst gezeigt, dann eingefügt – auch in eine leere Zelle
+  await expect(page.locator('.modal .ai-draft-preview')).toContainText('fehlender Bewegung');
+  await page.locator('.modal button', { hasText: 'Einfügen' }).click();
   await expect(page.locator('.theme-summary textarea')).toHaveValue(/fehlender Bewegung \(Abs\. 7\)/);
 
   // Logbuch dokumentiert Freigabe und Vorcodierung

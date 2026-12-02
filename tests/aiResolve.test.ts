@@ -64,3 +64,20 @@ describe('KI-Codevorschlag mit mehrdeutigem Namen', () => {
     expect(d).toBeNull();
   });
 });
+
+describe('KI-Vorschlag mit nicht gefundenem Zitat', () => {
+  it('wird als ganzer Absatz vorgeschlagen und als solcher gekennzeichnet', () => {
+    const p = createEmptyProject('P');
+    const d = addDocument(p, 'Interview', 'B: Ich arbeite gern zu Hause.\nB: Aber manchmal fehlt mir das Team.');
+    const [chunk] = chunkDocument(p, d, false);
+    const res = resolveAutocode(d, chunk, {
+      matches: [
+        { paragraph: 1, quote: 'arbeite gern', reason: 'a' },
+        { paragraph: 2, quote: 'das steht nirgends', reason: 'b' },
+      ],
+    });
+    expect(res[0].quoteNotFound).toBeUndefined();
+    expect(res[1].quoteNotFound).toBe(true);
+    expect(d.text.slice(res[1].start, res[1].end)).toBe('Aber manchmal fehlt mir das Team.');
+  });
+});

@@ -197,6 +197,8 @@ export interface ProposedSegment {
   paragraph: number;
   /** vorgeschlagener Text – damit die Stelle wiedergefunden wird, falls sich das Dokument inzwischen geändert hat */
   text?: string;
+  /** das Modell nannte ein Zitat, das im Absatz nicht vorkommt – vorgeschlagen wird der ganze Absatz */
+  quoteNotFound?: boolean;
 }
 
 /** Wörtliches Zitat im Absatz finden – exakt, sonst ohne Rücksicht auf Leerraum und Groß-/Kleinschreibung */
@@ -258,6 +260,7 @@ export function resolveAutocode(doc: QDocument, chunk: Chunk, result: AutocodeRe
         end,
         reason: String(m.reason ?? '').trim(),
         paragraph: p.index + 1,
+        ...(m.quote && String(m.quote).trim() && !located ? { quoteNotFound: true } : {}),
       });
   }
   // doppelte oder überlappende Vorschläge zusammenfassen
@@ -265,8 +268,10 @@ export function resolveAutocode(doc: QDocument, chunk: Chunk, result: AutocodeRe
   const merged: ProposedSegment[] = [];
   for (const s of out) {
     const last = merged[merged.length - 1];
-    if (last && s.start < last.end) last.end = Math.max(last.end, s.end);
-    else merged.push({ ...s });
+    if (last && s.start < last.end) {
+      last.end = Math.max(last.end, s.end);
+      if (!s.quoteNotFound) delete last.quoteNotFound;
+    } else merged.push({ ...s });
   }
   for (const m of merged) m.text = doc.text.slice(m.start, m.end);
   return merged;
