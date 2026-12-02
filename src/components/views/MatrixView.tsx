@@ -3,7 +3,7 @@ import { Grid3x3, Download } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { codeDocumentMatrix } from '../../model/stats';
 import { allDocumentsOrdered, sortedGroups, sortedDocuments } from '../../model/projectOps';
-import { useStore, setRetrieval, setView, select } from '../../store/store';
+import { useStore, select, openRetrieval } from '../../store/store';
 import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
@@ -105,8 +105,7 @@ export function MatrixView() {
   };
 
   const openCell = (codeId: ID, docIds: ID[]) => {
-    setRetrieval({ codeIds: [codeId], includeSubcodes: includeSub, documentIds: docIds, text: '' });
-    setView('retrieval');
+    openRetrieval({ codeIds: [codeId], includeSubcodes: includeSub, documentIds: docIds });
   };
 
   return (

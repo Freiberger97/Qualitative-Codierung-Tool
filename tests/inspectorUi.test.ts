@@ -149,7 +149,7 @@ describe('Codieren bei ausgeblendeten eigenen Codierungen', () => {
     const { getCoderIdentity } = await import('../src/io/participant');
     const p = createSampleProject();
     openProject(p);
-    setCoderFilter([SAMPLE_CODER_A]);
+    setCoderFilter([SAMPLE_CODER_A.id]);
     const doc = Object.values(p.documents)[0];
     const code = Object.values(p.codes)[0];
     expect(A.applyCode(code.id, { documentId: doc.id, start: 0, end: 10 })).toBeTruthy();

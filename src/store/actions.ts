@@ -9,7 +9,7 @@ import { addSegment, adjustSegmentsForEdit, clipText, joinAnalysis, makeSegment,
 import type { OutlineNode, OutlineSource } from '../model/outline';
 import { setSummary } from '../model/summaries';
 import { reductionToCodes, type AnalysisField } from '../model/mayring';
-import { update, updateSetting, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setView, setRetrieval, revertLast, setCoderFilter } from './store';
+import { update, updateSetting, useStore, select, toast, pushRecentCode, setPending, toggleCollapsed, setRetrieval, openRetrieval, revertLast, setCoderFilter } from './store';
 import { choiceDialog, confirmDialog, promptDialog } from '../components/common/modal';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { frequencies } from './derived';
@@ -304,8 +304,7 @@ export function importOutline(nodes: OutlineNode[], parentId: ID | null) {
 }
 
 export function showCodeSegments(id: ID) {
-  setRetrieval({ codeIds: [id], includeSubcodes: true });
-  setView('retrieval');
+  openRetrieval({ codeIds: [id], includeSubcodes: true });
 }
 
 /** Liefert die Gliederung eines Teilbaums (für "Als Gliederung kopieren" / Export). */
@@ -651,10 +650,13 @@ export function addVariable(name: string) {
 }
 
 export function renameVariableTo(from: string, to: string): boolean {
+  // Bedingungen der Segmentliste mitnehmen (vor dem Umbenennen merken – danach gälten sie als verwaist)
+  const conditions = state().retrieval.variables;
   let ok = false;
   update(t("Variable „{0}“ umbenannt", [from]), (p) => {
     ok = renameVariable(p, from, to);
   });
+  if (ok && conditions.some((v) => v.name === from)) setRetrieval({ variables: conditions.map((v) => (v.name === from ? { ...v, name: to.trim() } : v)) });
   return ok;
 }
 
@@ -923,8 +925,7 @@ export async function mergeCodesInteractive(ids: ID[]) {
 }
 
 export function showCodesSegments(ids: ID[]) {
-  setRetrieval({ codeIds: ids.filter((id) => project().codes[id]), includeSubcodes: true });
-  setView('retrieval');
+  openRetrieval({ codeIds: ids.filter((id) => project().codes[id]), includeSubcodes: true });
 }
 
 export function setCodesColor(ids: ID[], color: string, includeDescendants = false) {

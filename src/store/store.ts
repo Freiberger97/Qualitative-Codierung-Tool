@@ -456,8 +456,10 @@ function sanitizeUi() {
   if (multi.length !== s.codeMulti.length) patch.codeMulti = multi.length > 1 || s.codeSelectMode ? multi : [];
   const rc = s.retrieval.codeIds.filter((id) => p.codes[id]);
   const rx = s.retrieval.excludeCodeIds.filter((id) => p.codes[id]);
-  if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length)
-    patch.retrieval = { ...s.retrieval, codeIds: rc, excludeCodeIds: rx };
+  // Bedingungen zu Variablen, die es nicht mehr gibt, würden stillschweigend nichts finden
+  const rv = s.retrieval.variables.filter((v) => p.variableNames.includes(v.name));
+  if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length || rv.length !== s.retrieval.variables.length)
+    patch.retrieval = { ...s.retrieval, codeIds: rc, excludeCodeIds: rx, variables: rv };
   if (Object.keys(patch).length) setState(patch);
 }
 
@@ -563,6 +565,15 @@ export function setCoderFilter(filter: ID[] | null) {
 
 export function setRetrieval(patch: Partial<RetrievalFilter>) {
   setState({ retrieval: { ...get().retrieval, ...patch } });
+}
+
+/**
+ * Segmentliste für eine neue Frage öffnen (aus Codebaum, Detailbereich, Matrix …): Alle übrigen
+ * Filter – Gewicht, Dokumente, NICHT-Codes, Variablen, Textsuche – beginnen neu. Sonst zeigte die
+ * Liste weniger Segmente als angekündigt, weil ein früherer Filter noch galt.
+ */
+export function openRetrieval(patch: Partial<RetrievalFilter>) {
+  setState({ retrieval: { ...initialUi.retrieval, ...patch }, view: 'retrieval' });
 }
 
 /** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. */
