@@ -204,7 +204,7 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
 - **Änderungsverlauf** (*Projektmenü → Änderungsverlauf …*): Wer hat wann was geändert, nach Tagen gruppiert, filterbar nach Person und durchsuchbar. Gleichartige Änderungen derselben Person innerhalb von zwei Minuten werden zusammengefasst; aufbewahrt werden die letzten 500 Einträge. Der Verlauf wird mit dem Team synchronisiert, sodass Sie auch die Änderungen der anderen sehen.
 - Automatische Speicherung im Browser sowie Sicherung als **Projektdatei** (`.qcproj`).
-- **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos und Variablen. Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner. Gewichte und Fallzusammenfassungen sieht der Standard nicht vor; sie bleiben in der `.qcproj`-Datei und lassen sich als Tabelle exportieren.
+- **REFI-QDA-Projekt** (`.qdpx`) importieren und exportieren, einschließlich Codes, Farben, Segmenten, Kommentaren, Memos, Variablen und Dokumentgruppen (als Quellen-Sets). Das ermöglicht den Austausch mit MAXQDA, ATLAS.ti, NVivo, f4analyse und QDA Miner. Gewichte, Fallzusammenfassungen, Paraphrasen/Reduktionen, Logbuch und Codierfortschritt sieht der Standard nicht vor; die Meldung nach dem Export nennt, was davon im Projekt vorkommt. Es bleibt in der `.qcproj`-Datei und lässt sich als Tabelle exportieren. Beim Import werden nur Projektbeschreibung und Texte entpackt – eingebettete Aufnahmen und PDFs anderer Programme werden übersprungen.
 
 ### Audio und Video (Transkripte mit Zeitmarken)
 

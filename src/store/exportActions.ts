@@ -50,9 +50,16 @@ export function exportCodedDocument(documentId: ID | null | undefined, format: '
 const refi = () => import('../io/refi');
 
 export async function exportProjectQdpx() {
-  const data = (await refi()).exportQdpx(project());
+  const { exportQdpx, qdpxLosses } = await refi();
+  const data = exportQdpx(project());
   downloadBlob(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${base()}.qdpx`);
-  toast(t("REFI-QDA-Projekt (.qdpx) exportiert"), 'success');
+  // wie beim Taguette-Export: sagen, was das Austauschformat nicht abbildet
+  const lost = qdpxLosses(project());
+  toast(
+    lost.length ? t("REFI-QDA-Projekt (.qdpx) exportiert. Nicht übertragbar: {0}.", [lost.join(', ')]) : t("REFI-QDA-Projekt (.qdpx) exportiert"),
+    'success',
+    { ms: lost.length ? 9000 : 2500 },
+  );
 }
 
 export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';

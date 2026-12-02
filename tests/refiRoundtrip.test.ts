@@ -52,3 +52,20 @@ describe('REFI-QDA-Rundreise', () => {
     expect(getPath(q.codes, memo.id, ' > ')).toBe('Arbeit > Stress');
   });
 });
+
+describe('REFI-QDA: Dokumentgruppen und Hinweis auf Nicht-Übertragbares', () => {
+  it('Gruppen werden als Sets exportiert und wieder eingelesen', async () => {
+    const { createSampleProject } = await import('../src/model/sample');
+    const { qdpxLosses } = await import('../src/io/refi');
+    const p = createSampleProject();
+    const groups = Object.values(p.documentGroups);
+    expect(groups.length).toBeGreaterThan(0);
+    const { project: q } = importQdpx(exportQdpx(p));
+    const byName = (proj: typeof p) =>
+      Object.fromEntries(Object.values(proj.documents).map((d) => [d.name, d.groupId ? proj.documentGroups[d.groupId].name : null]));
+    expect(byName(q)).toEqual(byName(p));
+    // was REFI nicht abbildet, wird benannt
+    const withWeight = { ...p, segments: { ...p.segments, [Object.keys(p.segments)[0]]: { ...Object.values(p.segments)[0], weight: 80 } } };
+    expect(qdpxLosses(withWeight)).toContain('Gewichtungen');
+  });
+});

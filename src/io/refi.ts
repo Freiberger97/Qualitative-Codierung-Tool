@@ -1,7 +1,7 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import type { ID, Project } from '../model/types';
 import { getChildren } from '../model/codeTree';
-import { createEmptyProject, addDocument, sanitizeProject } from '../model/projectOps';
+import { createEmptyProject, addDocument, addDocumentGroup, sanitizeProject } from '../model/projectOps';
 import { normalizeHex, nextRootColor } from '../model/colors';
 import { nowIso, uid } from '../model/ids';
 import { segmentAdder } from '../model/segments';
@@ -152,6 +152,19 @@ export function exportQdpx(project: Project): Uint8Array {
   const variables = project.variableNames.length
     ? `  <Variables>\n${project.variableNames.map((v) => `    <Variable guid="${guid(`var:${v}`)}" name="${esc(v)}" typeOfVariable="Text"/>\n`).join('')}  </Variables>\n`
     : '';
+  // Dokumentgruppen als REFI-Sets (Quellen-Sets in MAXQDA/ATLAS.ti/NVivo)
+  const sets = Object.values(project.documentGroups ?? {})
+    .sort((a, b) => a.order - b.order)
+    .map((g) => {
+      const members = docs.filter((d) => d.groupId === g.id);
+      if (!members.length) return '';
+      return (
+        `    <Set guid="${guid(`set:${g.id}`)}" name="${esc(g.name)}">\n` +
+        members.map((d) => `      <MemberSource targetGUID="${guid(d.id)}"/>\n`).join('') +
+        `    </Set>\n`
+      );
+    })
+    .join('');
 
   const xml =
     `<?xml version="1.0" encoding="utf-8"?>\n` +
@@ -163,6 +176,7 @@ export function exportQdpx(project: Project): Uint8Array {
     variables +
     (sources.length ? `  <Sources>\n${sources.join('')}  </Sources>\n` : '') +
     (notes.length ? `  <Notes>\n${notes.join('')}  </Notes>\n` : '') +
+    (sets ? `  <Sets>\n${sets}  </Sets>\n` : '') +
     (project.memo.trim() ? `  <Description>${esc(project.memo.trim())}</Description>\n` : '') +
     `</Project>\n`;
   files['project.qde'] = u8(xml);
@@ -245,6 +259,19 @@ export function importQdc(xml: string): QdcImport {
   return { project: p, count: map.size };
 }
 
+/** Was der REFI-QDA-Austausch nicht abbildet (für den Hinweis nach dem Export) */
+export function qdpxLosses(project: Project): string[] {
+  const lost: string[] = [];
+  const segs = Object.values(project.segments);
+  if (segs.some((s) => s.weight !== undefined)) lost.push(tr('Gewichtungen'));
+  if (segs.some((s) => s.paraphrase || s.generalization || s.reduction)) lost.push(tr('Paraphrasen, Generalisierungen und Reduktionen'));
+  if (Object.values(project.summaries ?? {}).some((s) => s.text.trim())) lost.push(tr('Fallzusammenfassungen (Themenmatrix)'));
+  if (Object.keys(project.logbook ?? {}).length) lost.push(tr('Projektlogbuch'));
+  if (Object.keys(project.progress ?? {}).length) lost.push(tr('Codierfortschritt („fertig codiert“)'));
+  if (Object.values(project.documents).some((d) => d.media || d.original)) lost.push(tr('verknüpfte Aufnahmen und Original-PDFs'));
+  return lost;
+}
+
 /** Importiert ein REFI-QDA-Projekt (.qdpx). Unterstützt Textquellen. */
 export function importQdpx(data: Uint8Array): { project: Project; warnings: string[] } {
   // Nur Projektbeschreibung und Textquellen entpacken: Projekte aus MAXQDA, ATLAS.ti oder NVivo
@@ -298,6 +325,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
     return key ? files[key] : undefined;
   };
 
+  const docByGuid = new Map<string, ID>();
   const sourcesEl = child(root, 'Sources');
   let skipped = 0;
   if (sourcesEl) {
@@ -322,6 +350,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       // Positionen beziehen sich auf den Originaltext → Zeilenumbrüche erst nach Umrechnung normalisieren
       const original = text;
       const d = addDocument(project, src.getAttribute('name') || 'Dokument', '');
+      docByGuid.set(src.getAttribute('guid') ?? '', d.id);
       const memo = children(src, 'NoteRef')
         .map((n) => notes.get(n.getAttribute('targetGUID') ?? '') ?? '')
         .filter(Boolean)
@@ -353,6 +382,16 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
     }
   }
   if (skipped) warnings.push(tr("{0} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.", [skipped]));
+  // Quellen-Sets → Dokumentgruppen (ein Dokument gehört zur ersten Gruppe, in der es vorkommt)
+  const setsEl = child(root, 'Sets');
+  for (const set of setsEl ? children(setsEl, 'Set') : []) {
+    const members = children(set, 'MemberSource')
+      .map((m) => docByGuid.get(m.getAttribute('targetGUID') ?? ''))
+      .filter((id): id is ID => !!id && !project.documents[id].groupId);
+    if (!members.length) continue;
+    const g = addDocumentGroup(project, set.getAttribute('name') || tr('Gruppe'));
+    for (const id of members) project.documents[id].groupId = g.id;
+  }
   const projDesc = textOf(child(root, 'Description'));
   if (projDesc) project.memo = projDesc;
   return { project: sanitizeProject(project), warnings };
