@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- dunkles Erscheinungsbild des Geräts: wie die Kopfleiste der App im Dunkelmodus -->
+    <color name="app_background">#191D23</color>
+</resources>

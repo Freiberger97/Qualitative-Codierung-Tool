@@ -33,6 +33,7 @@ import { withAlpha } from '../../model/colors';
 import { getDescendantIds } from '../../model/codeTree';
 import { wordCount } from '../../model/stats';
 import { allDocumentsOrdered } from '../../model/projectOps';
+import { isPhone } from '../layout/phone';
 import { useStore, setPending, select, openDocument, setGlobalPref, setCoderFilter, type HighlightMode } from '../../store/store';
 import { useProject, useViewProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
@@ -290,7 +291,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const fontSize = useStore((s) => s.fontSize);
   const hoverSegmentId = useStore((s) => s.hoverSegmentId);
   const focusTarget = useStore((s) => s.focusTarget);
-  const [showLabels, setShowLabels] = useState(() => loadUiPref('global', 'stripeLabels', true));
+  // Codenamen am Rand: auf dem Handy erst auf Wunsch – sie nähmen dem Text ein Drittel der Breite
+  const [showLabels, setShowLabels] = useState(() => loadUiPref('global', 'stripeLabels', !isPhone()));
   const [quickEnabled, setQuickEnabled] = useState(() => loadUiPref('global', 'quickCode', true));
   const contentRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);

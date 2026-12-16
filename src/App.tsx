@@ -13,6 +13,7 @@ import { startFolderService } from './store/folderService';
 import { startTabGuard } from './store/tabGuard';
 import { openElsewhere } from './io/projectLock';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
+import { startBackButton } from './native/backButton';
 import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
 import { t } from './i18n';
@@ -123,6 +124,8 @@ export function App() {
   useEffect(() => startTabGuard(), []);
   useEffect(() => startFolderService(), []);
   useEffect(() => startServiceWorker(), []);
+  // Android-App: Zurück-Taste schließt Dialoge und Schubladen
+  useEffect(() => startBackButton(), []);
   // Sobald ein Projekt offen ist: dauerhaften Speicher anfordern (Schutz vor automatischem Löschen)
   useEffect(() => {
     if (hasProject) requestPersistenceOnce();

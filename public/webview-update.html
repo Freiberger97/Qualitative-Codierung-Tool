@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QualiCode</title>
+    <style>
+      body { font-family: system-ui, Roboto, sans-serif; margin: 0; padding: 32px 24px; line-height: 1.5; color: #1b1f24; background: #fff; }
+      h1 { font-size: 20px; margin: 0 0 12px; }
+      p { margin: 0 0 12px; }
+      hr { border: 0; border-top: 1px solid #e1e4ea; margin: 24px 0; }
+      .version { color: #5b6472; font-size: 14px; }
+      @media (prefers-color-scheme: dark) { body { color: #e6e9ee; background: #191d23; } hr { border-color: #2c323b; } .version { color: #a3acba; } }
+    </style>
+  </head>
+  <body>
+    <!-- Android-App: erscheint, wenn die App nicht geladen werden kann – in aller Regel, weil die
+         System-WebView des Geräts zu alt ist (capacitor.config.ts: minWebViewVersion, errorPath). -->
+    <h1>QualiCode kann auf diesem Gerät nicht starten</h1>
+    <p>Meist ist die Systemkomponente „Android System WebView“ zu alt, mit der Apps ihre Oberfläche anzeigen. QualiCode braucht mindestens Version 107.</p>
+    <p>Bitte aktualisieren Sie „Android System WebView“ (und „Chrome“) über den App-Store Ihres Geräts und starten Sie QualiCode erneut. Ihre Projekte bleiben erhalten.</p>
+    <hr />
+    <h1>QualiCode cannot start on this device</h1>
+    <p>In most cases the system component “Android System WebView”, which apps use to display their interface, is too old. QualiCode needs at least version 107.</p>
+    <p>Please update “Android System WebView” (and “Chrome”) in your device’s app store and start QualiCode again. Your projects are kept.</p>
+    <p class="version" id="version"></p>
+    <script>
+      var m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (m) document.getElementById('version').textContent = 'Android System WebView: ' + m[1];
+    </script>
+  </body>
+</html>

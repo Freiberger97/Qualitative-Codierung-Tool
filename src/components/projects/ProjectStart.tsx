@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download, Languages } from 'lucide-react';
 import { switchLanguage } from '../../store/exportActions';
 import { installApp, useCanInstall } from '../../pwa';
+import { isNativeApp } from '../../native/platform';
 import type { ProjectMeta } from '../../model/types';
 import { listProjects, loadProject, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
@@ -101,11 +102,14 @@ export function ProjectStart() {
             <strong>{t("Beispielprojekt")}</strong>
             <span>{t("3 Interviews mit fertigem Kategoriensystem")}</span>
           </button>
-          <button className="start-card" onClick={() => void openFromFolderInteractive()}>
-            <FolderSync size={22} />
-            <strong>{t("Gemeinsamer Ordner")}</strong>
-            <span>{t("Projekt aus einem gemeinsamen Ordner öffnen")}</span>
-          </button>
+          {/* Android-App: Die WebView kann keine Ordner öffnen – dort geht der Austausch über Projektdateien */}
+          {!isNativeApp() && (
+            <button className="start-card" onClick={() => void openFromFolderInteractive()}>
+              <FolderSync size={22} />
+              <strong>{t("Gemeinsamer Ordner")}</strong>
+              <span>{t("Projekt aus einem gemeinsamen Ordner öffnen")}</span>
+            </button>
+          )}
           <button className="start-card" onClick={importFile}>
             <FolderOpen size={22} />
             <strong>{t("Datei öffnen")}</strong>

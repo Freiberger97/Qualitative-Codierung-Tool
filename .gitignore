@@ -11,3 +11,6 @@ tsconfig.tsbuildinfo
 blob-report
 scripts/i18n-missing.json
 .claude/worktrees/
+
+# Probelauf der Android-App (scripts/android-smoke.mjs)
+android-smoke

@@ -1,0 +1,149 @@
+name: Android
+
+# Baut die Android-App (APK) und probiert sie in einem Emulator aus (Start, Speichern nach
+# „Dokumente/QualiCode“, Teilen, Sicherungsdatei, Zurück-Taste, Dateiauswahl – scripts/android-smoke.mjs).
+#
+# Ergebnis unter „Artifacts“ des Laufs:
+# - qualicode-android: die Entwicklungsfassung (…-debug.apk; sofort installierbar, aber bei jedem Lauf mit
+#   einem anderen Testschlüssel signiert) und – wenn ein Signaturschlüssel hinterlegt ist – die
+#   Freigabefassung (…-release.apk). Schlüssel hinterlegen: README, Abschnitt „Android-App“.
+# - android-probelauf-…: Bildschirmfotos und Geräteprotokolle des Probelaufs.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: APK bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Web-App bauen und ins Android-Projekt übernehmen
+        run: npm run android:sync
+      - name: Signaturschlüssel bereitstellen (falls hinterlegt)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/qualicode-release.jks"
+            echo "QUALICODE_KEYSTORE_FILE=$RUNNER_TEMP/qualicode-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "Kein Signaturschlüssel hinterlegt – die Freigabefassung bleibt unsigniert und wird nur für den Probelauf verwendet."
+          fi
+      - name: APK bauen
+        working-directory: android
+        env:
+          QUALICODE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          QUALICODE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'qualicode' }}
+          QUALICODE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+      - name: Berechtigungen prüfen
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in android/app/build/outputs/apk/*/*.apk; do
+            echo "== $apk"
+            "$BT/aapt2" dump permissions "$apk"
+            if "$BT/aapt2" dump permissions "$apk" | grep -q "android.permission.INTERNET"; then
+              echo "::error::Die App darf keine Internet-Berechtigung anfordern ($apk)"
+              exit 1
+            fi
+          done
+      - name: APK bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualicode-android
+          path: |
+            android/app/build/outputs/apk/debug/*-debug.apk
+            android/app/build/outputs/apk/release/*-release.apk
+          retention-days: 30
+      - name: APKs für den Probelauf
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-probelauf
+          path: android/app/build/outputs/apk/*/*.apk
+          retention-days: 1
+
+  smoke:
+    name: Probelauf (Android ${{ matrix.android }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Android 13 bringt im Emulator eine zu alte System-WebView mit: dort muss der Hinweis erscheinen
+          - { api: 33, android: 13 }
+          - { api: 34, android: 14 }
+          - { api: 36, android: 16 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-probelauf
+          path: apk
+      - name: APKs für den Probelauf vorbereiten
+        run: |
+          set -e
+          DEBUG=$(ls apk/debug/*-debug.apk)
+          RELEASE=$(ls apk/release/*-release.apk 2>/dev/null || true)
+          if [ -z "$RELEASE" ]; then
+            # ohne hinterlegten Schlüssel: nur für diesen Probelauf mit einem Wegwerfschlüssel signieren
+            keytool -genkeypair -keystore "$RUNNER_TEMP/probelauf.jks" -storepass probelauf -keypass probelauf -alias probelauf \
+              -keyalg RSA -keysize 2048 -validity 2 -dname "CN=QualiCode Probelauf"
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            RELEASE="$RUNNER_TEMP/release-probelauf.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/probelauf.jks" --ks-pass pass:probelauf --out "$RELEASE" apk/release/*-release-unsigned.apk
+          fi
+          echo "DEBUG_APK=$DEBUG" >> "$GITHUB_ENV"
+          echo "RELEASE_APK=$RELEASE" >> "$GITHUB_ENV"
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick)
+      - name: Hardware-Beschleunigung für den Emulator freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: App im Emulator ausprobieren
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SMOKE_LOG_SHOTS: '1'
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node scripts/android-smoke.mjs "$DEBUG_APK" "$RELEASE_APK"
+      - name: Bildschirmfotos und Protokolle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-probelauf-${{ matrix.api }}
+          path: android-smoke
+          retention-days: 14
+          if-no-files-found: ignore

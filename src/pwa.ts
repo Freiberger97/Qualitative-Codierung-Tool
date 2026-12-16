@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useStore, toast } from './store/store';
 import { saveProject } from './io/persistence';
 import { t } from './i18n';
+import { isNativeApp } from './native/platform';
 
 /**
  * Installierbare App (PWA): Service Worker registrieren, Updates anbieten,
@@ -16,7 +17,8 @@ export async function flushCurrentProject() {
 }
 
 export function startServiceWorker() {
-  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
+  // Android-App: alle Dateien liegen im Paket, aktualisiert wird mit der App – kein Service Worker
+  if (import.meta.env.DEV || isNativeApp() || !('serviceWorker' in navigator)) return;
   void import('virtual:pwa-register').then(({ registerSW }) => {
     const updateSW = registerSW({
       onNeedRefresh() {

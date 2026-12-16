@@ -1,3 +1,4 @@
+import { isNativeApp } from '../../native/platform';
 import { useEffect, useState } from 'react';
 import { HardDrive, History, RotateCcw, Copy, FileDown, Link2, Unlink, Play, Save, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
@@ -67,10 +68,11 @@ function BackupBody({ close }: { close: () => void }) {
   const [usage, setUsage] = useState<string>('');
   const [persist, setPersist] = useState<PersistState | null>(null);
   const [, tick] = useState(0);
+  const native = isNativeApp();
 
   useEffect(() => {
     void listBackups(project.id).then(setList);
-    void storageEstimate().then((e) => e && setUsage(tr("{0} von {1} Browserspeicher belegt", [fmtBytes(e.usage), fmtBytes(e.quota)])));
+    void storageEstimate().then((e) => e && setUsage(isNativeApp() ? tr("{0} von {1} App-Speicher belegt", [fmtBytes(e.usage), fmtBytes(e.quota)]) : tr("{0} von {1} Browserspeicher belegt", [fmtBytes(e.usage), fmtBytes(e.quota)])));
     void persistState().then(setPersist);
   }, [project.id, st.revision]);
   useEffect(() => {
@@ -87,7 +89,7 @@ function BackupBody({ close }: { close: () => void }) {
           <div className="backup-row">
             <History size={18} className="accent" />
             <div>
-              <strong>{tr("Sicherungspunkte im Browser")}</strong>
+              <strong>{native ? tr("Sicherungspunkte in der App") : tr("Sicherungspunkte im Browser")}</strong>
               <span className="muted small">
                 {tr("Bei Änderungen automatisch alle")}{' '}
                 <select value={st.intervalMin} onChange={(e) => setBackupInterval(Number(e.target.value))} aria-label={tr("Intervall")}>
@@ -113,7 +115,11 @@ function BackupBody({ close }: { close: () => void }) {
                 </span>
               )}
               {st.fileStatus === 'none' && (
-                <span className="muted small">{tr("Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.")}</span>
+                <span className="muted small">
+                  {native
+                    ? tr("Eine .qcproj-Datei im Ordner „Dokumente/QualiCode“, die automatisch aktualisiert wird. Sie bleibt erhalten, auch wenn die App deinstalliert wird.")
+                    : tr("Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.")}
+                </span>
               )}
               {st.fileStatus === 'ok' && (
                 <span className="muted small">
@@ -127,7 +133,7 @@ function BackupBody({ close }: { close: () => void }) {
             </div>
             {st.fileStatus === 'none' && (
               <button className="small primary" onClick={() => void linkBackupFile()}>
-                <Link2 size={14} /> {tr("Datei wählen …")}
+                <Link2 size={14} /> {native ? tr("Einschalten") : tr("Datei wählen …")}
               </button>
             )}
             {st.fileStatus === 'needs-permission' && (
@@ -237,12 +243,21 @@ function BackupBody({ close }: { close: () => void }) {
             })}
           </div>
         )}
-        {persist === 'persisted' && (
+        {native && (
+          <div className="persist-state warn small">
+            <ShieldAlert size={15} />
+            <div>
+              <strong>{tr("Projekte liegen im Speicher der App.")}</strong>{' '}
+              {tr("Wird die App deinstalliert oder werden ihre Daten in den Android-Einstellungen gelöscht, gehen Projekte und Sicherungspunkte verloren. Schalten Sie deshalb die Sicherungsdatei ein oder sichern Sie regelmäßig eine Projektdatei – beides landet im Ordner „Dokumente/QualiCode“.")}
+            </div>
+          </div>
+        )}
+        {!native && persist === 'persisted' && (
           <p className="persist-state ok small">
             <ShieldCheck size={14} /> {tr("Browserspeicher ist dauerhaft geschützt – der Browser löscht diese Daten nicht von sich aus.")}
           </p>
         )}
-        {persist === 'not-persisted' && (
+        {!native && persist === 'not-persisted' && (
           <div className="persist-state warn small">
             <ShieldAlert size={15} />
             <div>

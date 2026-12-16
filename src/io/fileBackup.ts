@@ -3,6 +3,7 @@ import type { ID, Project } from '../model/types';
 import { serializeProject } from './projectFile';
 import { sealForProject } from './secure';
 import { safeFilename } from './download';
+import { isNativeApp } from '../native/platform';
 import { t } from '../i18n';
 
 /**
@@ -10,6 +11,10 @@ import { t } from '../i18n';
  * Edge, Opera …). Die Datei wird einmal ausgewählt; danach kann sie ohne
  * Rückfrage überschrieben werden, solange die Berechtigung besteht. Nach einem
  * Neustart des Browsers muss die Berechtigung einmal per Klick bestätigt werden.
+ *
+ * In der Android-App gibt es diese Schnittstelle nicht. Dort liegt die Sicherungsdatei ohne
+ * Auswahldialog im Ordner „Dokumente/QualiCode“ – außerhalb des App-Speichers, sie übersteht
+ * also auch das Deinstallieren der App.
  */
 
 type PermissionMode = { mode: 'readwrite' };
@@ -35,7 +40,35 @@ let store: ReturnType<typeof createStore> | null = null;
 const handles = () => (store ??= createStore('qualicode-file-handles', 'handles'));
 
 export function fileBackupSupported(): boolean {
-  return typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function';
+  return isNativeApp() || (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function');
+}
+
+/** Android-App: gespeichert wird statt eines Browser-Handles nur der Dateiname in „Dokumente/QualiCode“ */
+interface NativeFileRef {
+  native: true;
+  name: string;
+}
+
+const isNativeRef = (v: unknown): v is NativeFileRef => !!v && (v as NativeFileRef).native === true && typeof (v as NativeFileRef).name === 'string';
+
+/** Verhält sich wie ein Datei-Handle des Browsers, schreibt aber über die Android-Seite. */
+function nativeHandle(name: string): FileHandle {
+  return {
+    name,
+    kind: 'file',
+    async createWritable() {
+      const parts: (Blob | string)[] = [];
+      return {
+        async write(data) {
+          parts.push(data);
+        },
+        async close() {
+          const { overwriteInDocuments } = await import('../native/saveFile');
+          await overwriteInDocuments(name, new Blob(parts));
+        },
+      };
+    },
+  };
 }
 
 export interface LinkedFile {
@@ -100,15 +133,26 @@ async function guardedGet<T>(key: string, message: string): Promise<T | null> {
 
 export async function getLinkedFile(projectId: ID): Promise<LinkedFile | null> {
   if (!fileBackupSupported()) return null;
-  const handle = await guardedGet<FileHandle>(
+  const stored = await guardedGet<FileHandle | NativeFileRef>(
     projectId,
     'Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen.',
   );
-  return handle ? { handle, name: handle.name } : null;
+  if (!stored) return null;
+  const handle = isNativeRef(stored) ? nativeHandle(stored.name) : stored;
+  return { handle, name: handle.name };
 }
 
 /** Fragt nach einem Speicherort und verknüpft ihn mit dem Projekt. Muss aus einem Klick heraus aufgerufen werden. */
 export async function linkFile(project: Project): Promise<LinkedFile | null> {
+  if (isNativeApp()) {
+    // Datei gleich anlegen: Der Name steht damit fest (Vorhandenes wird nicht überschrieben),
+    // und ein fehlender Schreibzugriff zeigt sich sofort statt erst bei der nächsten Sicherung.
+    const { saveToDocuments } = await import('../native/saveFile');
+    const content = await sealForProject(project, serializeProject(project));
+    const saved = await saveToDocuments(new Blob([content], { type: 'application/json' }), `${safeFilename(project.name)}.qcproj`);
+    await set(project.id, { native: true, name: saved.name } satisfies NativeFileRef, handles());
+    return { handle: nativeHandle(saved.name), name: saved.name };
+  }
   if (!window.showSaveFilePicker) return null;
   try {
     const handle = await window.showSaveFilePicker({

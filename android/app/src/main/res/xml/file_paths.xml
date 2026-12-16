@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orte, aus denen die App Dateien zum Teilen freigeben darf: nur ihr Exportordner „Dokumente/QualiCode“ -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="exports" path="Documents/QualiCode/" />
+</paths>

@@ -4275,3 +4275,103 @@ button.seg-time-badge {
   margin-top: 3px;
   color: var(--danger);
 }
+
+/* ---------------- Handy (schmale Bildschirme) ---------------- */
+/* Seitenleiste als Schublade (siehe components/layout/phone.ts), Kopfleiste zweizeilig */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgba(15, 20, 30, 0.42);
+  animation: fade 0.12s ease-out;
+}
+.sidebar-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(340px, 88vw);
+  z-index: 59;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  border-right: 1px solid var(--border);
+}
+@media (max-width: 700px) {
+  /* Zeile 1: Projekt und Werkzeuge, Zeile 2: Ansichten (seitlich wischbar) */
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0 4px;
+    padding: 0 4px;
+  }
+  .topbar-left {
+    flex: 1 1 0;
+    gap: 2px;
+    height: 46px;
+  }
+  .topbar-right {
+    height: 46px;
+  }
+  .brand {
+    padding: 5px 4px;
+  }
+  .project-name {
+    max-width: none;
+  }
+  .view-tabs {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: flex-start;
+    padding: 0 2px 4px;
+    border-top: 1px solid var(--border);
+    padding-top: 4px;
+  }
+  .inspector-drawer {
+    top: 0;
+    width: min(400px, 94vw);
+  }
+  /* Text über die ganze Breite: kein „Blatt“ mit Rand */
+  .viewer-content {
+    margin: 0 0 80px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
+  .stripe-margin {
+    border-radius: 0;
+  }
+  .doc-text {
+    padding: 14px 8px 40px 0;
+  }
+  .para {
+    gap: 6px;
+  }
+  .pnum {
+    width: 26px;
+    min-width: 26px !important;
+  }
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+  .toasts {
+    left: 10px;
+    right: 10px;
+    transform: none;
+    align-items: center;
+  }
+  /* Segmentliste: Auswahl der Codes über statt neben den Treffern */
+  .split-view {
+    flex-direction: column;
+  }
+  .filter-pane {
+    width: auto;
+    max-height: 42%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Farbe hinter der Oberfläche und unter Status- und Navigationsleiste: wie die Kopfleiste der App (CSS: panel) -->
+    <color name="app_background">#FFFFFF</color>
+    <!-- Startbild: Markenfarbe wie das App-Symbol -->
+    <color name="splash_background">#3D5A80</color>
+</resources>

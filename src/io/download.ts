@@ -1,7 +1,16 @@
 import { t } from '../i18n';
+import { isNativeApp } from '../native/platform';
 
-/** Löst einen Datei-Download im Browser aus. */
+/**
+ * Speichert eine Datei beim Nutzer: im Browser als Download, in der Android-App im Ordner
+ * „Dokumente/QualiCode“ (mit Angebot zum Teilen).
+ */
 export function downloadBlob(blob: Blob, filename: string) {
+  if (isNativeApp()) {
+    // erst bei Bedarf laden: Im Browser wird dieser Teil nie gebraucht
+    void import('../native/saveNotice').then((m) => m.saveWithNotice(blob, filename));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -43,18 +52,31 @@ export function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Öffnet einen Dateiauswahldialog. */
+/**
+ * Dateitypen für die Dateiauswahl. Die Android-App reicht nur Typen durch, die das System kennt –
+ * eigene Endungen wie „.qcproj“ wären dort nicht wählbar (oder die Auswahl öffnete sich gar nicht).
+ * Sobald eine Endung dabei ist, zeigt die App deshalb alle Dateien; geprüft wird nach der Auswahl.
+ */
+export function acceptFor(accept: string, native = isNativeApp()): string {
+  if (!native) return accept;
+  return accept.split(',').some((part) => part.trim().startsWith('.')) ? '' : accept;
+}
+
+/** Öffnet einen Dateiauswahldialog. Abbruch ergibt eine leere Liste. */
 export function pickFiles(accept: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = accept;
+    const types = acceptFor(accept);
+    if (types) input.accept = types;
     input.multiple = multiple;
     input.style.display = 'none';
-    input.onchange = () => {
-      resolve(Array.from(input.files ?? []));
+    const done = (files: File[]) => {
       input.remove();
+      resolve(files);
     };
+    input.onchange = () => done(Array.from(input.files ?? []));
+    input.addEventListener('cancel', () => done([]));
     document.body.appendChild(input);
     input.click();
   });

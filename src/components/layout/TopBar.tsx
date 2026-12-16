@@ -1,6 +1,7 @@
 import {
   Undo2,
   Redo2,
+  PanelLeft,
   PanelRightClose,
   PanelRightOpen,
   ChevronDown,
@@ -42,6 +43,8 @@ import {
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
+import { setSidebarDrawer, usePhoneLayout, useSidebarDrawer } from './phone';
+import { isNativeApp } from '../../native/platform';
 import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
 import { showSpeakersDialog } from '../tools/SpeakersDialog';
@@ -150,6 +153,7 @@ function FolderIndicator() {
 function CollabIndicator() {
   const folderLinked = useFolder((s) => s.linked);
   if (folderLinked) return <FolderIndicator />;
+  if (isNativeApp()) return null;
   return (
     <button className="icon-btn muted" title={tr("Zusammenarbeiten über einen gemeinsamen Ordner")} aria-label={tr("Zusammenarbeiten")} onClick={showFolderDialog}>
       <Users size={16} />
@@ -261,7 +265,8 @@ export function projectMenuItems(): MenuItem[] {
     { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
     { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
     { label: tr("Dokumentvariablen (Tabelle) …"), icon: <TableProperties size={15} />, onClick: showVariablesDialog },
-    { label: tr("Gemeinsamer Ordner …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
+    // Android-App: kein Ordnerzugriff in der WebView
+    ...(isNativeApp() ? [] : [{ label: tr("Gemeinsamer Ordner …"), icon: <FolderSync size={15} />, onClick: showFolderDialog }]),
     {
       label: tr("Aktuelles Dokument mit Codierungen exportieren (Word)"),
       icon: <FileDown size={15} />,
@@ -300,13 +305,26 @@ export function TopBar() {
   const future = useStore((s) => s.future);
   const inspectorOpen = useStore((s) => s.inspectorOpen);
   const coderFilter = useStore((s) => s.coderFilter);
-  const { navRef, compact } = useCompactTabs([view, coderFilter, name]);
+  const phone = usePhoneLayout();
+  const sidebarOpen = useSidebarDrawer((st) => st.open);
+  const { navRef, compact } = useCompactTabs([view, coderFilter, name, phone]);
 
   const projectMenu = (el: HTMLElement) => openMenuAt(el, projectMenuItems());
 
   return (
     <header className="topbar">
       <div className="topbar-left">
+        {phone && (
+          <button
+            className={`icon-btn ${sidebarOpen ? 'toggled' : ''}`}
+            onClick={() => setSidebarDrawer(!sidebarOpen)}
+            title={tr("Dokumente und Codes")}
+            aria-label={tr("Dokumente und Codes")}
+            aria-expanded={sidebarOpen}
+          >
+            <PanelLeft size={18} />
+          </button>
+        )}
         <button className="brand" onClick={(e) => projectMenu(e.currentTarget)} title={tr("Projektmenü")}>
           <img src="./favicon.svg" alt="" width={22} height={22} />
           <span className="project-name">{name}</span>
