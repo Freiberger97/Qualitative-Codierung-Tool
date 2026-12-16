@@ -9,6 +9,8 @@ const fs = vi.hoisted(() => ({
   files: new Map<string, Uint8Array>(),
   /** Pfade, die es gibt, die die App aber nicht sieht (fremde Dateien, Android 11+) */
   foreign: new Set<string>(),
+  /** Fehlercode, mit dem Android das Schreiben über eine fremde Datei ablehnt */
+  foreignCode: 'OS-PLUG-FILE-0013',
   denied: false,
   calls: [] as string[],
   shared: [] as string[],
@@ -29,7 +31,7 @@ vi.mock('@capacitor/filesystem', () => ({
     writeFile: async ({ path, data, recursive }: { path: string; data: string; recursive?: boolean }) => {
       fs.calls.push(`write ${path}`);
       if (fs.denied) throw fail('OS-PLUG-FILE-0007', 'denied');
-      if (fs.foreign.has(path)) throw fail('OS-PLUG-FILE-0013', 'open failed: EEXIST (File exists)');
+      if (fs.foreign.has(path)) throw fail(fs.foreignCode, 'open failed: EEXIST (File exists)');
       if (!recursive) throw fail('OS-PLUG-FILE-0011', 'missing parent');
       fs.files.set(path, decode(data));
       return { uri: `file:///storage/emulated/0/Documents/${path}` };
@@ -60,6 +62,7 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   fs.files.clear();
   fs.foreign.clear();
+  fs.foreignCode = 'OS-PLUG-FILE-0013';
   fs.calls.length = 0;
   fs.shared.length = 0;
   fs.denied = false;
@@ -98,6 +101,14 @@ describe('Android: Speichern in „Dokumente/QualiCode“', () => {
   it('weicht auf einen eindeutigen Namen aus, wenn dort eine fremde (unsichtbare) Datei liegt', async () => {
     // Android 11+: Datei einer früheren Installation – für die App unsichtbar, aber nicht überschreibbar
     fs.foreign.add('QualiCode/Projekt.qcproj');
+    const saved = await saveToDocuments(new Blob(['neu']), 'Projekt.qcproj');
+    expect(saved.name).toMatch(/^Projekt_\d+\.qcproj$/);
+    expect(text(`QualiCode/${saved.name}`)).toBe('neu');
+  });
+
+  it('fremde Datei, die Android als „Zugriff verweigert“ meldet: ebenfalls neuer Name statt Berechtigungsfehler', async () => {
+    fs.foreign.add('QualiCode/Projekt.qcproj');
+    fs.foreignCode = 'OS-PLUG-FILE-0007';
     const saved = await saveToDocuments(new Blob(['neu']), 'Projekt.qcproj');
     expect(saved.name).toMatch(/^Projekt_\d+\.qcproj$/);
     expect(text(`QualiCode/${saved.name}`)).toBe('neu');

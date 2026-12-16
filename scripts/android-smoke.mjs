@@ -4,11 +4,17 @@
  *
  *   node scripts/android-smoke.mjs <debug.apk> [<release.apk>]
  *
- * Die Entwicklungsfassung (debug) wird über die Entwicklerwerkzeuge der WebView ferngesteuert. Geprüft
- * wird, was es nur in der App gibt: Start ohne Internet-Berechtigung, Speichern nach
- * „Dokumente/QualiCode“, Teilen, Sicherungsdatei, Zurück-Taste, Dateiauswahl, Neustart.
- * Die Freigabefassung (release) lässt keine Fernsteuerung zu; sie wird installiert, gestartet und
- * über die Bedienhilfen-Sicht von Android geprüft.
+ * Die App wird über die Entwicklerwerkzeuge der WebView ferngesteuert; was außerhalb der WebView liegt
+ * (Teilen, Dateiauswahl, Tastatur, Zurück-Taste, echte Berührungen), läuft über adb. Geprüft wird, was es
+ * nur in der App gibt: Start ohne Internet-Berechtigung, Speichern nach „Dokumente/QualiCode“, Teilen,
+ * Sicherungsdatei, Markieren mit dem Finger, Bildschirmtastatur, Zurück-Taste, Dateiauswahl, Neustart.
+ *
+ * Erst läuft die Entwicklungsfassung (debug), dann die Freigabefassung (release) – ohne den Ordner
+ * „Dokumente/QualiCode“ zu leeren: Für Android ist das eine andere App, die Dateien der ersten darf sie
+ * weder lesen noch überschreiben. So sieht es auch nach einer Neuinstallation auf einem echten Gerät aus.
+ * Die Freigabefassung lässt sich nur auf Emulatoren mit Entwickler-Android fernsteuern (dort erlaubt das
+ * jede WebView); sonst wird sie gestartet und über die Bedienhilfen-Sicht von Android geprüft.
+ *
  * Bildschirmfotos und Geräteprotokolle landen in android-smoke/.
  */
 import { execFileSync } from 'node:child_process';
@@ -83,8 +89,21 @@ function uiNodes() {
   return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
     const attr = (k) => unescape(new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '');
     const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n);
-    return { text: attr('text'), desc: attr('content-desc'), x: b ? (+b[1] + +b[3]) / 2 : 0, y: b ? (+b[2] + +b[4]) / 2 : 0 };
+    return { text: attr('text'), desc: attr('content-desc'), cls: attr('class'), left: b ? +b[1] : 0, top: b ? +b[2] : 0, x: b ? (+b[1] + +b[3]) / 2 : 0, y: b ? (+b[2] + +b[4]) / 2 : 0 };
   });
+}
+/**
+ * Bildschirmpunkt (in Pixeln) eines Elements der Seite – für echte Berührungen über adb.
+ * `fx`/`fy`: Lage im Element (0 = links/oben, 1 = rechts/unten).
+ */
+async function screenPoint(locator, fx = 0.5, fy = 0.5) {
+  const r = await locator.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return { x: b.left, y: b.top, w: b.width, h: b.height, dpr: devicePixelRatio };
+  });
+  const webview = uiNodes().find((n) => n.cls === 'android.webkit.WebView');
+  if (!webview) throw new Error('WebView in der Bedienhilfen-Sicht nicht gefunden');
+  return { x: Math.round(webview.left + (r.x + r.w * fx) * r.dpr), y: Math.round(webview.top + (r.y + r.h * fy) * r.dpr) };
 }
 const matching = (re) => uiNodes().filter((n) => re.test(n.text) || re.test(n.desc));
 const findNode = (re) => matching(re)[0];
@@ -105,8 +124,6 @@ async function tapText(re, ms = 10_000, last = false) {
 }
 
 // ---------- Ergebnis ----------
-/** System-WebView des Geräts ist älter als die Mindestfassung: Dann muss statt der App ein Hinweis erscheinen */
-let outdated = false;
 let failed = 0;
 const ok = (text) => console.log(`  ✓ ${text}`);
 const note = (text) => console.log(`  · ${text}`);
@@ -146,14 +163,15 @@ function install(apk) {
   check(!/android\.permission\.INTERNET\b/.test(info), 'App fordert keine Internet-Berechtigung an');
   return info;
 }
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const devtoolsOpen = () => {
+  const pid = sh(`pidof ${PKG}`);
+  return pid !== '' && sh('cat /proc/net/unix').includes(`webview_devtools_remote_${pid}`);
+};
 
-// ---------- Entwicklungsfassung: ferngesteuert ----------
-async function debugFlow() {
-  console.log(`\n== Entwicklungsfassung: ${debugApk}`);
-  sh(`rm -rf ${DOCS}`);
-  install(debugApk);
-  sh(`am start -W -n ${ACTIVITY}`);
-
+// ---------- voller Durchlauf, ferngesteuert ----------
+async function remoteFlow(release) {
+  const tag = release ? 'release-' : '';
   const [device] = await android.devices();
   if (!device) throw new Error('kein Gerät über adb erreichbar');
   // In der Entwicklungsfassung schreibt Capacitor jede abgelehnte Anfrage als Fehler in die Konsole – auch
@@ -177,12 +195,11 @@ async function debugFlow() {
 
   if (chrome < 107) {
     // zu alte WebView: statt einer leeren Seite muss der Hinweis erscheinen (capacitor.config.ts)
-    outdated = true;
     await part('Hinweis bei veralteter WebView', async () => {
       await page.waitForURL(/webview-update\.html/);
       check(/nicht starten/.test((await page.locator('h1').first().textContent()) ?? ''), 'veraltete WebView: Hinweisseite statt leerer Seite');
       check(((await page.locator('#version').textContent()) ?? '').includes(String(chrome)), 'Hinweis nennt die installierte Fassung');
-      shot('webview-veraltet');
+      shot(`${tag}webview-veraltet`);
     });
     await device.close();
     return;
@@ -203,6 +220,11 @@ async function debugFlow() {
     if (!inFront()) sh(`am start -n ${ACTIVITY}`);
     for (let i = 0; i < 3; i++) await page.keyboard.press('Escape').catch(() => {});
   };
+  /** Wartet auf eine Datei, die es vorher noch nicht gab */
+  const newFile = (before, what, ext = '') => until(() => files().find((f) => !before.includes(f) && f.endsWith(ext)), what);
+  // Dateien des vorigen Durchlaufs: Für diese Installation sind es fremde Dateien, sie müssen unberührt bleiben
+  const foreign = Object.fromEntries(files().map((f) => [f, md5(f)]));
+  if (Object.keys(foreign).length) note(`im Ordner liegen ${Object.keys(foreign).length} Dateien einer früheren Installation`);
   let projectName = '';
   let exported = '';
 
@@ -222,7 +244,7 @@ async function debugFlow() {
     const workers = await page.evaluate(async () => (navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0));
     check(workers === 0, 'kein Service Worker in der App');
     check((await page.locator('.start-card', { hasText: L('Gemeinsamer Ordner') }).count()) === 0, 'Startseite ohne „Gemeinsamer Ordner“');
-    shot('start');
+    shot(`${tag}start`);
   }, recover);
 
   await part('Beispielprojekt', async () => {
@@ -231,20 +253,20 @@ async function debugFlow() {
     projectName = ((await page.locator('.project-name').textContent()) ?? '').trim();
     await page.locator('.para').first().waitFor();
     ok(`Beispielprojekt geöffnet: „${projectName}“`);
-    shot('projekt');
+    shot(`${tag}projekt`);
     // was die WebView nicht kann, wird gar nicht erst angeboten
     await page.locator('.brand').click();
     await page.locator('.menu-item').first().waitFor();
     const items = await page.locator('.menu-item').allTextContents();
     check(!items.some((i) => i.includes(L('Drucken …')) || i.includes(L('Gemeinsamer Ordner …'))), 'Projektmenü ohne „Drucken“ und „Gemeinsamer Ordner“', items.join(' / '));
-    shot('projektmenue');
+    shot(`${tag}projektmenue`);
     await page.keyboard.press('Escape');
     await page.locator('.menu').waitFor({ state: 'detached' });
     if (await page.evaluate(() => matchMedia('(max-width: 700px)').matches)) {
       await page.getByRole('button', { name: L('Dokumente und Codes'), exact: true }).click();
       await page.locator('.sidebar-drawer .doc-row').first().waitFor();
       await page.locator('.sidebar-drawer .code-row').first().waitFor();
-      shot('schublade');
+      shot(`${tag}schublade`);
       await page.locator('.sidebar-drawer .doc-row').nth(1).click();
       await page.locator('.sidebar-drawer').waitFor({ state: 'detached' });
       ok('Handy-Layout: Dokumente und Codes in der Schublade, Dokumentwechsel schließt sie');
@@ -257,28 +279,86 @@ async function debugFlow() {
     const stripes = await page.locator('.stripe').count();
     await page.locator('.para').nth(4).locator('.ptext').click({ clickCount: 3 });
     await page.locator('.quick-code .qc-item').first().waitFor();
-    shot('schnellfenster');
+    shot(`${tag}schnellfenster`);
     await page.locator('.quick-code .qc-item').first().click();
     await until(async () => (await page.locator('.stripe').count()) > stripes, 'neue Codierung erscheint');
     ok('Absatz markiert und codiert');
   }, recover);
 
+  await part('Markieren mit dem Finger', async () => {
+    // echte Berührung: langes Drücken markiert ein Wort, das Schnellfenster erscheint, ein Code wird angetippt
+    const stripes = await page.locator('.stripe').count();
+    const para = page.locator('.para').nth(6).locator('.ptext');
+    await para.scrollIntoViewIfNeeded();
+    const at = await screenPoint(para, 0.3, 0.5);
+    sh(`input swipe ${at.x} ${at.y} ${at.x} ${at.y} 900`);
+    await page.locator('.quick-code .qc-item').first().waitFor({ timeout: 15_000 });
+    const marked = await page.evaluate(() => String(getSelection()));
+    await sleep(800);
+    shot(`${tag}finger-markiert`);
+    check(marked.trim().length > 0, `langes Drücken markiert Text („${marked.trim()}“), das Schnellfenster erscheint`);
+    check(await page.evaluate(() => !document.activeElement?.closest('.quick-code')), 'Schnellfenster öffnet die Bildschirmtastatur nicht von selbst');
+    const item = await screenPoint(page.locator('.quick-code .qc-item').first(), 0.3, 0.5);
+    sh(`input tap ${item.x} ${item.y}`);
+    await until(async () => (await page.locator('.stripe').count()) !== stripes, 'Antippen eines Codes codiert die Stelle', 15_000);
+    ok('Code per Fingertipp vergeben');
+    await sleep(800);
+    shot(`${tag}finger-codiert`);
+  }, recover);
+
+  await part('Bildschirmtastatur', async () => {
+    sh('settings put secure show_ime_with_hard_keyboard 1');
+    await page.getByRole('button', { name: L('Dokumente und Codes'), exact: true }).click();
+    const filter = page.locator(`.sidebar-drawer input[placeholder="${L('Codes filtern …')}"]`);
+    await filter.waitFor();
+    const size = () => page.evaluate(() => Math.min(innerHeight, visualViewport?.height ?? innerHeight));
+    const before = await size();
+    const at = await screenPoint(filter);
+    sh(`input tap ${at.x} ${at.y}`);
+    let shown = true;
+    try {
+      await until(async () => (await size()) < before - 100, 'Bildschirmtastatur erscheint', 15_000);
+    } catch {
+      shown = false;
+    }
+    if (!shown) {
+      note('Bildschirmtastatur erscheint in diesem Emulator nicht – übersprungen');
+      shot(`${tag}tastatur-fehlt`);
+      if (await page.locator('.sidebar-drawer').count()) back();
+      await page.locator('.sidebar-drawer').waitFor({ state: 'detached' });
+      return;
+    }
+    ok(`Bildschirmtastatur: die Oberfläche weicht aus (Höhe ${before} → ${await size()} px)`);
+    sh('input text Arbeit');
+    await until(async () => (await filter.inputValue()) === 'Arbeit', 'Eingabe über die Tastatur kommt an');
+    check(await filter.evaluate((el) => el.getBoundingClientRect().bottom <= (visualViewport?.height ?? innerHeight)), 'Eingabefeld bleibt über der Tastatur sichtbar');
+    await sleep(800);
+    shot(`${tag}tastatur`);
+    back(); // schließt nur die Tastatur
+    await until(async () => (await size()) > before - 100, 'Tastatur schließt sich');
+    check((await page.locator('.sidebar-drawer').count()) === 1, 'Zurück-Taste schließt zuerst nur die Tastatur');
+    await filter.fill('');
+    back(); // jetzt die Schublade
+    await page.locator('.sidebar-drawer').waitFor({ state: 'detached', timeout: 10_000 });
+    ok('danach schließt die Zurück-Taste die Schublade');
+  }, recover);
+
   await part('Speichern', async () => {
+    const before = files();
     await menu(L('Als Projektdatei sichern (.qcproj)'));
     const toast = page.locator('.toast', { hasText: 'QualiCode' }).last();
     await toast.waitFor();
     const said = (await toast.textContent()) ?? '';
-    const list = await until(() => (files().length ? files() : null), 'Datei in Dokumente/QualiCode');
-    exported = list.find((f) => f.endsWith('.qcproj')) ?? '';
-    check(!!exported, 'Projektdatei liegt in „Dokumente/QualiCode“', list.join(', '));
+    exported = await newFile(before, 'Projektdatei in Dokumente/QualiCode', '.qcproj');
+    ok(`Projektdatei liegt in „Dokumente/QualiCode“: ${exported}`);
     check(said.includes(exported), 'Meldung nennt Ordner und Dateinamen', said);
-    shot('gespeichert');
+    shot(`${tag}gespeichert`);
 
     // Teilen (die Meldung bleibt nur einige Sekunden stehen): Android zeigt seine Auswahl der Apps
     await toast.locator('button.link').click();
     await until(() => /chooser|resolver/i.test(focus()), '„Teilen“-Auswahl von Android', 20_000);
     await sleep(1000);
-    shot('teilen');
+    shot(`${tag}teilen`);
     back();
     await until(inFront, 'zurück in der App');
     await sleep(1500);
@@ -295,14 +375,17 @@ async function debugFlow() {
   }, recover);
 
   await part('Zweite Datei und Binärformat', async () => {
-    // gleicher Name: nichts überschreiben, sondern „… (2)“
+    // gleicher Name: nichts überschreiben, sondern eine weitere Datei
+    let before = files();
+    const first = md5(exported);
     await menu(L('Als Projektdatei sichern (.qcproj)'));
-    const second = exported.replace(/\.qcproj$/, ' (2).qcproj');
-    await until(() => files().includes(second), `zweite Datei „${second}“`);
-    ok('gleichnamige Datei wird nicht überschrieben („… (2)“)');
+    const second = await newFile(before, 'zweite Projektdatei', '.qcproj');
+    check(md5(exported) === first, `gleichnamige Datei wird nicht überschrieben (neu: ${second})`);
+    if (!Object.keys(foreign).length) check(second === exported.replace(/\.qcproj$/, ' (2).qcproj'), 'die zweite Datei heißt „… (2)“', second);
     // Binärdatei (ZIP): prüft das stückweise Schreiben
+    before = files();
     await menu(L('REFI-QDA-Export (.qdpx)'));
-    const qdpx = await until(() => files().find((f) => f.endsWith('.qdpx')), 'REFI-QDA-Datei');
+    const qdpx = await newFile(before, 'REFI-QDA-Datei', '.qdpx');
     await sleep(1500); // letzte Stücke abwarten
     const entries = Object.keys(unzipSync(new Uint8Array(pull(qdpx))));
     check(entries.some((e) => e.endsWith('.qde')), `REFI-QDA-Export ist ein unbeschädigtes ZIP (${entries.length} Einträge)`, entries.join(', '));
@@ -314,10 +397,14 @@ async function debugFlow() {
     await page.locator('.modal').waitFor();
     check(((await page.locator('.modal').textContent()) ?? '').includes(L('Projekte liegen im Speicher der App.')), 'Sicherungsdialog erklärt den App-Speicher');
     await page.locator('.modal button', { hasText: L('Einschalten') }).click();
-    const backup = await until(() => files().find((f) => !before.includes(f)), 'Sicherungsdatei wird angelegt');
+    const backup = await newFile(before, 'Sicherungsdatei wird angelegt');
     await page.locator('.modal button', { hasText: L('Trennen') }).waitFor();
     ok(`Sicherungsdatei eingeschaltet: „${backup}“`);
-    shot('sicherung');
+    await sleep(800);
+    shot(`${tag}sicherung`);
+    const box = await page.locator('.modal').boundingBox();
+    const width = await page.evaluate(() => innerWidth);
+    check(!!box && box.x >= 0 && box.x + box.width <= width, 'Sicherungsdialog passt auf den Bildschirm', JSON.stringify(box));
     const first = md5(backup);
     // Projekt ändern, dann von Hand sichern: dieselbe Datei muss den neuen Stand bekommen
     back();
@@ -343,58 +430,65 @@ async function debugFlow() {
     await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
   }, recover);
 
+  if (Object.keys(foreign).length) {
+    const changed = Object.keys(foreign).filter((f) => md5(f) !== foreign[f]);
+    check(changed.length === 0, 'Dateien der früheren Installation bleiben unberührt, Speichern klappt trotzdem', changed.join(', '));
+  }
+
   await part('Datei öffnen', async () => {
-    await menu(L('Projekt importieren (QualiCode, REFI-QDA, Taguette) …'));
+    // Eine Textdatei speichern und über die Dateiauswahl von Android als Dokument zurückholen
+    const before = files();
+    await menu(L('Als Gliederung (TXT)'));
+    const txt = await newFile(before, 'Textdatei', '.txt');
+    await sleep(2500); // Android nimmt die Datei in seine Liste auf
+    await page.getByRole('button', { name: L('Dokumente und Codes'), exact: true }).click();
+    const docs = await page.locator('.sidebar-drawer .doc-row').count();
+    await page.locator(`.sidebar-drawer button[title="${L('Dokumente importieren (DOCX, PDF, RTF, TXT, MD, HTML, VTT/SRT, Audio/Video)')}"]`).click();
     await until(() => /documentsui/i.test(focus()), 'Dateiauswahl von Android', 20_000);
     ok('Dateiauswahl von Android öffnet sich');
-    await sleep(1500);
-    shot('dateiauswahl');
-    // Versuch, die eben gespeicherte Datei über die Auswahl zu öffnen (die Auswahl sieht je nach Android anders aus)
-    const fileRe = new RegExp(`^${exported.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-    let picked = await tapText(fileRe, 3000);
-    if (!picked && (await tapText(/^(Search|Suchen|Suche)$/i, 5000))) {
-      // über die Suche der Dateiauswahl
-      await sleep(1500);
-      sh('input text Homeoffice');
-      sh('input keyevent KEYCODE_ENTER');
-      await sleep(3000);
-      shot('dateiauswahl-suche');
-      picked = await tapText(fileRe, 8000);
-      if (!picked) note(`Suche ohne Treffer, auf dem Bildschirm: ${visibleTexts()}`);
-    }
+    await sleep(2000);
+    shot(`${tag}dateiauswahl`);
+    const fileRe = new RegExp(`^${escapeRe(txt)}$`);
+    let picked = await tapText(fileRe, 4000);
     if (!picked) {
+      note(`Datei nicht unter „Zuletzt verwendet“, auf dem Bildschirm: ${visibleTexts()}`);
       // über die Ordner: Gerät → Dokumente → QualiCode (der letzte Treffer ist der Ordner, nicht der Filter darüber)
       const model = sh('getprop ro.product.model');
-      const steps = [/^(Show roots|Navigationsleiste anzeigen|Open navigation drawer)$/i, new RegExp(`^${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), /^(Documents|Dokumente)$/, /^QualiCode$/];
+      const steps = [/^(Show roots|Navigationsleiste anzeigen|Open navigation drawer)$/i, new RegExp(`^${escapeRe(model)}$`), /^(Documents|Dokumente)$/, /^QualiCode$/];
       let reached = true;
       for (const re of steps) {
         reached = await tapText(re, 6000, true);
-        if (!reached) {
-          note(`Ordner ${re} nicht gefunden, auf dem Bildschirm: ${visibleTexts()}`);
-          break;
-        }
-        await sleep(1500);
+        if (!reached) break;
+        await sleep(2000);
+        note(`nach ${re}: ${visibleTexts()}`);
       }
-      shot('dateiauswahl-ordner');
+      shot(`${tag}dateiauswahl-ordner`);
       picked = reached && (await tapText(fileRe, 6000));
     }
     if (picked) {
+      // bei Mehrfachauswahl verlangt die Dateiauswahl je nach Android noch eine Bestätigung
+      await sleep(1500);
+      if (!inFront()) await tapText(/^(Select|Open|Auswählen|Öffnen)$/i, 3000);
       await until(inFront, 'zurück in der App');
-      await page.locator('.modal', { hasText: L('Projekt existiert bereits') }).waitFor();
-      ok('gewählte Projektdatei wird gelesen (Rückfrage „Projekt existiert bereits“)');
-      await page.locator('.modal button', { hasText: L('Als Kopie importieren') }).click();
-      await until(async () => ((await page.locator('.project-name').textContent()) ?? '').includes('(Kopie)'), 'Kopie des Projekts ist geöffnet');
-      ok('Projekt aus der Datei geöffnet');
-      shot('importiert');
+      await until(async () => (await page.locator('.doc-row').count()) > docs || (await page.locator('.sidebar-drawer').count()) === 0, 'Dokument wird importiert');
+      if (!(await page.locator('.sidebar-drawer').count())) await page.getByRole('button', { name: L('Dokumente und Codes'), exact: true }).click();
+      await until(async () => (await page.locator('.sidebar-drawer .doc-row').count()) > docs, 'importiertes Dokument steht in der Liste');
+      ok('über die Dateiauswahl gewählte Datei wird gelesen und als Dokument importiert');
+      await sleep(800);
+      shot(`${tag}importiert`);
     } else {
       note('gespeicherte Datei in der Auswahl nicht gefunden – nur das Öffnen der Auswahl geprüft');
-      for (let i = 0; i < 4 && !inFront(); i++) {
+      for (let i = 0; i < 5 && !inFront(); i++) {
         back();
         await sleep(1000);
       }
       await until(inFront, 'zurück in der App');
       await sleep(1000);
       check((await page.locator('.toast.error').count()) === 0, 'Abbrechen der Dateiauswahl ist kein Fehler');
+    }
+    if (await page.locator('.sidebar-drawer').count()) {
+      back();
+      await page.locator('.sidebar-drawer').waitFor({ state: 'detached' });
     }
   }, recover);
 
@@ -425,54 +519,74 @@ async function debugFlow() {
     check(((await page.locator('.project-name').textContent()) ?? '').trim() === projectName, 'Projekt ist nach einem Neustart der App wieder da');
     await page.locator('.para').first().waitFor();
     await sleep(2500); // im Emulator hinkt das Bild der Seite hinterher
-    shot('neustart');
+    shot(`${tag}neustart`);
   }, recover);
 
   check(problems.length === 0, 'keine Fehler in der Konsole der App', problems.join(' | '));
-  const log = saveLogcat('logcat-debug.txt');
-  check(!new RegExp(`FATAL EXCEPTION[\\s\\S]{0,600}${PKG.replace(/\./g, '\\.')}`).test(log), 'kein Absturz im Geräteprotokoll');
   await device.close();
 }
 
-// ---------- Freigabefassung: installieren, starten, ansehen ----------
-async function releaseFlow() {
-  console.log(`\n== Freigabefassung: ${releaseApk}`);
-  const info = install(releaseApk);
-  const flags = /pkgFlags=\[([^\]]*)\]/.exec(info)?.[1] ?? '';
-  check(!/DEBUGGABLE/.test(flags), 'Freigabefassung ist nicht debugfähig', flags);
-  check(!/ALLOW_BACKUP/.test(flags), 'Android-Datensicherung in die Cloud ist abgeschaltet', flags);
-  sh(`am start -W -n ${ACTIVITY}`);
-  if (outdated) {
-    await part('Hinweis bei veralteter WebView (Freigabefassung)', async () => {
-      await until(() => findNode(/nicht starten|cannot start/), 'Hinweisseite erscheint', 90_000);
+// ---------- ohne Fernsteuerung: starten und über die Bedienhilfen-Sicht ansehen ----------
+async function lookFlow() {
+  await part('Start der Freigabefassung', async () => {
+    const seen = await until(() => findNode(/nicht starten|cannot start/) || findNode(/Beispielprojekt|Sample project/), 'App zeigt ihre Oberfläche', 90_000);
+    if (/nicht starten|cannot start/.test(seen.text || seen.desc)) {
       ok('veraltete WebView: Hinweisseite statt leerer Seite');
       shot('release-webview-veraltet');
-    });
-    return;
-  }
-  await part('Start der Freigabefassung', async () => {
-    const card = /Beispielprojekt|Sample project/;
-    await until(() => findNode(card), 'Startseite erscheint', 90_000);
+      return;
+    }
     ok('Startseite erscheint');
     shot('release-start');
-    await tapText(card);
+    await tapText(/Beispielprojekt|Sample project/);
     await until(() => findNode(/Homeoffice/), 'Beispielprojekt öffnet sich', 60_000);
     ok('Beispielprojekt lässt sich öffnen');
     await sleep(1500);
     shot('release-projekt');
-    const pid = sh(`pidof ${PKG}`);
-    check(pid !== '' && !sh('cat /proc/net/unix').includes(`webview_devtools_remote_${pid}`), 'keine Fernsteuerung möglich (WebView-Debugging aus)');
-    const log = saveLogcat('logcat-release.txt');
-    check(!/\s[VDIWE]\s+Capacitor(\/\S+)?\s*:/.test(log), 'Freigabefassung schreibt nichts ins Geräteprotokoll');
-    check(!new RegExp(`FATAL EXCEPTION[\\s\\S]{0,600}${PKG.replace(/\./g, '\\.')}`).test(log), 'kein Absturz im Geräteprotokoll');
   });
 }
 
+async function run(apk, release) {
+  console.log(`\n== ${release ? 'Freigabefassung' : 'Entwicklungsfassung'}: ${apk}`);
+  if (!release) sh(`rm -rf ${DOCS}`);
+  const info = install(apk);
+  if (release) {
+    const flags = /pkgFlags=\[([^\]]*)\]/.exec(info)?.[1] ?? '';
+    check(!/DEBUGGABLE/.test(flags), 'Freigabefassung ist nicht debugfähig', flags);
+    check(!/ALLOW_BACKUP/.test(flags), 'Android-Datensicherung in die Cloud ist abgeschaltet', flags);
+  }
+  sh(`am start -W -n ${ACTIVITY}`);
+  let remote = true;
+  try {
+    await until(devtoolsOpen, 'Entwicklerwerkzeuge der WebView', release ? 20_000 : 90_000);
+  } catch {
+    remote = false;
+  }
+  if (release) {
+    // Auf einem Entwickler-Android (userdebug/eng, so sind die Emulator-Abbilder gebaut) lässt jede WebView die
+    // Fernsteuerung zu, die App kann das nicht abschalten. Auf Geräten aus dem Handel („user“) muss sie aus sein.
+    const build = sh('getprop ro.build.type');
+    if (build === 'user') check(!remote, 'keine Fernsteuerung möglich (WebView-Debugging aus)');
+    else note(`Entwickler-Android (${build}): Fernsteuerung der WebView ist dort immer möglich${remote ? ' – die Freigabefassung läuft deshalb ganz durch' : ''}`);
+  }
+  if (remote) await remoteFlow(release);
+  else if (release) await lookFlow();
+  else throw new Error('WebView der Entwicklungsfassung ist nicht erreichbar');
+
+  const log = saveLogcat(`logcat-${release ? 'release' : 'debug'}.txt`);
+  check(!new RegExp(`FATAL EXCEPTION[\\s\\S]{0,600}${escapeRe(PKG)}`).test(log), 'kein Absturz im Geräteprotokoll');
+  if (release) {
+    // Die Freigabefassung darf nichts über Inhalte ins Geräteprotokoll schreiben. Einzige Zeile von Capacitor ist
+    // die Startmeldung, die fällt, bevor die Einstellung gelesen ist.
+    const lines = log.split('\n').filter((l) => (/\s[VDIWE]\s+Capacitor(\/\S+)?\s*:/.test(l) && !l.includes('Starting BridgeActivity')) || l.includes(':CONSOLE('));
+    check(lines.length === 0, 'Freigabefassung schreibt nichts aus der App ins Geräteprotokoll', lines.slice(0, 4).map((l) => l.slice(0, 200)).join(' ‖ '));
+  }
+}
+
 fs.mkdirSync(OUT, { recursive: true });
-for (const [apk, flow] of [[debugApk, debugFlow], [releaseApk, releaseFlow]]) {
+for (const [apk, release] of [[debugApk, false], [releaseApk, true]]) {
   if (!apk) continue;
   try {
-    await flow();
+    await run(apk, release);
   } catch (e) {
     failed++;
     console.log(`  ✗ Abbruch: ${String(e?.stack ?? e).split('\n').slice(0, 6).join(' | ')}`);

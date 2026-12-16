@@ -53,12 +53,12 @@ function splitName(filename: string): [stem: string, ext: string] {
   return dot > 0 ? [filename.slice(0, dot), filename.slice(dot)] : [filename, ''];
 }
 
+/** Ob die App dort eine Datei sieht. Fehlende Berechtigung zeigt sich erst beim Schreiben. */
 async function exists(path: string): Promise<boolean> {
   try {
     await Filesystem.stat({ path, directory: Directory.Documents });
     return true;
-  } catch (e) {
-    if (errorCode(e) === PERMISSION_DENIED) throw new StoragePermissionError();
+  } catch {
     return false;
   }
 }
@@ -104,15 +104,15 @@ async function writeChecked(path: string, blob: Blob): Promise<string> {
  * Speichert eine neue Datei in „Dokumente/QualiCode“, ohne eine vorhandene zu überschreiben.
  *
  * Ab Android 11 sieht die App dort nur Dateien, die sie selbst angelegt hat. Liegt unter dem Namen
- * schon eine fremde (etwa aus einer früheren Installation), scheitert das Schreiben – dann wird
- * einmal mit einem eindeutigen Namen wiederholt.
+ * schon eine fremde (etwa aus einer früheren Installation), scheitert das Schreiben – je nach Android
+ * als „Datei existiert“ oder als „Zugriff verweigert“. Dann wird einmal mit einem eindeutigen Namen
+ * wiederholt; erst wenn auch das am Zugriff scheitert, fehlt wirklich die Speicherberechtigung.
  */
 export async function saveToDocuments(blob: Blob, filename: string): Promise<SavedFile> {
   const name = await freeName(filename);
   try {
-    return { name, uri: await writeChecked(`${EXPORT_FOLDER}/${name}`, blob) };
-  } catch (e) {
-    if (e instanceof StoragePermissionError) throw e;
+    return { name, uri: await write(`${EXPORT_FOLDER}/${name}`, blob) };
+  } catch {
     const [stem, ext] = splitName(filename);
     const unique = `${stem}_${Date.now()}${ext}`;
     return { name: unique, uri: await writeChecked(`${EXPORT_FOLDER}/${unique}`, blob) };
