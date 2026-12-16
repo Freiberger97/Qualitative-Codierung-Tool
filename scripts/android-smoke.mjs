@@ -77,8 +77,8 @@ function shot(name) {
 
 // ---------- Bedienhilfen-Sicht (für alles außerhalb der WebView) ----------
 function uiNodes() {
-  sh('uiautomator dump /sdcard/qc-ui.xml');
-  const xml = sh('cat /sdcard/qc-ui.xml');
+  sh('uiautomator dump /data/local/tmp/qc-ui.xml');
+  const xml = sh('cat /data/local/tmp/qc-ui.xml');
   const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
     const attr = (k) => unescape(new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '');
@@ -86,12 +86,15 @@ function uiNodes() {
     return { text: attr('text'), desc: attr('content-desc'), x: b ? (+b[1] + +b[3]) / 2 : 0, y: b ? (+b[2] + +b[4]) / 2 : 0 };
   });
 }
-const findNode = (re) => uiNodes().find((n) => re.test(n.text) || re.test(n.desc));
-/** Tippt auf das erste Element, dessen Text oder Beschreibung passt */
-async function tapText(re, ms = 10_000) {
+const matching = (re) => uiNodes().filter((n) => re.test(n.text) || re.test(n.desc));
+const findNode = (re) => matching(re)[0];
+/** Was gerade auf dem Bildschirm steht – für die Fehlersuche */
+const visibleTexts = () => [...new Set(uiNodes().map((n) => n.text || n.desc).filter(Boolean))].slice(0, 50).join(' | ');
+/** Tippt auf das erste (oder letzte) Element, dessen Text oder Beschreibung passt */
+async function tapText(re, ms = 10_000, last = false) {
   const end = Date.now() + ms;
   for (;;) {
-    const n = findNode(re);
+    const n = matching(re).at(last ? -1 : 0);
     if (n) {
       sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
       return true;
@@ -120,6 +123,7 @@ async function part(title, fn, recover = async () => {}) {
     failed++;
     console.log(`  ✗ ${title}: ${String(e?.message ?? e).split('\n').slice(0, 3).join(' | ')}`);
     console.log(`    Fenster im Vordergrund: ${focus()}`);
+    console.log(`    Auf dem Bildschirm: ${visibleTexts()}`);
     shot(`fehler-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
     await recover().catch(() => {});
   }
@@ -152,13 +156,18 @@ async function debugFlow() {
 
   const [device] = await android.devices();
   if (!device) throw new Error('kein Gerät über adb erreichbar');
+  // In der Entwicklungsfassung schreibt Capacitor jede abgelehnte Anfrage als Fehler in die Konsole – auch
+  // erwartete: die Frage „gibt es die Datei schon?“ (nein) und den abgebrochenen „Teilen“-Dialog. Beim Neuladen
+  // setzt es außerdem CSS-Variablen, bevor das Dokument da ist. Nichts davon ist ein Fehler der App.
+  const expected = [/OS-PLUG-FILE-0008/, /Share canceled/, /Error injecting safe area CSS/];
   const problems = [];
+  const report = (text) => expected.some((re) => re.test(text)) || problems.push(text);
   const attach = async () => {
     const webview = await device.webView({ pkg: PKG }, { timeout: 120_000 });
     const page = await webview.page();
     page.setDefaultTimeout(45_000);
-    page.on('pageerror', (e) => problems.push(`Fehler in der Seite: ${e.message}`));
-    page.on('console', (m) => m.type() === 'error' && problems.push(`Konsole: ${m.text()}`));
+    page.on('pageerror', (e) => report(`Fehler in der Seite: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && report(`Konsole: ${m.text()}`));
     return page;
   };
   let page = await attach();
@@ -223,6 +232,14 @@ async function debugFlow() {
     await page.locator('.para').first().waitFor();
     ok(`Beispielprojekt geöffnet: „${projectName}“`);
     shot('projekt');
+    // was die WebView nicht kann, wird gar nicht erst angeboten
+    await page.locator('.brand').click();
+    await page.locator('.menu-item').first().waitFor();
+    const items = await page.locator('.menu-item').allTextContents();
+    check(!items.some((i) => i.includes(L('Drucken …')) || i.includes(L('Gemeinsamer Ordner …'))), 'Projektmenü ohne „Drucken“ und „Gemeinsamer Ordner“', items.join(' / '));
+    shot('projektmenue');
+    await page.keyboard.press('Escape');
+    await page.locator('.menu').waitFor({ state: 'detached' });
     if (await page.evaluate(() => matchMedia('(max-width: 700px)').matches)) {
       await page.getByRole('button', { name: L('Dokumente und Codes'), exact: true }).click();
       await page.locator('.sidebar-drawer .doc-row').first().waitFor();
@@ -335,13 +352,27 @@ async function debugFlow() {
     // Versuch, die eben gespeicherte Datei über die Auswahl zu öffnen (die Auswahl sieht je nach Android anders aus)
     const fileRe = new RegExp(`^${exported.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
     let picked = await tapText(fileRe, 3000);
+    if (!picked && (await tapText(/^(Search|Suchen|Suche)$/i, 5000))) {
+      // über die Suche der Dateiauswahl
+      await sleep(1500);
+      sh('input text Homeoffice');
+      sh('input keyevent KEYCODE_ENTER');
+      await sleep(3000);
+      shot('dateiauswahl-suche');
+      picked = await tapText(fileRe, 8000);
+      if (!picked) note(`Suche ohne Treffer, auf dem Bildschirm: ${visibleTexts()}`);
+    }
     if (!picked) {
+      // über die Ordner: Gerät → Dokumente → QualiCode (der letzte Treffer ist der Ordner, nicht der Filter darüber)
       const model = sh('getprop ro.product.model');
       const steps = [/^(Show roots|Navigationsleiste anzeigen|Open navigation drawer)$/i, new RegExp(`^${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), /^(Documents|Dokumente)$/, /^QualiCode$/];
       let reached = true;
       for (const re of steps) {
-        reached = await tapText(re, 6000);
-        if (!reached) break;
+        reached = await tapText(re, 6000, true);
+        if (!reached) {
+          note(`Ordner ${re} nicht gefunden, auf dem Bildschirm: ${visibleTexts()}`);
+          break;
+        }
         await sleep(1500);
       }
       shot('dateiauswahl-ordner');
@@ -392,6 +423,8 @@ async function debugFlow() {
     page = await attach();
     await page.locator('.project-name').waitFor();
     check(((await page.locator('.project-name').textContent()) ?? '').trim() === projectName, 'Projekt ist nach einem Neustart der App wieder da');
+    await page.locator('.para').first().waitFor();
+    await sleep(2500); // im Emulator hinkt das Bild der Seite hinterher
     shot('neustart');
   }, recover);
 
@@ -418,7 +451,7 @@ async function releaseFlow() {
     return;
   }
   await part('Start der Freigabefassung', async () => {
-    const card = /^(Beispielprojekt|Sample project)$/;
+    const card = /Beispielprojekt|Sample project/;
     await until(() => findNode(card), 'Startseite erscheint', 90_000);
     ok('Startseite erscheint');
     shot('release-start');

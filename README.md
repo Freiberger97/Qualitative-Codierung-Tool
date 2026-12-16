@@ -4,7 +4,7 @@
 
 QualiCode ist ein browserbasiertes Werkzeug zum Codieren von Texten nach den Verfahren der qualitativen Inhaltsanalyse (z. B. Mayring, Kuckartz). Funktionen und Bedienkonzepte sind von MAXQDA, ATLAS.ti und f4analyse inspiriert. Der Schwerpunkt liegt darauf, **hierarchische Codesysteme übersichtlich, leicht anlegbar und gut verwaltbar** zu machen.
 
-- Läuft vollständig im Browser, ohne Server und ohne Installation.
+- Läuft vollständig im Browser, ohne Server und ohne Installation – oder als **Android-App** auf Handy und Tablet (siehe „Android-App“).
 - Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Zum gemeinsamen Arbeiten lassen sich Projekte über einen **gemeinsamen Ordner** auf dem Rechner abgleichen (z. B. ein vom Nextcloud-Client abgeglichener Ordner).
 - Austausch mit anderer QDA-Software über das REFI-QDA-Standardformat (`.qdpx`, `.qdc`) und mit **Taguette** (`.sqlite3`).
 
@@ -78,6 +78,61 @@ Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Q
 - Größere Bedienflächen bei Touch-Bedienung. Eingabefelder nutzen mindestens 16 px Schrift, damit iPadOS nicht hineinzoomt.
 - **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
 - Ziehen und Ablegen von Codes ist mit dem Finger nicht in allen Browsern möglich; *Verschieben nach …* im Code-Menü funktioniert überall.
+
+## Android-App (Handy und Tablet)
+
+Die rein lokale Fassung gibt es auch als **Android-App** (APK) – für alle, die unterwegs lesen, codieren und Memos schreiben möchten, ohne einen Browser einzurichten. Die App enthält sämtliche Programmdateien, braucht kein Netz und fordert **keine Internet-Berechtigung** an: Android selbst lässt also keine Verbindung nach außen zu.
+
+Voraussetzungen: Android 7 oder neuer und die Systemkomponente „Android System WebView“ ab Version 107 (auf Geräten mit Play Store aktualisiert sie sich von selbst). Ist sie älter, zeigt die App statt einer leeren Seite einen Hinweis.
+
+**Installieren**
+
+1. Die Datei `QualiCode-<Version>-release.apk` auf das Gerät bringen (USB-Kabel, Speicherkarte, eigener Cloud-Ordner) und in der Dateien-App antippen.
+2. Android fragt einmalig, ob diese App „unbekannte Apps installieren“ darf – erlauben und installieren. Weil die App nicht aus dem Play Store stammt, kann Play Protect zusätzlich nachfragen.
+3. **Aktualisieren:** die neuere APK einfach darüber installieren – Projekte bleiben erhalten. Das geht nur, wenn beide APKs mit demselben Schlüssel signiert sind und die neue eine höhere Versionsnummer hat.
+
+**Wo liegen die Daten?**
+
+- **Projekte und Sicherungspunkte** liegen im Speicher der App. Wird die App deinstalliert oder ihr Speicher in den Android-Einstellungen gelöscht, sind sie weg. Die Datensicherung von Android in die Cloud ist für QualiCode bewusst abgeschaltet – Interviewdaten sollen das Gerät nicht unbemerkt verlassen.
+- **Alles, was Sie speichern oder exportieren** (Projektdatei, Word, CSV, REFI-QDA, Taguette …), landet im Ordner **Dokumente/QualiCode** des Geräts. Die Meldung nennt den Dateinamen und bietet **Teilen …** an – etwa an die Nextcloud-App oder per Bluetooth. Vorhandene Dateien werden nie überschrieben; gleiche Namen bekommen „(2)“, „(3)“ …
+- **Sicherungsdatei einschalten** (Projektmenü → *Sicherungen & Wiederherstellung* → *Einschalten*): Dann legt QualiCode in „Dokumente/QualiCode“ eine `.qcproj`-Datei an und aktualisiert sie bei Änderungen jede Minute. Sie übersteht auch eine Deinstallation. Das ist auf dem Handy die wichtigste Vorsorge.
+- **Dateien öffnen** (Projektdateien, Dokumente, PDFs, Aufnahmen) läuft über die Dateiauswahl von Android.
+
+**Zwischen Handy und Rechner wechseln:** am einen Gerät *Als Projektdatei sichern*, die Datei übertragen, am anderen *Datei öffnen*. Gibt es das Projekt dort schon, fragt QualiCode, ob es ersetzt oder als Kopie geöffnet werden soll. Einen gemeinsamen Ordner mit automatischem Abgleich gibt es in der App nicht, weil die WebView von Android keine Ordner öffnen kann.
+
+**Bedienung am Handy** (gilt ebenso im Browser auf schmalen Bildschirmen bis 700 px):
+
+- Dokumente und Codesystem liegen in einer **Schublade** (Symbol oben links), der Text hat die volle Breite. Ein Dokument anzutippen schließt die Schublade.
+- Der Detailbereich öffnet sich wie am Tablet im Hochformat als Schublade von rechts.
+- Die **Zurück-Taste** schließt, was gerade offen ist (Menü, Dialog, Schnellcodier-Fenster, Schublade). Ist nichts offen, geht die App in den Hintergrund; das Projekt bleibt geöffnet.
+- Markieren, Codieren und langes Drücken funktionieren wie unter „Tablet“ beschrieben.
+
+**Was die App nicht kann:** gemeinsamer Ordner (siehe oben) und Drucken – der Codierleitfaden lässt sich stattdessen als HTML oder Word sichern und aus einer anderen App drucken. Die Installation als Web-App und Updates über den Service Worker entfallen; neue Fassungen kommen als neue APK.
+
+### APK selbst bauen
+
+Voraussetzungen: Node.js 22, JDK 21 und das Android SDK (`ANDROID_HOME` gesetzt; Plattform 36 und Build-Tools 36).
+
+```bash
+npm run android:apk            # Freigabefassung → android/app/build/outputs/apk/release/
+npm run android:apk -- debug   # Entwicklungsfassung, mit dem Debug-Schlüssel des Rechners signiert
+```
+
+Android installiert nur signierte APKs. Für die Freigabefassung brauchen Sie einen eigenen Schlüssel:
+
+```bash
+keytool -genkeypair -keystore qualicode-release.jks -storetype PKCS12 -alias qualicode \
+  -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=QualiCode"
+cp android/keystore.properties.example android/keystore.properties   # Pfad und Passwörter eintragen
+```
+
+**Schlüssel und Passwort gut aufbewahren:** Nur eine mit demselben Schlüssel signierte APK lässt sich über eine installierte Fassung installieren. Geht er verloren, müssen alle die App deinstallieren (und verlieren dabei die Daten in der App) und neu installieren. Schlüsseldatei und `keystore.properties` gehören nicht ins Repository; `.gitignore` schließt sie aus. Ohne `keystore.properties` entsteht eine unsignierte APK.
+
+Die Versionsnummer kommt aus `package.json` (`1.2.3` wird zum Versionscode `10203`). **Vor jeder neuen APK die Version erhöhen**, sonst lehnt Android die Aktualisierung ab.
+
+GitHub Actions baut die APK bei jedem Push (`.github/workflows/android.yml`, Ergebnis unter *Artifacts* → `qualicode-android`). Ohne hinterlegten Schlüssel enthält das Paket nur die Entwicklungsfassung, die bei jedem Lauf anders signiert ist und sich deshalb nicht über eine frühere installieren lässt. Für die Freigabefassung den Schlüssel als Repository-Secrets hinterlegen: `ANDROID_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 qualicode-release.jks`) und `ANDROID_KEYSTORE_PASSWORD`, bei Bedarf `ANDROID_KEY_ALIAS` (Vorgabe `qualicode`) und `ANDROID_KEY_PASSWORD`.
+
+Technik: [Capacitor](https://capacitorjs.com) 8 verpackt den Produktions-Build (`dist/`) in eine Android-Hülle (`android/`, App-ID `io.github.freiberger97.qualicode`); die App läuft in der System-WebView unter `https://localhost`. `npm run android:sync` baut die Web-App und überträgt sie ins Android-Projekt. Die Stellen, an denen sich die App vom Browser unterscheidet, liegen in `src/native/` (Speichern nach „Dokumente/QualiCode“, Teilen, Zurück-Taste) und sind über `isNativeApp()` zu finden. Protokollausgaben (logcat) gibt es nur in der Entwicklungsfassung.
 
 ## Schnellzugriff
 
@@ -365,6 +420,7 @@ src/
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
   io/crypto.ts, keystore.ts, secure.ts  Verschlüsselung (AES-GCM, PBKDF2), Schlüssel je Gerät
   i18n/         Übersetzung: t(), englischer Katalog en.json
+  native/       Android-App: Speichern nach „Dokumente/QualiCode“, Teilen, Zurück-Taste
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
                 Sicherungs- und Ordnerdienst (minütlich)
   components/
@@ -377,7 +433,8 @@ src/
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
                 Zusammenführung, Synchronisation (simulierter gemeinsamer Ordner)
 scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole,
-                PDF-Testdatei, Übersetzung (Umbau, Prüfung)
+                PDF-Testdatei, Übersetzung (Umbau, Prüfung), Android-APK bauen und ausprobieren
+android/        Android-Projekt (Capacitor): Manifest, Symbole, Farben, Signatur
 e2e/            Browser-Tests (Playwright)
 ```
 

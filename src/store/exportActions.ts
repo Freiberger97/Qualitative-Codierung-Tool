@@ -15,6 +15,7 @@ import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { choiceDialog } from '../components/common/modal';
 import { uid } from '../model/ids';
 import { t, getLang, setLang } from '../i18n';
+import { isNativeApp } from '../native/platform';
 
 const project = () => useStore.getState().project!;
 const base = () => `${safeFilename(project().name)}_${dateStamp()}`;
@@ -90,6 +91,12 @@ export async function exportCodebook(format: CodebookFormat) {
 }
 
 export function printCodebook() {
+  // Android-App: Die WebView öffnet kein zweites Fenster und kann nicht drucken. window.open() liefert
+  // dort das Fenster der App selbst – document.write() würde die Oberfläche ersetzen. Deshalb als Datei.
+  if (isNativeApp()) {
+    void exportCodebook('html');
+    return;
+  }
   const w = window.open('', '_blank');
   if (!w) {
     toast(t("Pop-up wurde blockiert. Bitte als HTML exportieren und drucken."), 'error');

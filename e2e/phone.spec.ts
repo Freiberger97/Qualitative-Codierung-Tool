@@ -45,3 +45,28 @@ test('Handy: Seitenleiste als Schublade, Text in voller Breite', async ({ page }
 
   expect(errors).toEqual([]);
 });
+
+test('Handy: Dialoge bleiben auch bei langen Dateinamen im Bildschirm', async ({ page }) => {
+  const errors = collectErrors(page);
+  // Sicherungsdatei ohne Dateidialog: eine echte Datei im privaten Speicher des Browsers
+  await page.addInitScript(() => {
+    (window as unknown as { showSaveFilePicker: () => Promise<FileSystemFileHandle> }).showSaveFilePicker = async () =>
+      (await navigator.storage.getDirectory()).getFileHandle('Beispiel__Erleben_von_Homeoffice_Langer_Dateiname.qcproj', { create: true });
+  });
+  await openSample(page);
+  await page.locator('.brand').tap();
+  await page.locator('.menu-item', { hasText: 'Sicherungen & Wiederherstellung' }).tap();
+  await page.locator('.modal button', { hasText: 'Datei wählen' }).tap();
+  await expect(page.locator('.modal')).toContainText('Beispiel__Erleben_von_Homeoffice_Langer_Dateiname.qcproj');
+
+  // der Dateiname hat keine Trennstelle – der Dialog darf deshalb nicht breiter als der Bildschirm werden
+  const box = (await page.locator('.modal').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const body = page.locator('.modal-body');
+  expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator('.modal button', { hasText: 'Trennen' })).toBeInViewport();
+  await page.locator('.modal-header button').tap();
+  await expect(page.locator('.modal')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

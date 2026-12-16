@@ -91,7 +91,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Android 13 bringt im Emulator eine zu alte System-WebView mit: dort muss der Hinweis erscheinen
+          # Android 12 bringt im Emulator eine zu alte System-WebView mit: dort muss der Hinweis erscheinen
+          - { api: 31, android: 12 }
           - { api: 33, android: 13 }
           - { api: 34, android: 14 }
           - { api: 36, android: 16 }

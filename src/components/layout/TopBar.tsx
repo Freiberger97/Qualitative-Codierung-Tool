@@ -287,7 +287,8 @@ export function projectMenuItems(): MenuItem[] {
     { label: tr("Als Tabelle (CSV/Excel)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('csv') },
     { label: tr("Als Gliederung (TXT)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('txt') },
     { label: tr("REFI-QDA-Codebuch (.qdc)"), icon: <FileDown size={15} />, onClick: () => exportCodebook('qdc') },
-    { label: tr("Drucken …"), icon: <Printer size={15} />, onClick: printCodebook },
+    // Android-App: Die WebView kann nicht drucken – dort bleibt der Export als HTML oder Word
+    ...(isNativeApp() ? [] : [{ label: tr("Drucken …"), icon: <Printer size={15} />, onClick: printCodebook }]),
     { label: tr("REFI-QDA-Codebuch importieren …"), icon: <FileUp size={15} />, onClick: importCodebookQdc },
     { divider: true },
     ...(canInstall() ? [{ label: tr("Als App installieren …"), icon: <Download size={15} />, onClick: () => void installApp() }] : []),

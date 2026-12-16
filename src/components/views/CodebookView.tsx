@@ -12,6 +12,7 @@ import { openOutlineImport } from '../codes/OutlineImport';
 import { openCodeMenu } from '../codes/codeMenu';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { t } from '../../i18n';
+import { isNativeApp } from '../../native/platform';
 
 type Col = 'description' | 'anchorExamples' | 'codingRules' | 'memo';
 const COLS: { key: Col; label: string; placeholder: string }[] = [
@@ -67,8 +68,8 @@ export function CodebookView() {
         { label: t("Tabelle (CSV/Excel)"), onClick: () => exportCodebook('csv') },
         { label: t("Gliederung (TXT)"), onClick: () => exportCodebook('txt') },
         { label: t("REFI-QDA-Codebuch (.qdc)"), onClick: () => exportCodebook('qdc') },
-        { divider: true },
-        { label: t("Drucken / als PDF speichern …"), icon: <Printer size={15} />, onClick: printCodebook },
+        // Android-App: Die WebView kann nicht drucken
+        ...(isNativeApp() ? [] : [{ divider: true as const }, { label: t("Drucken / als PDF speichern …"), icon: <Printer size={15} />, onClick: printCodebook }]),
       ],
       'right',
     );

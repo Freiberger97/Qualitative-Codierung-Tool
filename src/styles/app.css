@@ -1242,6 +1242,8 @@ label.check {
 .toast .link {
   color: #a9c6eb;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .toast .icon-btn {
   color: #c4cad3;
@@ -4357,6 +4359,19 @@ button.seg-time-badge {
   .modal {
     max-height: calc(100vh - 20px);
     max-height: calc(100dvh - 20px);
+    /* nie breiter als der Bildschirm – auch nicht durch lange Dateinamen ohne Trennstelle */
+    min-width: 0;
+    max-width: 100%;
+  }
+  .modal-body,
+  .toast span {
+    overflow-wrap: anywhere;
+  }
+  .backup-row {
+    flex-wrap: wrap;
+  }
+  .backup-row > div {
+    flex-basis: 60%;
   }
   .toasts {
     left: 10px;
