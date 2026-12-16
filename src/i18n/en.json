@@ -403,6 +403,7 @@
  "Die Datei enthält kein QualiCode-Projekt.": "The file does not contain a QualiCode project.",
  "Die Datei enthält mehrere Projekte – welches importieren?": "The file contains several projects – which one should be imported?",
  "Die Datei enthält {0} Projekte; importiert wurde „{1}“.": "The file contains {0} projects; “{1}” was imported.",
+ "Die Datei in Drive war nicht lesbar und wurde durch Ihren Stand ersetzt; die vorige Fassung bleibt im Versionsverlauf von Google Drive. Grund: {0}": "The file in Drive was unreadable and has been replaced by your version; the previous version remains in the Google Drive version history. Reason: {0}",
  "Die Datei in Drive war unverschlüsselt, obwohl das Projekt verschlüsselt ist. Sie wurde nicht übernommen und durch den verschlüsselten Stand ersetzt.": "The file in Drive was unencrypted although the project is encrypted. It was not adopted and has been replaced by the encrypted version.",
  "Die Datei ist keine gültige Projektdatei (kein JSON).": "The file is not a valid project file (not JSON).",
  "Die Datei ist keine gültige SQLite-Datenbank.": "The file is not a valid SQLite database.",

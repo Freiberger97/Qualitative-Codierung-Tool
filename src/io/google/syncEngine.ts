@@ -93,10 +93,18 @@ export async function parseRemote(text: string, localId: ID): Promise<Project> {
   return (await readRemote(text, localId)).project;
 }
 
+/** Die Drive-Datei ist lesbar (ggf. entschlüsselt), enthält aber kein gültiges Projekt. */
+export class DamagedRemoteError extends Error {}
+
 /** Wie parseRemote, dazu Abstammung und ob die Datei unverschlüsselt vorlag. */
 export async function readRemote(text: string, localId: ID): Promise<{ project: Project; lineage: RemoteLineage | null; plain: boolean }> {
-  const plainText = await openSealed(text);
-  const p = parseProjectFile(plainText, false);
+  const plainText = await openSealed(text); // fehlendes Passwort u. Ä. weiterreichen
+  let p: Project;
+  try {
+    p = parseProjectFile(plainText, false);
+  } catch (e) {
+    throw new DamagedRemoteError((e as Error).message);
+  }
   p.id = localId;
   let lineage: RemoteLineage | null = null;
   try {
@@ -147,8 +155,23 @@ export async function syncOnce(
     /** Kennung der eben heruntergeladenen (und übernommenen) Drive-Fassung */
     let downloaded: RemoteLineage | null = null;
     if (remoteChanged) {
-      const got = await readRemote(await api.download(link.fileId), local.id);
-      if (got.plain && !(await acceptsPlaintext(local, got.project))) {
+      const got = await readRemote(await api.download(link.fileId), local.id).catch((e: unknown) => {
+        if (e instanceof DamagedRemoteError) return e;
+        throw e;
+      });
+      if (got instanceof DamagedRemoteError) {
+        // Beschädigt (z. B. von Hand bearbeitet oder unvollständig hochgeladen): nicht übernehmen, sondern
+        // durch den eigenen Stand ersetzen – sonst bliebe der Abgleich daran dauerhaft hängen. Die Fassung
+        // bleibt im Versionsverlauf von Drive; wer sie hochgeladen hat, führt beim nächsten Abgleich zusammen,
+        // weil ihre Kennung in der Abstammung des neuen Stands fehlt.
+        conflicts = [
+          {
+            kind: 'project',
+            label: t("Google Drive"),
+            message: t("Die Datei in Drive war nicht lesbar und wurde durch Ihren Stand ersetzt; die vorige Fassung bleibt im Versionsverlauf von Google Drive. Grund: {0}", [got.message]),
+          },
+        ];
+      } else if (got.plain && !(await acceptsPlaintext(local, got.project))) {
         // Unverschlüsselt, obwohl das Projekt verschlüsselt ist (z. B. eine alte Version in Drive
         // wiederhergestellt): nicht übernehmen, sondern durch den verschlüsselten Stand ersetzen.
         conflicts = [
