@@ -9,7 +9,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("Enter"), t("Neuer Code auf gleicher Ebene darunter")],
       [t("{0}Enter / Einfg", [MOD]), t("Neuer Subcode")],
       [t("F2 / Doppelklick"), t("Umbenennen")],
-      [t("{0}⇧→ / {0}⇧←", [MOD_ALT]), t("Einrücken (zum Subcode machen) / Ausrücken")],
+      [t("{0}→ / {0}←", [MOD_ALT]), t("Einrücken (zum Subcode machen) / Ausrücken")],
       [t("Tab"), t("Codebaum verlassen (zum nächsten Bereich)")],
       [t("{0}↑ / {0}↓", [MOD_ALT]), t("Code unter Geschwistern verschieben")],
       ['↑ ↓', t("Auswahl bewegen")],

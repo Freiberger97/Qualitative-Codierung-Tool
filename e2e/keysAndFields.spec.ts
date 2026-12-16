@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { collectErrors, newProject, openSample, typeCodes } from './helpers';
+import { codeTree, collectErrors, newProject, openSample, typeCodes } from './helpers';
 
 test('Esc im Namensfeld des Detailbereichs verwirft die Änderung', async ({ page }) => {
   const errors = collectErrors(page);
@@ -127,5 +127,27 @@ test('Entf entfernt keine Codierung, die in der aktuellen Ansicht nicht zu sehen
   await page.keyboard.press('Delete');
   await expect(stripes).toHaveCount(before - 1);
   await expect(page.locator('.toast', { hasText: 'Codierung entfernt' })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Alt+→ / Alt+← rückt Codes im Baum ein und aus (ohne Umschalt, das unter Windows die Belegung wechselt)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await newProject(page);
+  await typeCodes(page, [
+    ['Arbeit', 0],
+    ['Familie', 0],
+  ]);
+  await expect.poll(() => codeTree(page)).toEqual(['1:Arbeit', '1:Familie']);
+  await page.locator('.code-row', { hasText: 'Familie' }).click();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(() => codeTree(page)).toEqual(['1:Arbeit', '2:Familie']);
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect.poll(() => codeTree(page)).toEqual(['1:Arbeit', '1:Familie']);
+  // die bisherige Belegung geht weiterhin
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await expect.poll(() => codeTree(page)).toEqual(['1:Arbeit', '2:Familie']);
+  // Menü und Tastenübersicht nennen die neue Taste
+  await page.locator('.code-row', { hasText: 'Familie' }).click({ button: 'right' });
+  await expect(page.locator('.menu-item', { hasText: 'Ausrücken' })).toContainText('Alt+←');
   expect(errors).toEqual([]);
 });

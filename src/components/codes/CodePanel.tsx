@@ -445,8 +445,9 @@ export function CodePanel() {
         break;
       case 'ArrowRight':
         e.preventDefault();
-        // Alt+Umschalt+→ / ← rückt ein bzw. aus (Tab bleibt der Weg aus dem Baum hinaus)
-        if (e.altKey && e.shiftKey) {
+        // Alt+→ / ← rückt ein bzw. aus, wie Alt+↑ / ↓ verschiebt (Tab bleibt der Weg aus dem Baum hinaus).
+        // Alt+Umschalt+→ / ← geht weiterhin, schaltet unter Windows aber oft die Tastaturbelegung um.
+        if (e.altKey) {
           if (cur) A.indentCode(cur.code.id);
           break;
         }
@@ -457,7 +458,7 @@ export function CodePanel() {
         break;
       case 'ArrowLeft':
         e.preventDefault();
-        if (e.altKey && e.shiftKey) {
+        if (e.altKey) {
           if (cur) A.outdentCode(cur.code.id);
           break;
         }
@@ -763,7 +764,7 @@ export function CodePanel() {
         {total > 0 && <div className="tree-drop-tail" />}
       </div>
       <div className="panel-footer tree-hint">
-        <kbd>{t("Enter")}</kbd> {t("neuer Code ·")}{' '} <kbd>{t("{0}⇧→", [MOD_ALT])}</kbd> {t("einrücken ·")}{' '} <kbd>{t("{0}⇧←", [MOD_ALT])}</kbd> {t("ausrücken ·")}{' '} <kbd>F2</kbd> {t("umbenennen ·")}{' '} <kbd>{t("Strg")}</kbd>/<kbd>⇧</kbd>{t("+Klick Mehrfachauswahl")}
+        <kbd>{t("Enter")}</kbd> {t("neuer Code ·")}{' '} <kbd>{t("{0}→", [MOD_ALT])}</kbd> {t("einrücken ·")}{' '} <kbd>{t("{0}←", [MOD_ALT])}</kbd> {t("ausrücken ·")}{' '} <kbd>F2</kbd> {t("umbenennen ·")}{' '} <kbd>{t("Strg")}</kbd>/<kbd>⇧</kbd>{t("+Klick Mehrfachauswahl")}
       </div>
     </section>
   );
