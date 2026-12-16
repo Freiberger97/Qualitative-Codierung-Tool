@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import {
   Highlighter,
   EyeOff,
@@ -37,7 +37,7 @@ import { isPhone } from '../layout/phone';
 import { useStore, setPending, select, openDocument, setGlobalPref, setCoderFilter, type HighlightMode } from '../../store/store';
 import { useProject, useViewProject, segmentsOfDocuments, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
-import { selectionToRange, selectRange, locateOffset, offsetLocator } from './selection';
+import { selectionToRange, selectRange, locateOffset, offsetLocator, rangeFor } from './selection';
 import { QuickCode } from './QuickCode';
 import { SELECTION_MIME } from '../dnd';
 import { menuJustClosed, openMenu, type MenuItem } from '../common/Menu';
@@ -69,6 +69,12 @@ const QC_GAP_TOUCH_BELOW = 30;
 const QC_GAP_TOUCH_ABOVE = 64;
 /** so viel Höhe braucht das Schnellcodier-Fenster mindestens (Kopf, Suchfeld, zwei bis drei Codes, Fußzeile) */
 const QC_MIN_HEIGHT = 250;
+/**
+ * CSS Custom Highlight API (Chromium ≥ 105, Safari ≥ 17.2, Firefox ≥ 140): Der Browser hebt einen
+ * Textbereich hervor, ohne dass der Text dafür in eigene <span> zerlegt wird.
+ */
+const CAN_HIGHLIGHT = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
+const PENDING_HIGHLIGHT = 'qc-pending';
 
 /* ------------------------------------------------------------------ */
 /* Absatz                                                              */
@@ -476,25 +482,33 @@ function DocumentView({ doc }: { doc: QDocument }) {
   }, [selectedSegmentId, hoverSegmentId, project.segments, project.codes, doc.id]);
 
   /* ---------- Markieren ---------- */
-  const captureSelection = useCallback(() => {
-    const root = textRef.current;
-    if (!root) return;
-    const r = selectionToRange(root);
-    if (!r) return;
-    const content = contentRef.current!.getBoundingClientRect();
-    setPending({
-      documentId: doc.id,
-      start: r.start,
-      end: r.end,
-      rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
-    });
-  }, [doc.id]);
+  /** `native`: mit dem Finger markiert – die Markierung des Systems bleibt stehen (siehe PendingSelection.native) */
+  const captureSelection = useCallback(
+    (native = false) => {
+      const root = textRef.current;
+      if (!root) return;
+      const r = selectionToRange(root);
+      if (!r) return;
+      const content = contentRef.current!.getBoundingClientRect();
+      setPending({
+        documentId: doc.id,
+        start: r.start,
+        end: r.end,
+        rect: { left: r.rect.left - content.left, right: r.rect.right - content.left, top: r.rect.top - content.top, bottom: r.rect.bottom - content.top },
+        ...(native ? { native: true } : {}),
+      });
+    },
+    [doc.id],
+  );
 
   const setRange = useCallback(
     (start: number, end: number) => {
       const root = textRef.current;
       if (!root) return;
       const rect = selectRange(root, start, end);
+      // Touch: Die Hervorhebung zeichnet der Browser (s. u.). Die eben gesetzte Markierung bliebe sonst
+      // als zweite Farbe darüber stehen – ohne Anfasser, weil sie nicht vom Finger stammt.
+      if (CAN_HIGHLIGHT && usingTouch()) window.getSelection()?.removeAllRanges();
       const content = contentRef.current!.getBoundingClientRect();
       setPending({
         documentId: doc.id,
@@ -508,17 +522,31 @@ function DocumentView({ doc }: { doc: QDocument }) {
     [doc.id],
   );
 
-  // Touch (Tablet): Markierungen entstehen ohne mouseup – über selectionchange erkennen
+  // Touch (Tablet, Handy): Markierungen entstehen ohne mouseup – über selectionchange erkennen
   useEffect(() => {
     let t: number | undefined;
+    const inText = () => {
+      const sel = window.getSelection();
+      const root = textRef.current;
+      return !!sel && !sel.isCollapsed && !!root && !!sel.anchorNode && root.contains(sel.anchorNode);
+    };
     const onSel = () => {
       if (!usingTouch()) return;
       window.clearTimeout(t);
+      const pend = useStore.getState().pending;
+      const mine = pend?.documentId === doc.id ? pend : null;
+      if (!inText()) {
+        // Markierung des Systems aufgehoben (Tippen daneben, Suchfeld …): Die eigene Hervorhebung übernimmt
+        if (mine?.native) setPending({ ...mine, native: false });
+        return;
+      }
+      const r = selectionToRange(textRef.current!);
+      // unverändert – etwa von der App selbst gesetzt
+      if (r && mine && r.start === mine.start && r.end === mine.end) return;
+      // Die Anfasser werden gezogen: Das Fenster geht aus dem Weg, bis der Finger ruht
+      if (mine?.native) setPending(null);
       t = window.setTimeout(() => {
-        const sel = window.getSelection();
-        const root = textRef.current;
-        if (!sel || sel.isCollapsed || !root || !sel.anchorNode || !root.contains(sel.anchorNode)) return;
-        captureSelection();
+        if (inText()) captureSelection(true);
       }, 350);
     };
     document.addEventListener('selectionchange', onSel);
@@ -565,7 +593,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
       else if (e.button === 0 && usingTouch() && !menuJustClosed()) codingsMenu(e.target as HTMLElement, e.clientX, e.clientY, true);
       return;
     }
-    captureSelection();
+    captureSelection(usingTouch());
   };
 
   /** Tastatur: Alt+↓/↑ wählt den nächsten/vorigen Absatz aus (Umschalt erweitert) → Schnellcodier-Fenster */
@@ -769,6 +797,29 @@ function DocumentView({ doc }: { doc: QDocument }) {
   const multipleCoders = useMemo(() => new Set(docSegs.map((x) => x.coderId ?? '')).size > 1, [docSegs]);
   const coderFilter = useStore((s) => s.coderFilter);
 
+  // Touch: Die Markierung des Systems überlebt nur, solange der Text nicht umgebaut wird. Die eigene
+  // Hervorhebung der Markierung zeichnet dort deshalb der Browser, statt den Absatz in <span> zu zerlegen.
+  const paintPending = CAN_HIGHLIGHT && usingTouch();
+  useEffect(() => {
+    if (!CAN_HIGHLIGHT) return;
+    const root = textRef.current;
+    const range = paintPending && docPending && !docPending.native && root ? rangeFor(root, docPending.start, docPending.end) : null;
+    if (range) CSS.highlights.set(PENDING_HIGHLIGHT, new Highlight(range));
+    else CSS.highlights.delete(PENDING_HIGHLIGHT);
+  });
+  useEffect(() => () => void (CAN_HIGHLIGHT && CSS.highlights.delete(PENDING_HIGHLIGHT)), []);
+  // Farbe ausgeschrieben: Ältere WebViews lösen var() in ::highlight() nicht auf
+  const pendingCss = paintPending
+    ? `::highlight(${PENDING_HIGHLIGHT}) { background-color: ${getComputedStyle(document.documentElement).getPropertyValue('--pending').trim() || 'rgba(61, 90, 128, 0.22)'}; }`
+    : '';
+
+  // Bildschirmtastatur auf, Gerät gedreht: Die Ansicht ändert ihre Höhe – Schnellcodier-Fenster neu einpassen
+  const [, refit] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  }, []);
+
   // Schnellcodier-Fenster positionieren
   let qcTop = 0;
   let qcLeft = 0;
@@ -961,6 +1012,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
         >
           <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''} ${hasMedia ? 'media-doc' : ''}`} ref={contentRef} style={{ fontSize }}>
             <style>{dynamicCss}</style>
+            {pendingCss && <style>{pendingCss}</style>}
             <div
               className="doc-text"
               ref={textRef}
@@ -971,7 +1023,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
               onDragStart={onDragStart}
             >
               {paras.map((p) => {
-                const inPending = docPending && docPending.start < Math.max(p.end, p.start + 1) && docPending.end > p.start;
+                const inPending = !paintPending && docPending && docPending.start < Math.max(p.end, p.start + 1) && docPending.end > p.start;
                 return (
                   <ParagraphView
                     key={p.index}

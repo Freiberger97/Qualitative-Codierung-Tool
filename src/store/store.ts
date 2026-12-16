@@ -46,6 +46,11 @@ export interface PendingSelection {
   rect?: { left: number; top: number; bottom: number; right: number };
   /** Text des Dokuments, auf den sich die Positionen beziehen (wird bei Textänderungen nachgeführt) */
   docText?: string;
+  /**
+   * Touch: Die Markierung des Systems steht noch (mit ihren Anfassern). Die App zeichnet dann keine
+   * eigene Hervorhebung – jeder Umbau des Textes würde die Markierung aufheben.
+   */
+  native?: boolean;
 }
 
 export interface RetrievalFilter {

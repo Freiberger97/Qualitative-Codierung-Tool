@@ -307,7 +307,8 @@ async function remoteFlow(release) {
     const stripes = await page.locator('.stripe').count();
     await page.locator('.para').nth(4).locator('.ptext').click({ clickCount: 3 });
     await page.locator('.quick-code .qc-item').first().waitFor();
-    await sleep(500);
+    // ist die Bildschirmtastatur eingeschaltet (zweiter Durchlauf), geht sie jetzt auf und die Ansicht wird kleiner
+    await sleep(2000);
     shot(`${tag}schnellfenster`);
     await quickCodeFits(page, 'bei markiertem Absatz');
     await page.locator('.quick-code .qc-item').first().click();
@@ -333,7 +334,7 @@ async function remoteFlow(release) {
     check((await page.locator('.menu').count()) === 0, 'dabei öffnet sich kein zweites Menü über dem Schnellfenster');
     await quickCodeFits(page, 'nach langem Drücken');
     check(await page.evaluate(() => !document.activeElement?.closest('.quick-code')), 'Schnellfenster öffnet die Bildschirmtastatur nicht von selbst');
-    // Steht die Markierung des Systems noch, lässt sie sich an den Anfassern erweitern
+    // Die Markierung des Systems muss stehen bleiben: Nur dann lässt sie sich an den Anfassern erweitern
     const native = await page.evaluate(() => {
       const sel = getSelection();
       if (!sel || sel.isCollapsed) return null;
@@ -341,18 +342,19 @@ async function remoteFlow(release) {
       const last = rects[rects.length - 1];
       return { text: String(sel), x: last.right, y: last.bottom, dpr: devicePixelRatio };
     });
+    check(native?.text.trim() === marked, 'die Markierung des Systems bleibt dabei stehen (Anfasser zum Erweitern)', JSON.stringify(native));
     if (native) {
-      note(`die Markierung des Systems bleibt stehen („${native.text}“)`);
       // der rechte Anfasser hängt unter dem Ende der Markierung: ein Stück nach rechts ziehen
       const handle = toScreen(native.x + 8, native.y + 12, native.dpr);
       sh(`input swipe ${handle.x} ${handle.y} ${handle.x + Math.round(70 * native.dpr)} ${handle.y} 800`);
       await sleep(1500);
-      const wider = await snippet();
-      note(wider.length > marked.length ? `mit dem Anfasser erweitert auf „${wider}“` : `der Anfasser ließ sich im Probelauf nicht greifen (weiterhin „${wider}“)`);
-      shot(`${tag}finger-erweitert`);
       await page.locator('.quick-code .qc-item').first().waitFor({ timeout: 15_000 });
-    } else {
-      note('die Markierung des Systems ist nach dem Loslassen aufgehoben – erweitern über „Satz“ und „Absatz“ im Schnellfenster');
+      const wider = await snippet();
+      // Hinweis statt Prüfung: Wo genau der Anfasser zu greifen ist, legt Android fest, nicht die App
+      note(wider.length > marked.length ? `mit dem Anfasser erweitert auf „${wider}“` : `der Anfasser ließ sich im Probelauf nicht greifen (weiterhin „${wider}“)`);
+      await sleep(600);
+      shot(`${tag}finger-erweitert`);
+      await quickCodeFits(page, 'nach dem Ziehen am Anfasser');
     }
     const item = await screenPoint(page.locator('.quick-code .qc-item').first(), 0.3, 0.5);
     sh(`input tap ${item.x} ${item.y}`);

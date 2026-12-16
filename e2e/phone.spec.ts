@@ -129,3 +129,69 @@ test('Handy: Schnellcodier-Fenster bleibt im Bild, Antippen zeigt die Codierunge
 
   expect(errors).toEqual([]);
 });
+
+test('Handy: Die Markierung des Systems bleibt stehen und lässt sich erweitern', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  const qc = page.locator('.quick-code');
+  const snippet = qc.locator('.qc-snippet');
+  /** markiert wie das System nach langem Drücken bzw. beim Ziehen der Anfasser: Wörter `from`–`to` des 5. Absatzes */
+  const selectWords = (from: number, to: number) =>
+    page.evaluate(
+      ([from, to]) => {
+        const text = document.querySelectorAll('.para')[4].querySelector('.ptext .tx')!.firstChild as Text;
+        const words = [...text.data.matchAll(/\S+/g)];
+        const r = document.createRange();
+        r.setStart(text, words[from].index!);
+        r.setEnd(text, words[to].index! + words[to][0].length);
+        const s = getSelection()!;
+        s.removeAllRanges();
+        s.addRange(r);
+        return r.toString();
+      },
+      [from, to],
+    );
+  const nativeSelection = () => page.evaluate(() => String(getSelection()));
+  const painted = () => page.evaluate(() => (CSS as unknown as { highlights: Map<string, unknown> }).highlights.has('qc-pending'));
+
+  // Finger auf dem Text, das System markiert ein Wort
+  await page.locator('.para').nth(4).locator('.ptext').dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+  const word = await selectWords(1, 1);
+  await expect(snippet).toHaveText(`„${word}“`);
+  // die Markierung (und damit ihre Anfasser) steht noch: Der Text wurde für die Hervorhebung nicht umgebaut
+  expect(await nativeSelection()).toBe(word);
+  await expect(page.locator('.tx.pending')).toHaveCount(0);
+  expect(await painted()).toBe(false);
+
+  // Anfasser ziehen: Das Fenster geht aus dem Weg und kommt mit der erweiterten Markierung zurück
+  const wider = await selectWords(1, 4);
+  await expect(qc).toHaveCount(0);
+  await expect(snippet).toHaveText(`„${wider}“`);
+  expect(await nativeSelection()).toBe(wider);
+
+  // Markierung des Systems aufgehoben (z. B. durch Tippen ins Suchfeld): Die App hebt die Stelle selbst hervor
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await expect.poll(painted).toBe(true);
+  await expect(snippet).toHaveText(`„${wider}“`);
+  await expect(page.locator('.tx.pending')).toHaveCount(0);
+
+  // „Satz“ erweitert auf den ganzen Satz – weiterhin ohne Umbau des Textes
+  await qc.getByRole('button', { name: 'Satz', exact: true }).tap();
+  await expect(snippet).not.toHaveText(`„${wider}“`);
+  expect(await painted()).toBe(true);
+  expect(await nativeSelection()).toBe('');
+
+  // erneut lang drücken im selben Absatz: Die neue Markierung des Systems überlebt
+  const again = await selectWords(3, 3);
+  await expect(snippet).toHaveText(`„${again}“`);
+  expect(await nativeSelection()).toBe(again);
+  expect(await painted()).toBe(false);
+
+  // Code antippen: codiert genau die markierte Stelle
+  const stripes = await page.locator('.stripe').count();
+  await qc.locator('.qc-item').first().tap();
+  await expect(page.locator('.stripe')).toHaveCount(stripes + 1);
+  await expect(qc).toHaveCount(0);
+  expect(await nativeSelection()).toBe('');
+  expect(errors).toEqual([]);
+});
