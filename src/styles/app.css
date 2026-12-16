@@ -963,8 +963,14 @@ label.check {
   outline: none;
   background: var(--hover);
 }
+/* „button.danger“ (rote Fläche, weiße Schrift) gilt hier nicht: Menüeinträge sind rot beschriftet */
 .menu-item.danger {
   color: var(--danger);
+  background: transparent;
+}
+.menu-item.danger:hover:not(:disabled),
+.menu-item.danger:focus-visible {
+  background: var(--danger-soft);
 }
 .menu-icon {
   width: 16px;
@@ -1477,7 +1483,11 @@ label.check {
 .quick-code {
   position: absolute;
   z-index: 50;
+  /* Spalte: Bei knapper Höhe (max-height vom Viewer) schrumpft nur die Liste */
+  display: flex;
+  flex-direction: column;
   width: 320px;
+  max-width: calc(100vw - 24px);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1489,6 +1499,7 @@ label.check {
 }
 .qc-head {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   padding: 7px 6px 4px 10px;
@@ -1504,10 +1515,13 @@ label.check {
   text-overflow: ellipsis;
 }
 .quick-code input {
+  flex: none;
   margin: 0 8px;
   width: calc(100% - 16px);
 }
 .qc-list {
+  flex: 0 1 auto;
+  min-height: 30px;
   max-height: 260px;
   overflow: auto;
   padding: 6px 5px 4px;
@@ -1554,6 +1568,8 @@ label.check {
 }
 .qc-foot {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 6px 8px 8px;
   border-top: 1px solid var(--border);
@@ -1561,6 +1577,7 @@ label.check {
 .qc-foot button {
   padding: 3px 8px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ---------------- Inspector ---------------- */
@@ -3648,6 +3665,18 @@ button.save-state:hover {
   }
   .quick-code .qc-item {
     min-height: 40px;
+  }
+  /* vier fingergroße Schaltflächen in einer Zeile: ohne Symbole, gleichmäßig verteilt */
+  .qc-foot {
+    gap: 4px;
+  }
+  .qc-foot button.small {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 6px;
+  }
+  .qc-foot button svg {
+    display: none;
   }
   .stripe {
     min-width: 8px;

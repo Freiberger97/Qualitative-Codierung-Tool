@@ -27,11 +27,13 @@ interface Props {
   left: number;
   /** oberhalb der Markierung anzeigen */
   above?: boolean;
+  /** verfügbare Höhe – ist sie knapp, wird die Codeliste kürzer (kleine Bildschirme) */
+  maxHeight?: number;
   onExpand: (start: number, end: number) => void;
 }
 
 /** Schnellcodier-Fenster: erscheint beim Markieren von Text. */
-export function QuickCode({ top, left, above, onExpand }: Props) {
+export function QuickCode({ top, left, above, maxHeight, onExpand }: Props) {
   const project = useStore((s) => s.project)!;
   const pending = useStore((s) => s.pending)!;
   const recent = useStore((s) => s.recentCodeIds);
@@ -122,7 +124,7 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
   return (
     <div
       className={`quick-code ${above ? 'above' : ''}`}
-      style={{ top, left }}
+      style={{ top, left, maxHeight }}
       onMouseDown={(ev) => ev.stopPropagation()}
       onMouseUp={(ev) => ev.stopPropagation()}
       role="dialog"

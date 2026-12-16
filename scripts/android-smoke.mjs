@@ -101,9 +101,37 @@ async function screenPoint(locator, fx = 0.5, fy = 0.5) {
     const b = el.getBoundingClientRect();
     return { x: b.left, y: b.top, w: b.width, h: b.height, dpr: devicePixelRatio };
   });
+  return toScreen(r.x + r.w * fx, r.y + r.h * fy, r.dpr);
+}
+/** Punkt der Seite (CSS-Pixel im Fenster) → Bildschirmkoordinate */
+function toScreen(x, y, dpr) {
   const webview = uiNodes().find((n) => n.cls === 'android.webkit.WebView');
   if (!webview) throw new Error('WebView in der Bedienhilfen-Sicht nicht gefunden');
-  return { x: Math.round(webview.left + (r.x + r.w * fx) * r.dpr), y: Math.round(webview.top + (r.y + r.h * fy) * r.dpr) };
+  return { x: Math.round(webview.left + x * dpr), y: Math.round(webview.top + y * dpr) };
+}
+/** Punkt am Anfang eines Textstücks (das über mehrere Zeilen laufen kann) */
+async function textPoint(locator) {
+  const r = await locator.evaluate((el) => {
+    const b = el.getClientRects()[0];
+    return { x: b.left + Math.min(b.width / 2, 20), y: b.top + b.height / 2, dpr: devicePixelRatio };
+  });
+  return toScreen(r.x, r.y, r.dpr);
+}
+/** Das Schnellfenster liegt ganz im sichtbaren Text, seine Schaltflächen ragen nicht heraus */
+async function quickCodeFits(page, when) {
+  const m = await page.evaluate(() => {
+    const round = (r) => ({ top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) });
+    const qc = round(document.querySelector('.quick-code').getBoundingClientRect());
+    const view = round(document.querySelector('.viewer-scroll').getBoundingClientRect());
+    const input = round(document.querySelector('.quick-code input').getBoundingClientRect());
+    const foot = Math.round(Math.max(...[...document.querySelectorAll('.qc-foot button')].map((b) => b.getBoundingClientRect().right)));
+    return { qc, view, input, foot, width: innerWidth };
+  });
+  check(
+    m.qc.top >= m.view.top - 1 && m.qc.bottom <= m.view.bottom + 1 && m.qc.left >= 0 && m.qc.right <= m.width + 1 && m.input.top >= m.view.top - 1 && m.foot <= m.qc.right + 1,
+    `Schnellfenster ${when} vollständig im Bild (Suchfeld, Liste, Fußzeile)`,
+    JSON.stringify(m),
+  );
 }
 const matching = (re) => uiNodes().filter((n) => re.test(n.text) || re.test(n.desc));
 const findNode = (re) => matching(re)[0];
@@ -279,7 +307,9 @@ async function remoteFlow(release) {
     const stripes = await page.locator('.stripe').count();
     await page.locator('.para').nth(4).locator('.ptext').click({ clickCount: 3 });
     await page.locator('.quick-code .qc-item').first().waitFor();
+    await sleep(500);
     shot(`${tag}schnellfenster`);
+    await quickCodeFits(page, 'bei markiertem Absatz');
     await page.locator('.quick-code .qc-item').first().click();
     await until(async () => (await page.locator('.stripe').count()) > stripes, 'neue Codierung erscheint');
     ok('Absatz markiert und codiert');
@@ -293,17 +323,66 @@ async function remoteFlow(release) {
     const at = await screenPoint(para, 0.3, 0.5);
     sh(`input swipe ${at.x} ${at.y} ${at.x} ${at.y} 900`);
     await page.locator('.quick-code .qc-item').first().waitFor({ timeout: 15_000 });
-    const marked = await page.evaluate(() => String(getSelection()));
     await sleep(800);
     shot(`${tag}finger-markiert`);
-    check(marked.trim().length > 0, `langes Drücken markiert Text („${marked.trim()}“), das Schnellfenster erscheint`);
+    // was die App markiert hat, steht im Kopf des Schnellfensters
+    const snippet = async () => ((await page.locator('.quick-code .qc-snippet').textContent()) ?? '').replace(/^„|“$/g, '').trim();
+    const marked = await snippet();
+    check(marked.length > 0, `langes Drücken markiert Text („${marked}“), das Schnellfenster erscheint`);
+    // Android meldet langes Drücken auch als Rechtsklick – ein zweites Menü darf deshalb nicht aufgehen
+    check((await page.locator('.menu').count()) === 0, 'dabei öffnet sich kein zweites Menü über dem Schnellfenster');
+    await quickCodeFits(page, 'nach langem Drücken');
     check(await page.evaluate(() => !document.activeElement?.closest('.quick-code')), 'Schnellfenster öffnet die Bildschirmtastatur nicht von selbst');
+    // Steht die Markierung des Systems noch, lässt sie sich an den Anfassern erweitern
+    const native = await page.evaluate(() => {
+      const sel = getSelection();
+      if (!sel || sel.isCollapsed) return null;
+      const rects = sel.getRangeAt(0).getClientRects();
+      const last = rects[rects.length - 1];
+      return { text: String(sel), x: last.right, y: last.bottom, dpr: devicePixelRatio };
+    });
+    if (native) {
+      note(`die Markierung des Systems bleibt stehen („${native.text}“)`);
+      // der rechte Anfasser hängt unter dem Ende der Markierung: ein Stück nach rechts ziehen
+      const handle = toScreen(native.x + 8, native.y + 12, native.dpr);
+      sh(`input swipe ${handle.x} ${handle.y} ${handle.x + Math.round(70 * native.dpr)} ${handle.y} 800`);
+      await sleep(1500);
+      const wider = await snippet();
+      note(wider.length > marked.length ? `mit dem Anfasser erweitert auf „${wider}“` : `der Anfasser ließ sich im Probelauf nicht greifen (weiterhin „${wider}“)`);
+      shot(`${tag}finger-erweitert`);
+      await page.locator('.quick-code .qc-item').first().waitFor({ timeout: 15_000 });
+    } else {
+      note('die Markierung des Systems ist nach dem Loslassen aufgehoben – erweitern über „Satz“ und „Absatz“ im Schnellfenster');
+    }
     const item = await screenPoint(page.locator('.quick-code .qc-item').first(), 0.3, 0.5);
     sh(`input tap ${item.x} ${item.y}`);
     await until(async () => (await page.locator('.stripe').count()) !== stripes, 'Antippen eines Codes codiert die Stelle', 15_000);
     ok('Code per Fingertipp vergeben');
     await sleep(800);
     shot(`${tag}finger-codiert`);
+  }, recover);
+
+  await part('Antippen einer codierten Stelle', async () => {
+    // Touch kennt keinen Rechtsklick: Antippen zeigt, was an der Stelle codiert ist
+    const coded = page.locator('.doc-text .tx[class*=" s-"]').first();
+    await coded.scrollIntoViewIfNeeded();
+    await sleep(500);
+    const at = await textPoint(coded);
+    sh(`input tap ${at.x} ${at.y}`);
+    await page.locator('.menu .menu-header').waitFor({ timeout: 15_000 });
+    await sleep(600);
+    shot(`${tag}antippen`);
+    const header = await page.locator('.menu .menu-header').textContent();
+    check(header === L('Codierungen an dieser Stelle'), 'Antippen einer codierten Stelle zeigt die Codierungen dort', header ?? '');
+    const colors = await page.locator('.menu .menu-item.danger').first().evaluate((el) => {
+      const c = getComputedStyle(el);
+      return { text: c.color, bg: c.backgroundColor, label: el.textContent };
+    });
+    check(colors.bg !== colors.text && !!colors.label?.trim(), `„${colors.label?.trim()}“ ist lesbar (rote Schrift, keine rote Fläche)`, JSON.stringify(colors));
+    check((await page.locator('.quick-code').count()) === 0, 'ein kurzes Antippen markiert nichts');
+    back();
+    await page.locator('.menu').waitFor({ state: 'detached', timeout: 10_000 });
+    check(await inFront(), 'Zurück-Taste schließt das Menü, die App bleibt offen');
   }, recover);
 
   await part('Bildschirmtastatur', async () => {

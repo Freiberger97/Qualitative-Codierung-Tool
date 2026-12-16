@@ -40,7 +40,7 @@ import * as A from '../../store/actions';
 import { selectionToRange, selectRange, locateOffset, offsetLocator } from './selection';
 import { QuickCode } from './QuickCode';
 import { SELECTION_MIME } from '../dnd';
-import { openMenu, type MenuItem } from '../common/Menu';
+import { menuJustClosed, openMenu, type MenuItem } from '../common/Menu';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
 import { promptDialog } from '../common/modal';
 import { importDocumentsInteractive, newDocumentFromText, editDocumentText } from '../documents/DocumentPanel';
@@ -62,6 +62,13 @@ import { MOD_ALT } from '../keys';
 
 const STRIPE_COL = 11;
 const LABEL_LANE = 150;
+/** Abstand des Schnellcodier-Fensters zur Markierung und zum Rand der Ansicht */
+const QC_GAP = 8;
+/** … auf Touch: unter der Markierung hängen die Anfasser, darüber steht die Leiste des Systems */
+const QC_GAP_TOUCH_BELOW = 30;
+const QC_GAP_TOUCH_ABOVE = 64;
+/** so viel Höhe braucht das Schnellcodier-Fenster mindestens (Kopf, Suchfeld, zwei bis drei Codes, Fußzeile) */
+const QC_MIN_HEIGHT = 250;
 
 /* ------------------------------------------------------------------ */
 /* Absatz                                                              */
@@ -554,6 +561,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) {
       if (docPending && e.button === 0) setPending(null);
+      // Touch kennt keinen Rechtsklick: Antippen einer codierten Stelle zeigt, was dort codiert ist
+      else if (e.button === 0 && usingTouch() && !menuJustClosed()) codingsMenu(e.target as HTMLElement, e.clientX, e.clientY, true);
       return;
     }
     captureSelection();
@@ -643,16 +652,61 @@ function DocumentView({ doc }: { doc: QDocument }) {
     }
   };
 
+  const playItem = (offset: number): MenuItem[] =>
+    hasMedia && marks.length
+      ? [{ label: tr("Ab hier abspielen ({0})", [formatClock(timeAt(marks, offset))]), icon: <Play size={15} />, onClick: () => playFrom(offset) }, { divider: true }]
+      : [];
+
+  /**
+   * Menü mit den Codierungen an der angeklickten Stelle (Rechtsklick, auf Touch: Antippen).
+   * Liefert false, wenn kein Menü geöffnet wurde.
+   */
+  const codingsMenu = (target: HTMLElement, x: number, y: number, touch: boolean): boolean => {
+    const p = useStore.getState().project!;
+    const span = target.closest('.tx') as HTMLElement | null;
+    if (!span) return false;
+    const ids = Array.from(span.classList)
+      .map(segIdOfClass)
+      .filter((id): id is ID => !!id && !!p.segments[id]);
+    const spanOffset = Number(span.dataset.s);
+    if (!ids.length) {
+      // nur per Rechtsklick – sonst erschiene das Menü bei jedem Fingertipp in ein Transkript
+      const play = touch ? [] : playItem(spanOffset).slice(0, 1);
+      if (play.length) openMenu({ x, y }, play);
+      return play.length > 0;
+    }
+    const items: MenuItem[] = [...playItem(spanOffset), { header: tr("Codierungen an dieser Stelle") }];
+    // Codieren mehrere Personen, steht die Person dabei – sonst sind gleiche Codes nicht zu unterscheiden
+    const coderIds = new Set(ids.map((id) => p.segments[id].coderId ?? ''));
+    const me = getCoderIdentity();
+    const who = (id: ID) => (coderIds.size > 1 ? ` (${coderName(p, p.segments[id].coderId, me)})` : '');
+    for (const id of ids) {
+      const c = p.codes[p.segments[id].codeId];
+      items.push({
+        label: tr("{0} – auswählen", [`${c?.name}${who(id)}`]),
+        icon: <span className="swatch" style={{ background: c?.color }} />,
+        onClick: () => select({ kind: 'segment', id }),
+      });
+    }
+    items.push({ divider: true });
+    for (const id of ids) {
+      const c = p.codes[p.segments[id].codeId];
+      items.push({ label: tr("„{0}“ entfernen", [`${c?.name}${who(id)}`]), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
+    }
+    openMenu({ x, y }, items);
+    return true;
+  };
+
   const onContextMenu = (e: MouseEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest('.quick-code')) return;
+    // Touch: Langes Drücken markiert Text und öffnet so das Schnellcodier-Fenster. Android meldet es
+    // zusätzlich als Rechtsklick – ein zweites Menü läge über dem Fenster und höbe die Markierung auf.
+    // Die Codierungen einer Stelle zeigt dort das Antippen (onMouseUp).
+    if (usingTouch()) return;
     const st = useStore.getState();
     const p = st.project!;
     const pend = st.pending?.documentId === doc.id ? st.pending : null;
-    const playItem = (offset: number): MenuItem[] =>
-      hasMedia && marks.length
-        ? [{ label: tr("Ab hier abspielen ({0})", [formatClock(timeAt(marks, offset))]), icon: <Play size={15} />, onClick: () => playFrom(offset) }, { divider: true }]
-        : [];
     if (pend) {
       e.preventDefault();
       const items: MenuItem[] = [
@@ -696,40 +750,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
       openMenu({ x: e.clientX, y: e.clientY }, items);
       return;
     }
-    const span = target.closest('.tx') as HTMLElement | null;
-    if (!span) return;
-    const ids = Array.from(span.classList)
-      .map(segIdOfClass)
-      .filter((id): id is ID => !!id && !!p.segments[id]);
-    const spanOffset = Number(span.dataset.s);
-    if (!ids.length) {
-      const play = playItem(spanOffset).slice(0, 1);
-      if (play.length) {
-        e.preventDefault();
-        openMenu({ x: e.clientX, y: e.clientY }, play);
-      }
-      return;
-    }
-    e.preventDefault();
-    const items: MenuItem[] = [...playItem(spanOffset), { header: tr("Codierungen an dieser Stelle") }];
-    // Codieren mehrere Personen, steht die Person dabei – sonst sind gleiche Codes nicht zu unterscheiden
-    const coderIds = new Set(ids.map((id) => p.segments[id].coderId ?? ''));
-    const me = getCoderIdentity();
-    const who = (id: ID) => (coderIds.size > 1 ? ` (${coderName(p, p.segments[id].coderId, me)})` : '');
-    for (const id of ids) {
-      const c = p.codes[p.segments[id].codeId];
-      items.push({
-        label: tr("{0} – auswählen", [`${c?.name}${who(id)}`]),
-        icon: <span className="swatch" style={{ background: c?.color }} />,
-        onClick: () => select({ kind: 'segment', id }),
-      });
-    }
-    items.push({ divider: true });
-    for (const id of ids) {
-      const c = p.codes[p.segments[id].codeId];
-      items.push({ label: tr("„{0}“ entfernen", [`${c?.name}${who(id)}`]), icon: <Trash2 size={15} />, danger: true, onClick: () => A.removeSegment(id) });
-    }
-    openMenu({ x: e.clientX, y: e.clientY }, items);
+    if (codingsMenu(target, e.clientX, e.clientY, false)) e.preventDefault();
   };
 
   const onDragStart = (e: React.DragEvent) => {
@@ -752,16 +773,29 @@ function DocumentView({ doc }: { doc: QDocument }) {
   let qcTop = 0;
   let qcLeft = 0;
   let qcAbove = false;
+  let qcMaxHeight: number | undefined;
   if (docPending?.rect && contentRef.current && scrollRef.current) {
     const w = textRef.current?.clientWidth ?? 600;
     qcLeft = Math.max(8, Math.min(docPending.rect.left, w - 330));
     // Nach oben aufklappen, wenn unterhalb der Markierung zu wenig Platz ist
     const contentTop = contentRef.current.getBoundingClientRect().top;
     const view = scrollRef.current.getBoundingClientRect();
+    // Touch: Abstand für die Anfasser (unter der Markierung) und die Leiste „Kopieren …“ des Systems (darüber)
+    const touch = usingTouch();
+    const gapBelow = touch ? QC_GAP_TOUCH_BELOW : QC_GAP;
+    const gapAbove = touch ? QC_GAP_TOUCH_ABOVE : QC_GAP;
     const spaceBelow = view.bottom - (contentTop + docPending.rect.bottom);
     const spaceAbove = contentTop + docPending.rect.top - view.top;
     qcAbove = spaceBelow < 380 && spaceAbove > spaceBelow;
-    qcTop = qcAbove ? docPending.rect.top - 8 : docPending.rect.bottom + 8;
+    qcTop = qcAbove ? docPending.rect.top - gapAbove : docPending.rect.bottom + gapBelow;
+    // Kleine Bildschirme: Das Fenster kürzt seine Liste, statt aus dem Bild zu ragen …
+    qcMaxHeight = (qcAbove ? spaceAbove - gapAbove : spaceBelow - gapBelow) - QC_GAP;
+    if (qcMaxHeight < QC_MIN_HEIGHT) {
+      // … und passt es weder über noch unter die Markierung (Handy, lange Markierung), steht es am unteren Bildrand
+      qcAbove = true;
+      qcTop = view.bottom - contentTop - QC_GAP;
+      qcMaxHeight = view.height - 2 * QC_GAP;
+    }
   }
 
   const setMode = (m: HighlightMode) => setGlobalPref('highlightMode', m);
@@ -964,7 +998,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
               selectedSegmentId={selectedSegmentId}
               coders={multipleCoders ? project.coders : null}
             />
-            {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} onExpand={setRange} />}
+            {docPending && quickEnabled && docPending.rect && <QuickCode top={qcTop} left={qcLeft} above={qcAbove} maxHeight={qcMaxHeight} onExpand={setRange} />}
           </div>
         </div>
       )}

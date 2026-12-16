@@ -31,9 +31,15 @@ export function openMenuAt(el: HTMLElement, items: MenuItem[], align: 'left' | '
   openMenu({ x: align === 'left' ? r.left : r.right, y: r.bottom + 4 }, items, align === 'right' ? -1 : undefined);
 }
 
+let closedAt = -Infinity;
+
 export function closeMenu() {
+  if (useMenu.getState().open) closedAt = performance.now();
   useMenu.setState({ open: null });
 }
+
+/** true, wenn eben erst ein Menü geschlossen wurde – derselbe Fingertipp soll dann nicht gleich das nächste öffnen */
+export const menuJustClosed = (ms = 400) => performance.now() - closedAt < ms;
 
 export function MenuHost() {
   const open = useMenu((s) => s.open);

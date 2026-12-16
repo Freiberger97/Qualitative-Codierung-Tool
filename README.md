@@ -74,6 +74,7 @@ Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Q
 
 - **Markieren und codieren per Finger:** Text wie gewohnt markieren – im Text wie in der PDF-Ansicht. Das Schnellcodier-Fenster erscheint, ohne die Bildschirmtastatur zu öffnen; Codes werden einfach angetippt. Erst wenn Sie in das Suchfeld tippen, erscheint die Tastatur.
 - **Langes Drücken** auf einen Code öffnet sein Menü (ersetzt den Rechtsklick).
+- **Antippen einer codierten Textstelle** zeigt, was dort codiert ist: Codierung auswählen oder entfernen (ersetzt den Rechtsklick im Text). Langes Drücken im Text markiert wie gewohnt ein Wort.
 - **Mehrere Codes:** *Mehrere auswählen …* im Code-Menü startet den Auswahlmodus. Jedes Antippen wählt einen Code aus oder ab, *Fertig* beendet den Modus; dazwischen stehen alle Sammelaktionen bereit.
 - Größere Bedienflächen bei Touch-Bedienung. Eingabefelder nutzen mindestens 16 px Schrift, damit iPadOS nicht hineinzoomt.
 - **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
@@ -105,7 +106,8 @@ Voraussetzungen: Android 7 oder neuer und die Systemkomponente „Android System
 - Dokumente und Codesystem liegen in einer **Schublade** (Symbol oben links), der Text hat die volle Breite. Ein Dokument anzutippen schließt die Schublade.
 - Der Detailbereich öffnet sich wie am Tablet im Hochformat als Schublade von rechts.
 - Die **Zurück-Taste** schließt, was gerade offen ist (Menü, Dialog, Schnellcodier-Fenster, Schublade). Ist nichts offen, geht die App in den Hintergrund; das Projekt bleibt geöffnet.
-- Markieren, Codieren und langes Drücken funktionieren wie unter „Tablet“ beschrieben.
+- **Codieren:** Langes Drücken markiert ein Wort, die Anfasser erweitern die Markierung; *Satz* und *Absatz* im Schnellcodier-Fenster erweitern sie mit einem Fingertipp. Ein Tippen auf die Absatznummer markiert den ganzen Absatz. Das Fenster kürzt auf kleinen Bildschirmen seine Codeliste (sie lässt sich schieben), damit Suchfeld und Schaltflächen sichtbar bleiben.
+- Antippen einer codierten Stelle und langes Drücken auf einen Code funktionieren wie unter „Tablet“ beschrieben.
 
 **Was die App nicht kann:** gemeinsamer Ordner (siehe oben) und Drucken – der Codierleitfaden lässt sich stattdessen als HTML oder Word sichern und aus einer anderen App drucken. Die Installation als Web-App und Updates über den Service Worker entfallen; neue Fassungen kommen als neue APK.
 
