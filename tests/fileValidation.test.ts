@@ -22,6 +22,15 @@ describe('Prüfung eingelesener Projektdateien', () => {
     expect(() => parseProjectFile(fileWith((p) => (p.codes.x = 'kaputt')))).toThrow(/beschädigt/);
   });
 
+  it('weist leere (null) oder fehlende Grundsammlungen ab; später hinzugekommene dürfen fehlen', () => {
+    for (const k of ['codes', 'documents', 'segments', 'coders', 'summaries', 'progress', 'deleted'])
+      expect(() => parseProjectFile(fileWith((p) => (p[k] = null))), k).toThrow(new RegExp(`beschädigt.*${k}`));
+    expect(() => parseProjectFile(fileWith((p) => delete p.segments))).toThrow(/beschädigt.*segments/);
+    const old = parseProjectFile(fileWith((p) => (delete p.progress, delete p.changelog, delete p.summaries)));
+    expect(old.progress).toEqual({});
+    expect(Object.keys(old.segments).length).toBeGreaterThan(0);
+  });
+
   it('repariert Typfehler, die keine Daten kosten', () => {
     const p = parseProjectFile(
       fileWith((raw) => {
@@ -68,6 +77,24 @@ describe('Prüfung eingelesener Projektdateien', () => {
     const r = await folderSyncOnce(dir, local, who, emptyFolderState(local.id), new MemBases(), null);
     expect(r.unreadable).toContain('beispiel.kaputt-0000.qcproj');
     expect((r.project as Project).documents[docId].text).toBe(local.documents[docId].text);
+  });
+
+  it('im gemeinsamen Ordner: eine Datei mit „segments: null“ löscht keine Codierungen', async () => {
+    const dir = new MemDir();
+    const local = createSampleProject();
+    const who: Participant = { id: 'me1234', name: 'Ich' };
+    const bases = new MemBases();
+    const peerFile = (project: unknown, lastModified: number) =>
+      dir.files.set('beispiel.x-0000.qcproj', { content: JSON.stringify({ ...JSON.parse(serializeProject(local)), project, participant: { id: 'x0', name: 'X' } }), lastModified });
+    // X hat denselben Stand; nach dem ersten Abgleich ist er die gemeinsame Basis
+    peerFile(JSON.parse(serializeProject(local)).project, 5);
+    const first = await folderSyncOnce(dir, local, who, emptyFolderState(local.id), bases, null);
+    expect(first.unreadable).toEqual([]);
+    // dann liegt von X eine beschädigte Datei im Ordner
+    peerFile({ ...JSON.parse(serializeProject(local)).project, segments: null }, 6);
+    const r = await folderSyncOnce(dir, first.project as Project, who, first.state, bases, null);
+    expect(r.unreadable).toContain('beispiel.x-0000.qcproj');
+    expect(Object.keys((r.project as Project).segments).sort()).toEqual(Object.keys(local.segments).sort());
   });
 
   it('der eigene gespeicherte Stand wird weiterhin repariert statt abgewiesen', () => {

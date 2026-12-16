@@ -258,6 +258,8 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 const str = (x: unknown, fallback = ''): string => (typeof x === 'string' ? x : typeof x === 'number' || typeof x === 'boolean' ? String(x) : fallback);
 const finite = (x: unknown, fallback = 0): number => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
 const PROJECT_COLLECTIONS = ['codes', 'documents', 'documentGroups', 'segments', 'coders', 'summaries', 'logbook', 'changelog', 'progress'] as const;
+/** Sammlungen, die jede Projektdatei enthält (seit der ersten Version) */
+const CORE_COLLECTIONS: readonly string[] = ['codes', 'documents', 'segments'];
 
 /**
  * Grobe Formprüfung einer eingelesenen Projektdatei (Import, gemeinsamer Ordner, Drive), bevor
@@ -270,11 +272,15 @@ export function assertProjectShape(p: unknown): asserts p is Project {
     throw new Error(t("Die Datei ist beschädigt oder unvollständig ({0}).", [detail]));
   };
   if (!isRecord(p)) return fail('project');
+  // Fehlende oder leere (null) Sammlungen nicht stillschweigend durch {} ersetzen: Beim Abgleich sähe
+  // sonst alles darin wie gelöscht aus und würde auch bei den anderen Beteiligten entfernt.
+  // Nur später hinzugekommene Sammlungen dürfen in älteren Dateien fehlen.
   for (const k of PROJECT_COLLECTIONS) {
     const v = p[k];
-    if (v !== undefined && v !== null && !isRecord(v)) fail(k);
+    if (v === undefined && !CORE_COLLECTIONS.includes(k)) continue;
+    if (!isRecord(v)) fail(k);
   }
-  if (p.deleted !== undefined && p.deleted !== null && !isRecord(p.deleted)) fail('deleted');
+  if (p.deleted !== undefined && !isRecord(p.deleted)) fail('deleted');
   for (const [k, d] of Object.entries((p.documents ?? {}) as Record<string, unknown>))
     if (!isRecord(d) || typeof d.text !== 'string') fail(t("Dokument „{0}“ ohne Text", [isRecord(d) ? str(d.name, k) : k]));
   for (const [k, c] of Object.entries((p.codes ?? {}) as Record<string, unknown>)) if (!isRecord(c)) fail(t("Code {0}", [k]));
