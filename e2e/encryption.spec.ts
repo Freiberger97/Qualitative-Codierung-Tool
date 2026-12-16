@@ -35,7 +35,6 @@ test('Verschlüsselung im gemeinsamen Ordner: nur mit Passwort lesbar', async ({
   await a.goto('/');
   await a.locator('.start-card', { hasText: 'Beispielprojekt' }).click();
   await a.getByRole('button', { name: 'Zusammenarbeiten' }).click();
-  await a.locator('.menu-item', { hasText: 'Gemeinsamer Ordner' }).click();
   await a.locator('.folder-name input').fill('Anna Müller');
   await a.locator('.folder-name button', { hasText: 'Speichern' }).click();
   await a.locator('.modal button', { hasText: 'Ordner wählen und verbinden' }).click();
@@ -59,7 +58,6 @@ test('Verschlüsselung im gemeinsamen Ordner: nur mit Passwort lesbar', async ({
   await b.locator('.start-card', { hasText: 'Gemeinsamer Ordner' }).click();
   await b.locator('.modal .folder-name input').fill('Ben Becker');
   await b.locator('.modal .folder-name button', { hasText: 'Speichern' }).click();
-  await b.locator('.modal .choice', { hasText: 'Ordner auf diesem Rechner' }).click();
   await expect(b.locator('#unlock-pw')).toBeVisible();
   await b.locator('#unlock-pw').fill('falsches Passwort');
   await b.locator('.modal button', { hasText: 'Entsperren' }).click();

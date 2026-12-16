@@ -3,7 +3,6 @@ import { loadProject, saveProject } from '../io/persistence';
 import { claimProject, holdsProject, markClosing, onTakeoverRequest, releaseProject, requestTakeover, unmarkClosing } from '../io/projectLock';
 import { confirmDialog } from '../components/common/modal';
 import { folderSyncIdle } from './folderService';
-import { driveSyncIdle } from './driveService';
 import { t } from '../i18n';
 
 /**
@@ -45,7 +44,7 @@ export function startTabGuard(): () => void {
       // laden, wenn dessen Ergebnis gespeichert ist (sonst überschriebe er es mit einem älteren Stand).
       // Das neue Projekt wird derweil schon belegt; claimProject lässt die alte Sperre bestehen.
       markClosing(previous);
-      void Promise.allSettled([folderSyncIdle(), driveSyncIdle()]).then(() => {
+      void Promise.allSettled([folderSyncIdle()]).then(() => {
         if (current !== previous) releaseProject(previous);
         else unmarkClosing(previous);
       });
@@ -67,7 +66,7 @@ export function startTabGuard(): () => void {
       try {
         // Einen laufenden Abgleich erst zu Ende führen: Sein Ergebnis muss in dem Stand stecken,
         // den der andere Tab gleich lädt.
-        await Promise.allSettled([folderSyncIdle(), driveSyncIdle()]);
+        await Promise.allSettled([folderSyncIdle()]);
         const now = useStore.getState();
         if (now.project?.id === id && now.saveState !== 'saved') await saveProject(now.project);
       } catch (e) {

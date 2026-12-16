@@ -8,7 +8,6 @@ import { useStore, updateSetting, toast } from '../../store/store';
 import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { unlockDialog } from './unlock';
 import { syncFolderNow } from '../../store/folderService';
-import { syncNow } from '../../store/driveService';
 import { runBackup } from '../../store/backupService';
 import { t, locale } from '../../i18n';
 
@@ -17,7 +16,6 @@ export const MIN_PASSWORD = 10;
 /** Nach dem Ändern: alle Kopien außerhalb des Browsers sofort neu schreiben. */
 function rewriteOutsideCopies() {
   void syncFolderNow(true);
-  void syncNow(true);
   void runBackup('auto', true);
 }
 
@@ -147,7 +145,7 @@ function EncryptionBody({ close }: { close: () => void }) {
               <LockOpen size={16} /> {t("Die Projektdateien außerhalb dieses Browsers sind")}{' '} <strong>{t("nicht verschlüsselt")}</strong>.
             </p>
             <p className="small">
-              {t("Mit einem Passwort werden alle Dateien verschlüsselt, die den Browser verlassen: die Dateien im gemeinsamen Ordner (Nextcloud …), die Google-Drive-Datei, die Sicherungsdatei auf dem Gerät und exportierte Projektdateien (")}<code>{t(".qcproj")}</code>{t("). Verfahren: AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort abgeleitet. Alle Beteiligten brauchen dasselbe Passwort – geben Sie es auf einem anderen Weg weiter (nicht per E-Mail neben der Datei).")}
+              {t("Mit einem Passwort werden alle Dateien verschlüsselt, die den Browser verlassen: die Dateien im gemeinsamen Ordner, die Sicherungsdatei auf dem Gerät und exportierte Projektdateien (")}<code>{t(".qcproj")}</code>{t("). Verfahren: AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort abgeleitet. Alle Beteiligten brauchen dasselbe Passwort – geben Sie es auf einem anderen Weg weiter (nicht per E-Mail neben der Datei).")}
             </p>
             <div className="enc-warning small">
               <AlertTriangle size={15} />
@@ -216,7 +214,7 @@ function EncryptionBody({ close }: { close: () => void }) {
               </div>
             )}
             <p className="small muted">
-              {t("Hinweis: Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb von Nextcloud bzw. Google Drive liegen. Löschen Sie diese dort bei Bedarf.")}
+              {t("Hinweis: Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb des Programms liegen, das den gemeinsamen Ordner abgleicht (z. B. Nextcloud). Löschen Sie diese dort bei Bedarf.")}
             </p>
           </>
         )}

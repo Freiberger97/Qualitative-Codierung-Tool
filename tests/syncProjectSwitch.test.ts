@@ -2,32 +2,35 @@
 // Stand nicht als „zuletzt geschrieben“ für B hinterlassen – sonst gälte im nächsten Abgleich von B
 // jedes Objekt von A als gelöscht, und diese Löschmarken verdrängten B's echte.
 import 'fake-indexeddb/auto';
-import { FakeDav } from './fakeDav';
-import { WebDavDir } from '../src/io/webdav';
+import { MemDir } from './memFolder';
 import { scanFolderProjects } from '../src/io/folderSync';
-import { linkWebDav, startFolderService, syncFolderNow } from '../src/store/folderService';
+import { linkFolder, startFolderService, syncFolderNow } from '../src/store/folderService';
 import { useStore, openProject, update } from '../src/store/store';
 import { saveProject, loadProject } from '../src/io/persistence';
 import { setParticipantName } from '../src/io/participant';
 import { createSampleProject } from '../src/model/sample';
 import { addCode, addDocument } from '../src/model/projectOps';
 import { makeSegment } from '../src/model/segments';
-import { DAV, person, sync } from './syncHelpers';
+import { person, sync } from './syncHelpers';
 import { produce } from 'immer';
 
 vi.mock('../src/components/security/unlock', () => ({ unlockDialog: async () => false }));
+// gespeicherter Ordnerzugriff: im Speicher (der Ordner im Speicher lässt sich nicht in IndexedDB ablegen)
+const handles = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('../src/io/fileBackup', async (orig) => ({
+  ...(await orig<typeof import('../src/io/fileBackup')>()),
+  storeHandle: async (k: string, v: unknown) => void handles.set(k, v),
+  getStoredHandle: async (k: string) => handles.get(k) ?? null,
+  removeStoredHandle: async (k: string) => void handles.delete(k),
+}));
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 describe('Projektwechsel während des Ordnerabgleichs', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('B erhält keine Löschmarken für die Objekte von A und behält seine eigenen', async () => {
-    const dav = new FakeDav();
-    let hook: ((m: string, path: string) => Promise<void>) | null = null;
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      await hook?.((init.method ?? 'GET').toUpperCase(), decodeURIComponent(new URL(String(input)).pathname));
-      return dav.fetch(input, init);
-    });
+    const dir = new MemDir();
+    vi.stubGlobal('showDirectoryPicker', async () => dir);
     setParticipantName('Uta');
     const stop = startFolderService();
 
@@ -36,7 +39,7 @@ describe('Projektwechsel während des Ordnerabgleichs', () => {
     await saveProject(b0);
     openProject(b0);
     await tick();
-    await linkWebDav(DAV);
+    expect(await linkFolder()).toBe(true);
     const gone = Object.keys(b0.segments)[0];
     update('Codierung entfernen', (d) => void delete d.segments[gone]);
     expect(useStore.getState().project!.deleted?.[`s:${gone}`]).toBeDefined();
@@ -55,8 +58,7 @@ describe('Projektwechsel während des Ordnerabgleichs', () => {
     await saveProject(a0);
     openProject(a0);
     await tick();
-    await linkWebDav(DAV);
-    const dir = new WebDavDir(DAV, dav.fetch);
+    expect(await linkFolder()).toBe(true);
     const ben = person('Ben', 'ben111', a0);
     await sync(dir, ben);
     await syncFolderNow(false);
@@ -67,12 +69,12 @@ describe('Projektwechsel während des Ordnerabgleichs', () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let held = false;
-    hook = async (m, path) => {
-      if (m === 'GET' && path.includes('.ben-') && !held) {
+    dir.setHook(async (op, path) => {
+      if (op === 'read' && path.includes('.ben-') && !held) {
         held = true;
         await gate;
       }
-    };
+    });
     const running = syncFolderNow(false);
     await tick();
     expect(held).toBe(true);
@@ -80,7 +82,7 @@ describe('Projektwechsel während des Ordnerabgleichs', () => {
     await tick();
     release();
     await running;
-    hook = null;
+    dir.setHook(null);
     await tick(100);
 
     update('Memo', (d) => void (d.memo = 'weiter an B'));

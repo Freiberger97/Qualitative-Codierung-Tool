@@ -6,7 +6,7 @@ import { purgeProject } from '../src/store/purgeProject';
 import { createEncryption } from '../src/io/crypto';
 import { getKeys, rememberKeys, clearKeyMemory } from '../src/io/keystore';
 import { peerBaseStore, saveFolderState, loadFolderState } from '../src/io/folderStore';
-import { setBase, getBase, setPrevBase, getPrevBase } from '../src/io/google/syncStore';
+import { createStore, get, set } from 'idb-keyval';
 import { createSampleProject } from '../src/model/sample';
 import type { Project } from '../src/model/types';
 
@@ -27,15 +27,16 @@ describe('Löschen eines Projekts entfernt alle Kopien und Zugangsdaten', () => 
     expect(await peerBaseStore(p.id).load('anna.qualicode')).toBeUndefined();
   });
 
-  it('Basisfassung des Google-Drive-Abgleichs wird gelöscht', async () => {
-    await setBase(p.id, p);
-    await setPrevBase(p.id, { project: p } as never);
+  it('Reste eines Google-Drive-Abgleichs früherer Fassungen werden gelöscht', async () => {
+    const legacy = createStore('qualicode-sync', 'sync');
+    await set(`base:${p.id}`, p, legacy);
+    await set(`prev:${p.id}`, { project: p }, legacy);
     await removeLikeProjectStart(p.id);
-    expect(await getBase(p.id)).toBeUndefined();
-    expect(await getPrevBase(p.id)).toBeUndefined();
+    expect(await get(`base:${p.id}`, legacy)).toBeUndefined();
+    expect(await get(`prev:${p.id}`, legacy)).toBeUndefined();
   });
 
-  it('Nextcloud-App-Passwort (WebDAV) wird gelöscht', async () => {
+  it('Nextcloud-App-Passwort (WebDAV) früherer Fassungen wird gelöscht', async () => {
     await storeHandle(`webdav:${p.id}`, { url: 'https://cloud.example.invalid/remote.php/dav/files/a/P/', user: 'a', password: 'app-passwort' });
     await removeLikeProjectStart(p.id);
     expect(await getStoredHandle(`webdav:${p.id}`)).toBeNull();

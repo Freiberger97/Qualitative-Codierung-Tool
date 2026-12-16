@@ -147,7 +147,7 @@ export interface Project {
   logbook: Record<ID, LogEntry>;
   /** Änderungsverlauf (wer hat wann was geändert), begrenzt auf die letzten Einträge */
   changelog: Record<ID, ChangeEntry>;
-  /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei, Export) */
+  /** Verschlüsselung der Dateien außerhalb des Browsers (gemeinsamer Ordner, Sicherungsdatei, Export) */
   encryption?: ProjectEncryption;
   /**
    * Nachweis, dass die Verschlüsselung absichtlich ausgeschaltet wurde (von jemandem mit dem Passwort).

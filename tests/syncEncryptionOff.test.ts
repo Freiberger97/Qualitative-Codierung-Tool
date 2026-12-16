@@ -2,8 +2,6 @@ import 'fake-indexeddb/auto';
 import { createEncryption, isEnvelope } from '../src/io/crypto';
 import { clearKeyMemory, rememberKeys } from '../src/io/keystore';
 import { clearTextCache, ownFileName, serializeFolderFile, TEXT_DIR } from '../src/io/folderSync';
-import { syncOnce, type SyncLink } from '../src/io/google/syncEngine';
-import { serializeProject } from '../src/io/projectFile';
 import { createSampleProject } from '../src/model/sample';
 import { useStore, openProject, updateSetting } from '../src/store/store';
 import { runBackup, restoreBackup } from '../src/store/backupService';
@@ -63,18 +61,5 @@ describe('Verschlüsselung lässt sich nicht ohne Passwort abschalten', () => {
     expect(r.plaintextIgnored).toEqual(['Ben']);
     expect(isEnvelope(fileOf(dir, start, anna))).toBe(true);
     expect(plainTexts(dir)).toEqual([]);
-  });
-
-  it('unverschlüsselte Fassung in Google Drive (z. B. ältere Version wiederhergestellt) wird ersetzt, nicht übernommen', async () => {
-    const { config, keys } = await createEncryption('gemeinsames Passwort', 1000);
-    await rememberKeys(keys, false);
-    const plain = createSampleProject();
-    const local: Project = { ...plain, encryption: config };
-    const uploads: string[] = [];
-    const meta = { id: 'f1', name: 'x', version: '2', md5Checksum: 'neu', modifiedTime: '', capabilities: { canEdit: true } };
-    const api = { getMeta: async () => meta, download: async () => serializeProject(plain), update: async (_i: string, c: string) => (uploads.push(c), meta) };
-    const link: SyncLink = { projectId: local.id, fileId: 'f1', fileName: 'x', remoteFingerprint: 'md5:alt', lastSyncAt: 0, canEdit: true };
-    const out = await syncOnce(api as never, local, link, local);
-    expect(out.project.encryption).toBeDefined();
   });
 });

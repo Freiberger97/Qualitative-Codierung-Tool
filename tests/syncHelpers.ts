@@ -29,4 +29,3 @@ export async function rounds(dir: DirLike, people: Person[], n = 2) {
 }
 export const codeNames = (p: Project) => Object.values(p.codes).map((c) => c.name);
 export const docNames = (p: Project) => Object.values(p.documents).map((d) => d.name);
-export const DAV = { url: 'https://cloud.example.org/remote.php/dav/files/anna/Projekt/', user: 'anna', password: 'app-pass' };

@@ -3,7 +3,7 @@
  *
  * Zwei Tabs hätten je ihren eigenen Arbeitsstand, speicherten abwechselnd das ganze
  * Projekt (der zuletzt speichernde gewinnt) und glichen beide mit dem gemeinsamen
- * Ordner oder Drive ab. Was im einen Tab entsteht, sähe für den anderen wie „gelöscht“
+ * Ordner ab. Was im einen Tab entsteht, sähe für den anderen wie „gelöscht“
  * aus – und würde auch bei den anderen Beteiligten entfernt.
  *
  * Umsetzung mit Web Locks: Der Browser gibt die Sperre von selbst frei, wenn der Tab

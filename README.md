@@ -1,9 +1,11 @@
-# QualiCode – Qualitative Inhaltsanalyse
+# QualiCode – Qualitative Inhaltsanalyse (rein lokale Fassung)
+
+> **Diese Fassung arbeitet rein lokal.** Sie enthält keine KI-Assistenz, keine Anbindung an Google Drive und keine direkte Nextcloud-Verbindung (WebDAV). QualiCode baut keine Verbindung zu anderen Rechnern auf; die Content-Security-Policy der ausgelieferten App sperrt solche Verbindungen auch technisch. Zusammenarbeit ist weiterhin über einen **gemeinsamen Ordner auf dem Rechner** möglich, den ein eigenes Programm (z. B. der Nextcloud-Desktop-Client oder ein Netzlaufwerk) abgleicht.
 
 QualiCode ist ein browserbasiertes Werkzeug zum Codieren von Texten nach den Verfahren der qualitativen Inhaltsanalyse (z. B. Mayring, Kuckartz). Funktionen und Bedienkonzepte sind von MAXQDA, ATLAS.ti und f4analyse inspiriert. Der Schwerpunkt liegt darauf, **hierarchische Codesysteme übersichtlich, leicht anlegbar und gut verwaltbar** zu machen.
 
 - Läuft vollständig im Browser, ohne Server und ohne Installation.
-- Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Zum gemeinsamen Arbeiten lassen sich Projekte über einen **gemeinsamen Ordner** (z. B. Nextcloud) oder über **Google Drive** abgleichen.
+- Daten bleiben lokal im Browser (IndexedDB), mit **automatischer Sicherung jede Minute**. Zum gemeinsamen Arbeiten lassen sich Projekte über einen **gemeinsamen Ordner** auf dem Rechner abgleichen (z. B. ein vom Nextcloud-Client abgeglichener Ordner).
 - Austausch mit anderer QDA-Software über das REFI-QDA-Standardformat (`.qdpx`, `.qdc`) und mit **Taguette** (`.sqlite3`).
 
 ## Schnellstart
@@ -56,7 +58,7 @@ Die Produktionsversion ist eine installierbare Web-App (PWA). Beim ersten Besuch
 - **Updates:** Liegt eine neue Version auf dem Server, erscheint der Hinweis „Eine neue Version von QualiCode ist verfügbar“. „Jetzt aktualisieren“ speichert vorher alle Änderungen.
 - **Dauerhafter Speicher:** Beim ersten Öffnen eines Projekts bittet QualiCode den Browser um dauerhaften Speicher. Ohne diese Zusage darf der Browser die Daten bei Platzmangel löschen; Safari löscht sie sogar nach sieben Tagen ohne Nutzung, wenn die App nicht installiert ist. Chrome und Edge gewähren die Zusage still, besonders bei installierter App, Firefox fragt nach. Der Stand steht im Sicherungsdialog (Klick auf „Gespeichert“). Unabhängig davon gilt: regelmäßig eine Projektdatei sichern oder die Sicherungsdatei auf dem Gerät nutzen.
 
-Google Drive braucht natürlich eine Verbindung. Der gemeinsame Ordner funktioniert offline weiter, die Nextcloud-App gleicht nach, sobald das Netz wieder da ist.
+Der gemeinsame Ordner funktioniert offline weiter; das Programm, das ihn abgleicht (z. B. die Nextcloud-App), gleicht nach, sobald das Netz wieder da ist.
 
 Der Service Worker ist nur in der gebauten Version aktiv (`npm run build` und `npm run preview`), nicht im Entwicklungsserver. Die App-Symbole erzeugt `node scripts/make-icons.cjs` aus `public/favicon.svg`.
 
@@ -184,7 +186,7 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
 - **Konsensbildung:** Die Abweichungsliste zeigt jede Stelle ohne Entsprechung mit der größten Überlappung. Eine Codierung lässt sich für die andere Person übernehmen (deren abweichende Grenzen werden ersetzt) oder verwerfen; mit „Im Text zeigen“ springt man zur Stelle.
 - **Kategoriensystem sperren** (Codesystem → *Weitere Optionen → Kategoriensystem sperren …*): Danach kann nur die sperrende Person, z. B. die Projektleitung, Codes anlegen, umbenennen, verschieben, löschen, zusammenführen oder Definitionen ändern. Alle anderen codieren mit den vorhandenen Codes weiter und dürfen Code-Memos schreiben. Ein Schloss im Codesystem zeigt die Sperre, und das Schnellcodier-Fenster bietet dann keine neuen Codes an. Die Sperre wird mit dem Projekt geteilt und im Logbuch vermerkt. Sie ist eine Absprache im Team, keine Zugriffskontrolle: Nach Rückfrage kann jede Person sie aufheben, auch das steht im Logbuch.
 - **Zum Ausprobieren:** In der Ansicht „Intercoder“ öffnet *Beispiel mit zwei Codierenden öffnen* eine Übung, in der zwei Personen zwei Interviews unabhängig codiert haben.
-- Die Zuordnung wird bei Google Drive und beim gemeinsamen Ordner mit synchronisiert und beim REFI-QDA-Austausch als Benutzer (`creatingUser`) übertragen. Ältere oder importierte Codierungen ohne Zuordnung lassen sich über das Kürzelmenü sich selbst zuweisen.
+- Die Zuordnung wird beim gemeinsamen Ordner mit synchronisiert und beim REFI-QDA-Austausch als Benutzer (`creatingUser`) übertragen. Ältere oder importierte Codierungen ohne Zuordnung lassen sich über das Kürzelmenü sich selbst zuweisen.
 
 ### Dokumente und Daten
 
@@ -216,26 +218,8 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
 - **Segmente:** Im Detailbereich und in der Segmentliste steht die Aufnahmezeit jedes Segments (`0:07–0:12`); ein Klick spielt genau diese Stelle und hält am Ende an. Die Segment-Exporte enthalten die Zeiten. In Segmentlisten, Zitaten und Exporten erscheinen Zeitmarken kompakt als `[1:23]`, in Ankerbeispielen gar nicht, und sie zählen nicht als Wörter.
 - **Transkribieren** (Kopfhörer-Symbol über dem Text → *Transkribieren …*): Editor mit Abspieler. `Esc` oder `F4` Wiedergabe/Pause mit einstellbarem Rücksprung, `Strg+J` (Mac: `⌘J`) oder `F8` Zeitmarke einfügen, `Strg+K` (`⌘K`) oder `F9` Aufnahme an die Cursorposition, `Enter` beendet den Absatz mit einer Zeitmarke (abschaltbar). Die Kürzel ohne Funktionstasten sind für Laptops und Macs gedacht, wo F-Tasten meist nur mit `Fn` gehen. Beim Öffnen hält der Abspieler im Dokument an; der Editor beginnt an derselben Stelle und gibt seine Position beim Schließen zurück. Beim Speichern bleiben vorhandene Codierungen an ihrer Stelle. Ungespeicherter Text wird laufend als Entwurf im Browser aufbewahrt: Nach einem Absturz oder versehentlichem Schließen bietet der Editor beim nächsten Öffnen an, ihn wiederherzustellen; beim Schließen des Tabs fragt der Browser nach.
 - **Große Aufnahmen ohne Kopie:** In Chrome und Edge werden Aufnahmen ab 200 MB auf Wunsch nicht in den Browser kopiert, sondern direkt von Ihrem Rechner gelesen (einmal im Dateidialog bestätigen; beim Ziehen in die Dokumentliste geht es ohne Rückfrage). Ein Festplatten-Symbol am Abspieler zeigt das an. Nach einem Browser-Neustart wird der Zugriff einmal per Klick erlaubt; wird die Datei verschoben, wählen Sie sie neu aus. Firefox und Safari kopieren die Aufnahme wie bisher.
-- **Die Aufnahme bleibt im Browser:** Audio- und Videodateien werden nur in diesem Browser gespeichert (IndexedDB), nicht in der Projektdatei, der Sicherung, dem gemeinsamen Ordner oder Google Drive. Das schont Speicherplatz und Datenschutz. Im Projekt steht nur der Dateiname. Wer im Team dieselbe Stelle hören möchte, verknüpft die eigene Kopie der Datei einmal über *Datei auswählen …*; weichen Name oder Größe ab, fragt QualiCode nach. *Aufnahme entfernen* löscht die Verknüpfung und die Datei im Browser. Wird ein Dokument gelöscht, verschwinden seine Aufnahme und sein Original-PDF beim Schließen des Projekts bzw. beim nächsten Start aus dem Browser; bis dahin lässt sich das Löschen rückgängig machen. Dateien, die durch Abgleich mit anderen gelöschter Dokumente übrig bleiben, werden ebenso aufgeräumt.
+- **Die Aufnahme bleibt im Browser:** Audio- und Videodateien werden nur in diesem Browser gespeichert (IndexedDB), nicht in der Projektdatei, der Sicherung oder dem gemeinsamen Ordner. Das schont Speicherplatz und Datenschutz. Im Projekt steht nur der Dateiname. Wer im Team dieselbe Stelle hören möchte, verknüpft die eigene Kopie der Datei einmal über *Datei auswählen …*; weichen Name oder Größe ab, fragt QualiCode nach. *Aufnahme entfernen* löscht die Verknüpfung und die Datei im Browser. Wird ein Dokument gelöscht, verschwinden seine Aufnahme und sein Original-PDF beim Schließen des Projekts bzw. beim nächsten Start aus dem Browser; bis dahin lässt sich das Löschen rückgängig machen. Dateien, die durch Abgleich mit anderen gelöschter Dokumente übrig bleiben, werden ebenso aufgeräumt.
 - Eine automatische Spracherkennung ist nicht eingebaut. Für lokale, datenschutzfreundliche Transkription eignen sich z. B. [noScribe](https://github.com/kaixxx/noScribe) oder Whisper. Deren VTT- oder SRT-Ausgabe lässt sich direkt einlesen.
-
-### KI-Assistenz (optional, mit selbst gewähltem Dienst)
-
-Ohne Einrichtung ist nichts davon sichtbar, und es werden keine Daten gesendet. Unter *Projektmenü → KI-Assistenz …* wählen Sie den Dienst:
-
-- **OpenAI-kompatible Schnittstelle:** ein Modell auf dem eigenen Rechner (z. B. [Ollama](https://ollama.com) oder LM Studio), ein von der Hochschule oder dem Rechenzentrum betriebener Dienst, vLLM oder OpenAI. Anzugeben sind Adresse (bis `/v1`), Modell und bei Bedarf ein Schlüssel. Ollama muss Anfragen aus dem Browser erlauben, z. B. `OLLAMA_ORIGINS=https://ihre-adresse ollama serve`.
-- **Anthropic (Claude):** mit eigenem API-Schlüssel; voreingestellt ist `claude-opus-5-5`, das Modell lässt sich ändern. Lehnt ein Modell eine Anfrage aus Sicherheitsgründen ab, übernimmt automatisch ein anderes Claude-Modell (serverseitige Ausweichlösung).
-
-Die Claude-Bibliothek wird erst beim ersten Gebrauch geladen und nicht für den Offline-Betrieb vorgehalten; lokale Dienste wie Ollama funktionieren auch offline. Einstellungen und Schlüssel bleiben auf dem Gerät, nicht im Projekt und nicht im gemeinsamen Ordner. Der Schlüssel gilt zunächst nur, bis der Tab geschlossen wird; ein Häkchen speichert ihn auf dem Gerät (nicht an gemeinsam genutzten Rechnern). Ein Schlüssel geht nur an den Dienst, für den er eingegeben wurde – wechselt der Dienst, wird das Feld geleert. *Verbindung testen* prüft die Angaben.
-
-Funktionen – jede nur auf Knopfdruck, jeder Vorschlag wird vor der Übernahme geprüft:
-
-- **Codes vorschlagen:** *KI* im Schnellcodier-Fenster schlägt bis zu drei passende Codes aus dem Kategoriensystem vor, mit Begründung. Passt keiner, kommt ein Vorschlag für einen neuen Code.
-- **Stellen finden** (Code-Menü oder Detailbereich eines Codes): Der Dienst liest das aktuelle Dokument oder alle Dokumente absatzweise und schlägt Stellen für diesen Code vor. Mitgesendet werden Definition, Ankerbeispiele und Kodierregeln; Interviewer-Beiträge lassen sich auslassen. Vor dem Start nennt QualiCode die Zahl der Anfragen, die Textmenge, die geschätzten Token und – bei Claude-Modellen – die ungefähren Kosten nach Listenpreis. In der Prüfliste haken Sie ab, was codiert werden soll. Nennt das Modell ein Zitat, das im Absatz nicht vorkommt, wird der ganze Absatz vorgeschlagen, gekennzeichnet und nicht vorab angehakt. Hat sich ein Dokument inzwischen geändert (Abgleich), werden die Stellen beim Übernehmen wiedergefunden oder übersprungen. Übernommene Stellen tragen den Kommentar *KI-Vorschlag (Modell): Begründung*, sind also auffindbar, und der Schritt lässt sich rückgängig machen.
-- **Definition entwerfen:** Aus den codierten Stellen entstehen Entwürfe für Definition, Kodierregeln (mit Abgrenzung zu Nachbarkategorien) und ein wörtliches Ankerbeispiel. Sie wählen, was übernommen wird, und können es vorher bearbeiten.
-- **KI-Entwurf in der Themenmatrix:** fasst die codierten Stellen eines Falls zu einer Kategorie zusammen, mit Fundstellen. Der Entwurf wird zuerst gezeigt; Sie wählen *Einfügen* bzw. bei vorhandenem Text *Anhängen* oder *Ersetzen*.
-
-**Datenschutz und Nachvollziehbarkeit:** Beim ersten Gebrauch in einem Projekt fragt QualiCode, ob Texte an den gewählten Dienst gehen dürfen. Die Freigabe gilt für dieses Projekt auf diesem Gerät, bei einem anderen Dienst wird erneut gefragt. Freigabe, übernommene Vorcodierungen und überarbeitete Definitionen werden automatisch im **Projektlogbuch** vermerkt (Dienst, Modell, Anzahl), damit der KI-Einsatz im Methodenteil beschrieben werden kann. Senden Sie Interviewdaten nur, wenn Einwilligung und Datenschutzkonzept das abdecken; am sichersten ist ein lokaler oder hauseigener Dienst nach der Anonymisierung. **Unabhängiges Codieren:** Ist der Filter *Codierende* gesetzt, berücksichtigen alle KI-Funktionen nur die sichtbaren Codierungen – Stellen, die nur andere codiert haben, werden weiter vorgeschlagen, und Entwürfe beruhen nur auf den eigenen Codierungen. KI-Vorschläge ersetzen nicht die eigene Interpretation: Prüfen Sie sie am Material und dokumentieren Sie Abweichungen.
 
 ### Ein Projekt, ein Tab
 
@@ -247,7 +231,7 @@ Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede M
 
 - **Aufbewahrung:** alle Sicherungen der letzten Stunde, danach eine pro Stunde (2 Tage) und eine pro Tag (30 Tage). Manuelle Sicherungen bleiben dauerhaft erhalten.
 - **Wiederherstellen:** Ein früherer Stand lässt sich zurückholen (mit `Strg+Z` rückgängig zu machen), als eigenes Projekt öffnen (zum Vergleichen) oder als `.qcproj` herunterladen.
-- **In geteilten Projekten** (gemeinsamer Ordner oder Google Drive) setzt das Wiederherstellen nicht alles zurück: Es gilt der Stand der Sicherung, aber was seither neu hinzugekommen ist – auch von anderen –, bleibt erhalten. Ein schlichtes Zurücksetzen würde beim nächsten Abgleich als „gelöscht“ gelten und die Arbeit der anderen bei allen entfernen. Den exakten alten Stand erhalten Sie mit *Als eigenes Projekt öffnen*.
+- **In geteilten Projekten** (gemeinsamer Ordner) setzt das Wiederherstellen nicht alles zurück: Es gilt der Stand der Sicherung, aber was seither neu hinzugekommen ist – auch von anderen –, bleibt erhalten. Ein schlichtes Zurücksetzen würde beim nächsten Abgleich als „gelöscht“ gelten und die Arbeit der anderen bei allen entfernen. Den exakten alten Stand erhalten Sie mit *Als eigenes Projekt öffnen*.
 - Die **Verschlüsselung** bleibt beim Wiederherstellen, wie sie heute ist: Eine Sicherung von vor dem Einschalten schaltet sie nicht aus, und heruntergeladene Sicherungspunkte werden mit dem heutigen Passwort verschlüsselt.
 - **Sicherungsdatei auf dem Gerät** (Chrome, Edge, Opera): Sie wählen einmal einen Speicherort, z. B. im Dokumente-Ordner oder einem synchronisierten Ordner. Diese `.qcproj`-Datei wird dann jede Minute aktualisiert. Nach einem Browser-Neustart müssen Sie den Schreibzugriff einmal per Klick auf „Fortsetzen“ bestätigen. Firefox und Safari unterstützen das nicht; dort bleiben die Sicherungspunkte im Browser.
 - Dokumenttexte werden in den Sicherungen nur einmal gespeichert. So bleiben minütliche Sicherungen auch bei großen Projekten klein.
@@ -263,7 +247,7 @@ Jede Änderung wird sofort im Browser gespeichert. Zusätzlich entsteht **jede M
 
 ### Gemeinsamer Ordner (Nextcloud, Seafile, Syncthing …)
 
-Für Teams mit eigener Cloud, etwa der Nextcloud von ScaDS.AI, ist das der empfohlene Weg. Er kostet nichts, braucht keine Einrichtung durch Admins und hält die Daten auf euren Rechnern und eurer Nextcloud.
+So arbeiten mehrere Personen gemeinsam an einem Projekt. QualiCode liest und schreibt dabei nur Dateien in einem Ordner auf dem eigenen Rechner; übertragen werden sie von einem Programm Ihrer Wahl (z. B. dem Nextcloud-Desktop-Client) oder über ein Netzlaufwerk. Es kostet nichts und braucht keine Einrichtung durch Admins.
 
 1. In der Nextcloud einen Ordner anlegen, z. B. „QualiCode-Projekt X“, und mit allen Beteiligten teilen.
 2. Jede Person synchronisiert den Ordner mit dem **Nextcloud-Desktop-Client** auf ihren Rechner.
@@ -274,7 +258,14 @@ So funktioniert es:
 
 - Jede Person schreibt jede Minute nur **ihre eigene Datei** in den Ordner, z. B. `homeoffice-studie.anna-muller-3f2a.qcproj`. Weil nie zwei Personen dieselbe Datei schreiben, entstehen keine Nextcloud-Konfliktkopien.
 - Die **Interviewtexte** liegen nur einmal im Unterordner `qualicode-texte/`, benannt nach ihrem Inhalt (SHA-256). Die Personendateien enthalten nur Codes, Codierungen und Memos und bleiben daher auch bei vielen langen Interviews klein; minütlich wird nur noch diese kleine Datei übertragen. Ist ein neuer Text noch nicht vollständig angekommen, wartet QualiCode bis zum nächsten Abgleich. Ältere Personendateien mit eingebetteten Texten werden weiterhin gelesen.
-- QualiCode liest die Dateien der anderen und führt ihre Änderungen per **Drei-Wege-Abgleich** ein. Es ist dieselbe Zusammenführung wie bei Google Drive (Regeln siehe unten): keine verlorenen Codierungen, Konflikte werden angezeigt, und vor jeder Übernahme entsteht ein Sicherungspunkt.
+- QualiCode liest die Dateien der anderen und führt ihre Änderungen per **Drei-Wege-Abgleich** ein. Grundlage ist der zuletzt von der jeweiligen Person gelesene Stand, verglichen wird je Code, Dokument, Segment und Feld: keine verlorenen Codierungen, Konflikte werden angezeigt, und vor jeder Übernahme entsteht ein Sicherungspunkt. Die Regeln:
+  - Unterschiedliche Änderungen bleiben alle erhalten – auch verschiedene Variablen am selben Dokument und Textkorrekturen an **verschiedenen Stellen** desselben Dokuments.
+  - Wird dasselbe Feld auf beiden Seiten geändert, gilt die neuere Änderung **dieses Feldes** (jedes Feld trägt seinen eigenen Änderungszeitpunkt), und der Konflikt wird angezeigt. Bei Gleichstand entscheidet der Inhalt. So erhalten **alle dieselbe Fassung** – auch zu dritt oder mehr, wenn die Beteiligten eine Kollision zu verschiedenen Zeitpunkten sehen.
+  - Codierungen werden zuerst in den zusammengeführten Text umgerechnet und dann verglichen. Korrigiert jemand den Text, während andere codieren, bleibt jede Codierung an ihrer Textstelle.
+  - Gelöscht gegen geändert: Die geänderte Fassung bleibt erhalten. Codes, mit denen auf der anderen Seite noch codiert wurde, und Dokumente, die auf der anderen Seite weiter codiert wurden, werden nicht gelöscht.
+  - Gelöschtes bleibt gelöscht: Das Projekt führt **Löschmarken**. Sie verhindern, dass etwas zurückkommt, nur weil eine andere Person es noch nicht gelöscht hatte. Nehmen Sie ein Löschen mit `Strg+Z` zurück, gilt das auch bei den anderen. Jede Person gibt die Marken mit ihrer eigenen Datei weiter, auch wenn sich bei ihr sonst nichts geändert hat – so bleiben sie erhalten, wenn die Datei der löschenden Person später fehlt.
+- Eine **beschädigte Datei** (z. B. ein Dokument ohne Text) wird nicht übernommen, sondern als „noch nicht lesbar“ gemeldet; nichts wird aus ihr „repariert“, was bei den anderen Daten löschen würde.
+- Werden Änderungen anderer übernommen, rechnet QualiCode sie in die letzten 50 Rückgängig-Schritte ein. `Strg+Z` nimmt danach nur die eigenen Schritte zurück, nicht die Arbeit der anderen.
 - Der Abgleich ist **absturzsicher**: Erst wird der zusammengeführte Stand im Browser gespeichert, dann merkt sich QualiCode, was es von wem schon gelesen hat. Wird der Tab mitten im Abgleich geschlossen oder schlägt das Schreiben fehl, wiederholt der nächste Abgleich einfach alles.
 - Der gemerkte Stand hängt an der **Person**, nicht am Dateinamen. Wird das Projekt umbenannt (und damit die Dateien), fehlt eine Datei kurz oder meldet der Server vorübergehend Unsinn, geht nichts verloren und Gelöschtes kommt nicht zurück.
 - Der Unterordner `qualicode-texte/` wird **aufgeräumt**: Texte, auf die keine Projektdatei mehr verweist (frühere Fassungen, etwa vor dem Anonymisieren, und gelöschte Dokumente), werden entfernt, sobald ein Gerät sie einen Tag lang ohne Verweis gesehen hat (ein Text kann vor seiner Projektdatei ankommen) – in verschlüsselten Projekten verschwinden unverschlüsselte Texte sofort. Ältere Fassungen können trotzdem noch im Versionsverlauf oder Papierkorb der Cloud liegen.
@@ -284,105 +275,36 @@ So funktioniert es:
 
 Grenzen:
 
-- Der Ordner auf dem Rechner funktioniert nur in **Chrome, Edge oder Opera** (Desktop). Für Firefox und Safari gibt es den direkten Weg (siehe unten).
+- Der Ordner auf dem Rechner funktioniert nur in **Chrome, Edge oder Opera** (Desktop); Firefox und Safari erlauben Web-Apps keinen Ordnerzugriff. Dort lässt sich ein Projekt über Projektdateien (`.qcproj`) austauschen.
 - Der Sync-Client muss laufen.
 - Nach einem Browser-Neustart bestätigt man den Ordnerzugriff einmal per Klick auf „Fortsetzen“.
 - Scheidet jemand aus, löscht man dessen Datei im Ordner. Bleibt sie liegen, schadet das nicht: Löschmarken im Projekt verhindern, dass eine alte Datei längst Gelöschtes zurückbringt – auch wenn später jemand neu dazukommt.
 
-#### Nextcloud direkt (WebDAV) – auch in Firefox und Safari
-
-Ohne Desktop-Client spricht QualiCode den Nextcloud-Ordner direkt über WebDAV an: *Gemeinsamer Ordner → Nextcloud direkt (WebDAV) …* bzw. auf der Startseite *Gemeinsamer Ordner → Nextcloud direkt*. Dateien, Abgleich, Verschlüsselung und Zusammenführung funktionieren genau wie beim Ordner auf dem Rechner.
-
-- **Adresse:** In Nextcloud unter *Dateien → Dateieinstellungen (unten links) → WebDAV* die Adresse kopieren und den Pfad des geteilten Ordners anhängen, z. B. `https://cloud.example.org/remote.php/dav/files/NAME/Projekt/`. Bei einem Ordner, der mit Ihnen geteilt wurde, gilt der Pfad, unter dem er bei Ihnen erscheint.
-- **Anmeldung:** Benutzername und ein eigenes **App-Passwort** (*Einstellungen → Sicherheit → Neues App-Passwort*). Es lässt sich jederzeit widerrufen. Damit der Abgleich jede Minute laufen kann, wird es in diesem Browser gespeichert.
-- **Freigabe durch die Administration (einmalig):** Browser senden WebDAV-Anfragen an eine andere Adresse nur, wenn der Server das erlaubt (CORS). Am einfachsten ist es, QualiCode auf demselben Server wie die Nextcloud bereitzustellen, z. B. unter `https://cloud.example.org/qualicode/`; dann ist keine Freigabe nötig. Läuft QualiCode woanders, muss der Webserver der Nextcloud für die QualiCode-Adresse unter `/remote.php/dav/` die folgenden Header senden und Vorab-Anfragen (`OPTIONS`) ohne Anmeldung mit 204 beantworten:
-
-  ```
-  Access-Control-Allow-Origin:  https://qualicode.example.org
-  Access-Control-Allow-Methods: GET, PUT, DELETE, PROPFIND, MKCOL, OPTIONS
-  Access-Control-Allow-Headers: Authorization, Depth, Content-Type
-  ```
-
-  Vorlage für nginx (an die eigene Konfiguration anpassen):
-
-  ```nginx
-  location ^~ /remote.php/dav/ {
-      if ($request_method = OPTIONS) {
-          add_header Access-Control-Allow-Origin "https://qualicode.example.org" always;
-          add_header Access-Control-Allow-Methods "GET, PUT, DELETE, PROPFIND, MKCOL, OPTIONS" always;
-          add_header Access-Control-Allow-Headers "Authorization, Depth, Content-Type" always;
-          return 204;
-      }
-      add_header Access-Control-Allow-Origin "https://qualicode.example.org" always;
-      # … bestehende Nextcloud-Konfiguration (fastcgi_pass usw.)
-  }
-  ```
-
-  Ohne diese Freigabe meldet QualiCode „Keine Verbindung zur Nextcloud … CORS-Freigabe nötig“. Getestet ist das gegen einen nachgebauten WebDAV-Server (`e2e/webdav.spec.ts`), nicht gegen eine echte Nextcloud.
-
-### Google Drive: teilen und synchronisieren
-
-Projekte lassen sich in Google Drive speichern, mit anderen teilen und gemeinsam bearbeiten. Das Wolkensymbol oben links zeigt den Status.
-
-- **In Google Drive speichern:** Das Projekt wird als `.qcproj`-Datei in „Meine Ablage“ angelegt und danach **jede Minute synchronisiert**, außerdem beim Verlassen der Seite und auf Knopfdruck.
-- **Gemeinsam arbeiten:** Haben mehrere Personen gleichzeitig geändert, führt QualiCode die Stände per Drei-Wege-Abgleich zusammen. Grundlage ist der Stand der letzten Synchronisation, verglichen wird je Code, Dokument, Segment und Feld. Vor jeder Übernahme entsteht ein Sicherungspunkt. Die Regeln (auch für den gemeinsamen Ordner):
-  - Unterschiedliche Änderungen bleiben alle erhalten – auch verschiedene Variablen am selben Dokument und Textkorrekturen an **verschiedenen Stellen** desselben Dokuments.
-  - Wird dasselbe Feld auf beiden Seiten geändert, gilt die neuere Änderung **dieses Feldes** (jedes Feld trägt seinen eigenen Änderungszeitpunkt), und der Konflikt wird angezeigt. Bei Gleichstand entscheidet der Inhalt. So erhalten **alle dieselbe Fassung** – auch zu dritt oder mehr, wenn die Beteiligten eine Kollision zu verschiedenen Zeitpunkten sehen.
-  - Codierungen werden zuerst in den zusammengeführten Text umgerechnet und dann verglichen. Korrigiert jemand den Text, während andere codieren, bleibt jede Codierung an ihrer Textstelle.
-  - Gelöscht gegen geändert: Die geänderte Fassung bleibt erhalten. Codes, mit denen auf der anderen Seite noch codiert wurde, und Dokumente, die auf der anderen Seite weiter codiert wurden, werden nicht gelöscht.
-  - Gelöschtes bleibt gelöscht: Das Projekt führt **Löschmarken**. Sie verhindern, dass etwas zurückkommt, nur weil eine andere Person es noch nicht gelöscht hatte. Nehmen Sie ein Löschen mit `Strg+Z` zurück, gilt das auch bei den anderen. Jede Person gibt die Marken mit ihrer eigenen Datei weiter, auch wenn sich bei ihr sonst nichts geändert hat – so bleiben sie erhalten, wenn die Datei der löschenden Person später fehlt.
-- Eine **beschädigte Datei** (z. B. ein Dokument ohne Text) wird nicht übernommen, sondern als „noch nicht lesbar“ gemeldet; nichts wird aus ihr „repariert“, was bei den anderen Daten löschen würde. In Google Drive wird sie mit einem Hinweis durch Ihren Stand ersetzt, damit der Abgleich weiterläuft; die beschädigte Fassung bleibt im Versionsverlauf von Drive.
-- **Gleichzeitiges Speichern:** Google Drive kann nicht verhindern, dass zwei fast gleichzeitige Uploads einander überschreiben. Jede Fassung trägt deshalb ihre Abstammung; wurde Ihre letzte Fassung überschrieben, bringt QualiCode sie beim nächsten Abgleich wieder ein und meldet das.
-- **Teilen:** Personen per E-Mail einladen (Bearbeiten oder Nur lesen) oder den Projektlink kopieren (`…#drive=<Datei-ID>`). Eingeladene öffnen den Link, melden sich mit Google an und bestätigen die Datei einmal in der Google-Dateiauswahl. Bei Nur-Lesezugriff werden Änderungen anderer übernommen; eigene Änderungen bleiben lokal.
-- **Datenschutz:** QualiCode fordert nur das Recht `drive.file` an. Es sieht also ausschließlich Dateien, die es selbst angelegt hat oder die Sie in der Dateiauswahl ausgewählt haben, nicht Ihr übriges Drive. Prüfen Sie vor dem Hochladen vertraulicher Interviews, ob Google Drive für Ihre Daten zulässig ist (Einwilligungen, Vorgaben der Hochschule).
-
-#### Einrichtung (einmalig)
-
-QualiCode hat keinen eigenen Server und braucht deshalb eine eigene Google-OAuth-Client-ID:
-
-1. In der [Google Cloud Console](https://console.cloud.google.com) ein Projekt anlegen und die **Google Drive API** und die **Google Picker API** aktivieren.
-2. Den **OAuth-Zustimmungsbildschirm** einrichten: Typ „Intern“ für eine Hochschul-Organisation, sonst „Extern“ mit Testnutzern. Bereich: `…/auth/drive.file`.
-3. Unter *Anmeldedaten* eine **OAuth-Client-ID** vom Typ *Webanwendung* erstellen. Als *autorisierten JavaScript-Ursprung* die Adresse eintragen, unter der QualiCode läuft (z. B. `http://localhost:5173` und Ihre Server-Adresse).
-4. Für das Öffnen **geteilter** Projekte zusätzlich einen **API-Schlüssel** erstellen (beschränkt auf die Picker API) und die **Projektnummer** notieren.
-5. Die Werte in QualiCode unter *Google Drive → Einstellungen* eintragen. Alternativ geben Administratoren sie beim Build vor:
-
-```bash
-VITE_GOOGLE_CLIENT_ID=123….apps.googleusercontent.com \
-VITE_GOOGLE_API_KEY=AIza… \
-VITE_GOOGLE_APP_ID=123456789 \
-npm run build
-```
-
-Grenzen: Google Drive bietet kein bedingtes Schreiben. QualiCode prüft deshalb unmittelbar vor jedem Hochladen erneut, ob jemand anderes inzwischen gespeichert hat, und führt dann neu zusammen. Ein sehr kleines Zeitfenster für gleichzeitige Schreibvorgänge bleibt trotzdem.
-
-Werden Änderungen anderer übernommen (über Drive oder einen gemeinsamen Ordner), rechnet QualiCode sie in die letzten 50 Rückgängig-Schritte ein. `Strg+Z` nimmt danach nur die eigenen Schritte zurück, nicht die Arbeit der anderen.
-
 ## Datenschutz
 
-QualiCode selbst sendet keine Daten an einen Server; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Mit Google Drive verknüpfte Projekte werden zusätzlich in Ihrem Google-Konto gespeichert. Nur wenn Sie die optionale **KI-Assistenz** einrichten und für ein Projekt freigeben, gehen auf Knopfdruck Textstellen an den von Ihnen gewählten Dienst (siehe oben). Aufnahmen und Original-PDFs bleiben im Browser des jeweiligen Geräts.
+QualiCode sendet keine Daten an einen Server und baut keine Verbindung zu anderen Rechnern auf; ein gemeinsamer Ordner wird ausschließlich von Ihrem Sync-Programm (z. B. Nextcloud) übertragen. Projekte und Sicherungspunkte liegen in der IndexedDB Ihres Browsers. Wenn Sie den Browserspeicher löschen oder in einem privaten Fenster arbeiten, gehen die Daten verloren. Verknüpfen Sie deshalb eine Sicherungsdatei auf dem Gerät oder sichern Sie Projekte regelmäßig über **Projektmenü → Als Projektdatei sichern**. Aufnahmen und Original-PDFs bleiben im Browser des jeweiligen Geräts.
 
-**Schutz vor eingeschleustem Code:** Die ausgelieferte App erlaubt per Content-Security-Policy nur Skripte von ihrem eigenen Server und von Google (Anmeldung und Dateiauswahl für Drive). Exportierte HTML-/Word-Dateien und das Druckfenster verbieten Skripte ganz. Texte, Codenamen oder Farben aus fremden Projektdateien können so nichts ausführen. Liegt die App hinter einem eigenen Webserver, der zusätzlich eine Policy setzt, muss diese dieselben Quellen erlauben (`'wasm-unsafe-eval'` für den Taguette-Import, `worker-src 'self' blob:` für PDF).
+**Schutz vor eingeschleustem Code und Datenabfluss:** Die ausgelieferte App erlaubt per Content-Security-Policy nur Skripte, Verbindungen, Bilder, Medien und Schriften von ihrem eigenen Server bzw. aus dem Browser selbst (`blob:`, `data:`). Verbindungen zu anderen Rechnern sind gesperrt – auch präparierter Inhalt könnte also keine Daten nach außen senden. Exportierte HTML-/Word-Dateien und das Druckfenster verbieten Skripte ganz. Liegt die App hinter einem eigenen Webserver, der zusätzlich eine Policy setzt, muss diese dieselben Quellen erlauben (`'wasm-unsafe-eval'` für den Taguette-Import, `worker-src 'self' blob:` für PDF, `style-src 'unsafe-inline'` für die Hervorhebungen im Dokument).
 
-**Projekt löschen** (Startseite → Papierkorb) entfernt alles, was in diesem Browser zum Projekt gehört: Projekt, Sicherungspunkte, Aufnahmen und Original-PDFs, die gemerkten Fassungen der anderen aus dem gemeinsamen Ordner, den Abgleichstand mit Google Drive, Ordnerzugriff und Nextcloud-App-Passwort, Transkriptionsentwürfe sowie den gemerkten Schlüssel der Verschlüsselung, sofern ihn kein anderes Projekt nutzt. Ist das Projekt in einem anderen Tab geöffnet, muss es dort zuerst geschlossen werden. Dateien außerhalb des Browsers (gemeinsamer Ordner, Drive, Sicherungsdatei) bleiben unberührt.
+**Projekt löschen** (Startseite → Papierkorb) entfernt alles, was in diesem Browser zum Projekt gehört: Projekt, Sicherungspunkte, Aufnahmen und Original-PDFs, die gemerkten Fassungen der anderen aus dem gemeinsamen Ordner, den Ordnerzugriff, Transkriptionsentwürfe sowie den gemerkten Schlüssel der Verschlüsselung, sofern ihn kein anderes Projekt nutzt. Ist das Projekt in einem anderen Tab geöffnet, muss es dort zuerst geschlossen werden. Dateien außerhalb des Browsers (gemeinsamer Ordner, Sicherungsdatei) bleiben unberührt. Reste aus einer früheren Fassung mit Netzanbindung (Drive-Abgleichstand, Nextcloud-App-Passwort) werden dabei ebenfalls entfernt.
 
 ### Verschlüsselung mit Passwort
 
 Unter *Projektmenü → Verschlüsselung …* lässt sich ein Projekt mit einem Passwort schützen. Verschlüsselt wird alles, was den Browser verlässt:
 
 - die Dateien im **gemeinsamen Ordner**: Personendateien und Texte; Texte heißen dann `<HMAC>.enc` statt `<SHA-256>.txt`, damit der Dateiname nichts über den Inhalt verrät,
-- die **Google-Drive-Datei**,
 - die **Sicherungsdatei auf dem Gerät**,
 - **exportierte Projektdateien** (`.qcproj`), auch heruntergeladene Sicherungspunkte.
 
 Verfahren: AES-256-GCM, Schlüssel per PBKDF2-SHA-256 mit 600 000 Runden aus dem Passwort abgeleitet, Salz je Projekt. GCM erkennt Manipulation und unvollständig übertragene Dateien. Das Passwort wird nirgends gespeichert. Auf Wunsch merkt sich der Browser den abgeleiteten Schlüssel als nicht exportierbaren Web-Crypto-Schlüssel; an gemeinsam genutzten Rechnern das Häkchen weglassen oder später *Auf diesem Gerät vergessen* wählen.
 
-- **Zusammenarbeit:** Die Einstellung wird mit synchronisiert. Wer das Projekt öffnet oder beim Abgleich auf verschlüsselte Dateien stößt, wird nach dem Passwort gefragt; es gilt für alle Beteiligten. Geben Sie es auf einem anderen Weg weiter als die Dateien. Bis zur Eingabe zeigt das Ordner- bzw. Drive-Symbol ein Schloss, ein Klick darauf fragt nach.
+- **Zusammenarbeit:** Die Einstellung wird mit synchronisiert. Wer das Projekt öffnet oder beim Abgleich auf verschlüsselte Dateien stößt, wird nach dem Passwort gefragt; es gilt für alle Beteiligten. Geben Sie es auf einem anderen Weg weiter als die Dateien. Bis zur Eingabe zeigt das Ordnersymbol ein Schloss, ein Klick darauf fragt nach.
 - **Fehlt das Passwort**, schreibt QualiCode für dieses Projekt nichts, und niemals unverschlüsselt. Das gilt auch, wenn jemand anderes die Verschlüsselung gerade erst eingeschaltet hat: Sobald im Ordner verschlüsselte Dateien des Projekts liegen, schreibt Ihr Rechner bis zur Passworteingabe nichts mehr im Klartext.
-- **Ausschalten geht nur mit dem Passwort.** Wer ausschaltet, hinterlegt einen mit dem Schlüssel erzeugten Nachweis; nur damit übernehmen die anderen „unverschlüsselt“. Der Nachweis gilt nur für dieses Projekt und diese Verschlüsselungsphase – nicht für ein anderes Projekt mit demselben Passwort und nicht mehr, nachdem die Verschlüsselung wieder eingeschaltet wurde. Eine unverschlüsselte Datei ohne diesen Nachweis – eine alte Fassung aus dem Versionsverlauf, eine Konfliktkopie, eine untergeschobene Datei – wird für ein verschlüsseltes Projekt **nicht übernommen** (weder ihr Inhalt noch die Einstellung) und im Dialog gemeldet; in Google Drive wird sie durch die verschlüsselte Fassung ersetzt.
+- **Ausschalten geht nur mit dem Passwort.** Wer ausschaltet, hinterlegt einen mit dem Schlüssel erzeugten Nachweis; nur damit übernehmen die anderen „unverschlüsselt“. Der Nachweis gilt nur für dieses Projekt und diese Verschlüsselungsphase – nicht für ein anderes Projekt mit demselben Passwort und nicht mehr, nachdem die Verschlüsselung wieder eingeschaltet wurde. Eine unverschlüsselte Datei ohne diesen Nachweis – eine alte Fassung aus dem Versionsverlauf, eine Konfliktkopie, eine untergeschobene Datei – wird für ein verschlüsseltes Projekt **nicht übernommen** (weder ihr Inhalt noch die Einstellung) und im Dialog gemeldet.
 - **Passwort ändern** verschlüsselt alle Dateien neu; die anderen geben danach das neue Passwort ein. Einschalten, Ändern und Ausschalten lassen sich nicht mit `Strg+Z` rückgängig machen.
 - **Nicht verschlüsselt** sind: die Daten im Browser selbst (nutzen Sie dafür die Festplattenverschlüsselung des Rechners), Dateinamen (Projekt- und Personenname im gemeinsamen Ordner) sowie Exporte für andere Programme (REFI-QDA, Taguette, CSV, Word, HTML).
 - **Ohne Passwort keine Wiederherstellung:** Geht das Passwort verloren, lassen sich die verschlüsselten Dateien nicht mehr öffnen. Die Fassung im Browser bleibt lesbar; von dort aus lässt sich ein neues Passwort setzen.
-- Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb von Nextcloud bzw. Google Drive liegen. Löschen Sie sie dort, wenn nötig.
+- Ältere, unverschlüsselte Fassungen können noch im Versionsverlauf oder Papierkorb des Programms liegen, das den gemeinsamen Ordner abgleicht (z. B. Nextcloud). Löschen Sie sie dort, wenn nötig.
 
 ## Entwicklung
 
@@ -408,20 +330,20 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 - Projektlogbuch
 - Gesperrtes Kategoriensystem (andere Person codiert, ändert aber keine Codes)
 - Änderungsverlauf
-- Nextcloud direkt per WebDAV (zwei Personen, falsches/richtiges App-Passwort, CORS)
 - Tablet: Markieren per Touch, langes Drücken, Auswahlmodus
 - Leistung bei langen Dokumenten (3000 Absätze, ~120 000 Wörter, 2000 Codierungen) als Wächter gegen Rückschritte
 - Sprachwechsel Deutsch ↔ Englisch
 - minütliche Sicherung und Wiederherstellen
 - ein Projekt in zwei Tabs: Hinweis, Übernahme, Rückübernahme
-- Zusammenarbeit zweier „Rechner“ über einen nachgebildeten Nextcloud-Ordner und über einen nachgebauten Google-Drive-Server
+- Zusammenarbeit zweier „Rechner“ über einen nachgebildeten gemeinsamen Ordner
+- rein lokal: die Content-Security-Policy sperrt Verbindungen zu anderen Rechnern
 - Intercoder-Auswertung
 - Produktionsversion: Manifest, Symbole, Service Worker, Start ohne Netz und PDF-Import offline
 - Verschlüsselung: Einschalten, zwei Rechner im gemeinsamen Ordner (falsches und richtiges Passwort), verschlüsselter Export und Import
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
-Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
+Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), lucide-react (Icons).
 
 Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
 
@@ -442,22 +364,18 @@ src/
                 REFI-QDA, Taguette (SQLite), Dokumentimport, Exporte
   io/folderSync.ts  Abgleich über einen gemeinsamen Ordner (eine Datei je Person)
   io/crypto.ts, keystore.ts, secure.ts  Verschlüsselung (AES-GCM, PBKDF2), Schlüssel je Gerät
-  io/webdav.ts  Nextcloud direkt (WebDAV) mit derselben Ordner-Schnittstelle
   i18n/         Übersetzung: t(), englischer Katalog en.json
-  io/google/    Anmeldung, Drive-REST-Client, Dateiauswahl, Synchronisations-Engine
   store/        Anwendungszustand mit Undo/Redo, Aktionen, abgeleitete Daten (gecacht),
-                Sicherungs- und Drive-Dienst (minütlich)
+                Sicherungs- und Ordnerdienst (minütlich)
   components/
     codes/      Codesystem-Baum, Gliederungsimport, Farben, Kontextmenü
     viewer/     Dokument-Browser, Codierstreifen, Schnellcodier-Fenster
     inspector/  Detailbereich für Code, Segment, Dokument und Projekt
     views/      Codebuch, Segmente, Matrix, Themenmatrix, Überschneidungen, Landkarte,
                 Suche, Memos, Intercoder
-    drive/      Google-Drive-Dialog (Einrichtung, Teilen, Öffnen)
     collab/     Dialog „Gemeinsamer Ordner“, Kürzel/Personenmenü
 tests/          Vitest-Tests: Modell, Import/Export, Taguette, Sicherungen,
-                Zusammenführung, Synchronisation (simuliertes Drive und
-                simulierter gemeinsamer Ordner)
+                Zusammenführung, Synchronisation (simulierter gemeinsamer Ordner)
 scripts/        Erzeugen/Prüfen von Taguette-Dateien mit echtem Taguette, App-Symbole,
                 PDF-Testdatei, Übersetzung (Umbau, Prüfung)
 e2e/            Browser-Tests (Playwright)

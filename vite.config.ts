@@ -3,17 +3,25 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 /**
- * Content-Security-Policy der ausgelieferten App: Skripte nur von hier und von Google (Anmeldung,
- * Dateiauswahl für Drive), WebAssembly für sql.js, keine Plug-ins. Eingeschleuster Text – etwa aus
- * einer präparierten Projektdatei – kann so kein Skript ausführen. Verbindungen (Nextcloud, KI-Dienst
- * nach Wahl), Bilder, Medien und Stile bleiben offen. Nur im Build: der Entwicklungsserver braucht
- * eingebettete Skripte.
+ * Content-Security-Policy der ausgelieferten App – rein lokal: Alles kommt von hier (bzw. aus dem
+ * Browser selbst: blob:/data:), Verbindungen zu anderen Rechnern sind gesperrt. So kann auch
+ * eingeschleuster Text – etwa aus einer präparierten Projektdatei – weder ein Skript ausführen noch
+ * Daten nach außen senden. WebAssembly für sql.js, keine Plug-ins. Stile auch eingebettet (die
+ * Dokumentansicht erzeugt ihre Hervorhebungen als <style>). Nur im Build: der Entwicklungsserver
+ * braucht eingebettete Skripte.
  */
 const CSP = [
-  "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://apis.google.com https://*.google.com https://*.gstatic.com https://*.googleapis.com",
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
+  "connect-src 'self' blob: data:",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "font-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
   "object-src 'none'",
   "base-uri 'self'",
+  "form-action 'none'",
 ].join('; ');
 
 export default defineConfig({
@@ -33,7 +41,7 @@ export default defineConfig({
         id: './',
         name: 'QualiCode – Qualitative Inhaltsanalyse',
         short_name: 'QualiCode',
-        description: 'Texte mit hierarchischen Codesystemen qualitativ codieren – lokal im Browser, auch offline.',
+        description: 'Texte mit hierarchischen Codesystemen qualitativ codieren – rein lokal im Browser, ohne Verbindung ins Netz.',
         lang: 'de',
         dir: 'ltr',
         start_url: './',
@@ -62,8 +70,6 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,wasm,woff2,webmanifest}'],
-        // Claude-SDK nicht vorhalten: wird nur mit Netz gebraucht (lokale KI-Dienste kommen ohne aus)
-        globIgnores: ['**/anthropic-sdk-*.js'],
         // sql.js-WASM und das Hauptbündel sind größer als die Voreinstellung (2 MB)
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
@@ -76,10 +82,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // .mjs (pdf.js-Worker) als .js ausliefern: ältere Webserver kennen den Dateityp sonst nicht
-        // das Claude-SDK bildet ohnehin ein eigenes, nur bei Bedarf geladenes Paket – hier nur umbenannt,
-        // damit es vom Offline-Vorhalten ausgenommen werden kann (manualChunks würde gemeinsame Hilfsfunktionen hineinziehen)
-        chunkFileNames: (chunk) =>
-          chunk.moduleIds.some((id) => id.includes('node_modules/@anthropic-ai/sdk')) ? 'assets/anthropic-sdk-[hash].js' : 'assets/[name]-[hash].js',
         assetFileNames: (info) =>
           (info.names?.[0] ?? info.name ?? '').endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
       },

@@ -9,11 +9,9 @@ import { Toasts } from './components/common/Toasts';
 import { startBackupService } from './store/backupService';
 import { collectMediaGarbage } from './store/mediaGc';
 import { openCommandPalette } from './components/layout/CommandPalette';
-import { startDriveService } from './store/driveService';
 import { startFolderService } from './store/folderService';
 import { startTabGuard } from './store/tabGuard';
 import { openElsewhere } from './io/projectLock';
-import { handleDriveDeepLink } from './components/drive/DriveDialog';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
 import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
@@ -123,7 +121,6 @@ export function App() {
   }, []);
   // vor den Abgleichdiensten: ein Projekt ist nur in einem Tab geöffnet
   useEffect(() => startTabGuard(), []);
-  useEffect(() => startDriveService(), []);
   useEffect(() => startFolderService(), []);
   useEffect(() => startServiceWorker(), []);
   // Sobald ein Projekt offen ist: dauerhaften Speicher anfordern (Schutz vor automatischem Löschen)
@@ -132,7 +129,6 @@ export function App() {
   }, [hasProject]);
   useEffect(() => {
     if (booting) return;
-    void handleDriveDeepLink();
     handleLaunchedFiles((f) => importProjectInteractive(f));
   }, [booting]);
 

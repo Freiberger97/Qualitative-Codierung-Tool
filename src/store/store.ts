@@ -317,7 +317,7 @@ export function replaceProject(label: string, next: Project, opts: { undoable?: 
 const REBASE_LIMIT = 50;
 
 /**
- * Übernimmt einen von außen (Google Drive, gemeinsamer Ordner) zusammengeführten Stand.
+ * Übernimmt einen von außen (gemeinsamer Ordner) zusammengeführten Stand.
  *
  * Damit Strg+Z danach nur die EIGENEN Schritte zurücknimmt und nicht die Arbeit
  * anderer, werden die übernommenen Änderungen in jeden gespeicherten älteren

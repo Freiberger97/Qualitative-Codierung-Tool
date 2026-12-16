@@ -23,7 +23,6 @@ import {
   ClipboardCopy,
   Clock,
   Play,
-  Sparkles,
   TableProperties,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
@@ -50,9 +49,6 @@ import { coderName } from '../../model/coders';
 import { getCoderIdentity } from '../../io/participant';
 import { mayEditCodebook } from '../../model/codebookLock';
 import { playSegment, segmentTimes } from '../media/mediaActions';
-import { useAiConfigured } from '../ai/AiSettingsDialog';
-import { openAutocode } from '../ai/AutocodeDialog';
-import { definitionDraftBlocked, openDefinitionDraft } from '../ai/DraftDialogs';
 
 export function Inspector() {
   const selection = useStore((s) => s.selection);
@@ -122,10 +118,8 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
 /* ------------------------------------------------------------------ */
 
 function CodeInspector({ id }: { id: ID }) {
-  const aiOn = useAiConfigured();
   const project = useViewProject();
   const lock = useStore((s) => s.project?.codebookLock); // neu zeichnen, wenn sich die Sperre ändert
-  const lockedHint = definitionDraftBlocked();
   // gesperrtes Kategoriensystem: Eingaben würden ohnehin abgelehnt – das Feld soll das zeigen, statt Getipptes stehen zu lassen
   const readOnly = !mayEditCodebook(lock, getCoderIdentity().id);
   const lockTitle = readOnly ? t("Kategoriensystem gesperrt (von {0})", [lock?.byName ?? '']) : undefined;
@@ -291,21 +285,6 @@ function CodeInspector({ id }: { id: ID }) {
         )}
       </div>
 
-      {aiOn && (
-        <div className="inspector-actions">
-          <button
-            className="small"
-            onClick={() => void openDefinitionDraft(id)}
-            disabled={!!lockedHint}
-            title={lockedHint ?? t("Definition, Kodierregeln und Ankerbeispiel aus den codierten Stellen entwerfen lassen")}
-          >
-            <Sparkles size={14} /> {t("Definition entwerfen")}
-          </button>
-          <button className="small" onClick={() => void openAutocode(id)} title={t("Der KI-Dienst schlägt passende Stellen vor; Sie prüfen jede einzeln")}>
-            <Sparkles size={14} /> {t("Stellen finden")}
-          </button>
-        </div>
-      )}
       <div className="inspector-actions">
         <button className="small" onClick={() => A.mergeCodeInteractive(id)}>
           <GitMerge size={14} /> {t("Zusammenführen")}

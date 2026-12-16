@@ -23,7 +23,8 @@ test('Content-Security-Policy: Importe, PDF-Ansicht und Ansichten funktionieren'
   const violations = await watchViolations(page);
   await page.goto(PREVIEW);
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
-  expect(csp).toContain("script-src 'self'");
+  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval';");
+  expect(csp).toContain("connect-src 'self' blob: data:;");
   expect(csp).toContain("object-src 'none'");
 
   // Taguette (sql.js, WebAssembly)
@@ -50,4 +51,19 @@ test('Content-Security-Policy: Importe, PDF-Ansicht und Ansichten funktionieren'
 
   expect(violations).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('rein lokal: Verbindungen zu anderen Rechnern sperrt die Content-Security-Policy', async ({ page }) => {
+  const violations = await watchViolations(page);
+  await page.goto(PREVIEW);
+  const blocked = await page.evaluate(async () => {
+    try {
+      await fetch('https://example.org/');
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(blocked).toBe(true);
+  await expect.poll(() => violations).toContainEqual(expect.stringMatching(/^connect-src https:\/\/example\.org/));
 });

@@ -262,7 +262,7 @@ const PROJECT_COLLECTIONS = ['codes', 'documents', 'documentGroups', 'segments',
 const CORE_COLLECTIONS: readonly string[] = ['codes', 'documents', 'segments'];
 
 /**
- * Grobe Formprüfung einer eingelesenen Projektdatei (Import, gemeinsamer Ordner, Drive), bevor
+ * Grobe Formprüfung einer eingelesenen Projektdatei (Import, gemeinsamer Ordner), bevor
  * sie repariert wird: Was sich nur durch Wegwerfen von Daten „reparieren“ ließe – etwa ein
  * Dokument ohne Text –, macht die ganze Datei ungültig. Beim Abgleich hieße Reparieren sonst,
  * dass der Text bei allen gelöscht wird.

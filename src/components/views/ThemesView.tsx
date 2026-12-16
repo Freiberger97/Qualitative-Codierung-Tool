@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Table2, Download, ChevronUp, ChevronDown, Crosshair, ListPlus, Columns3, FileText, Sparkles } from 'lucide-react';
+import { Table2, Download, ChevronUp, ChevronDown, Crosshair, ListPlus, Columns3, FileText } from 'lucide-react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import type { ID } from '../../model/types';
 import { getPath } from '../../model/codeTree';
@@ -18,8 +18,6 @@ import { WeightBadge } from '../common/WeightInput';
 import { CoderBadge } from '../collab/CoderMenu';
 import { t, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
-import { useAiConfigured } from '../ai/AiSettingsDialog';
-import { draftCaseSummary } from '../ai/DraftDialogs';
 
 interface ThemePrefs {
   /** gewählte Kategorien (null = alle Hauptkategorien) */
@@ -336,8 +334,6 @@ function CellDetail({
   const paras = useMemo(() => splitParagraphs(doc.text), [doc.text]);
   const multiCoder = new Set(segments.map((s) => s.coderId ?? '')).size > 1;
   const summary = getSummary(full, docId, codeId);
-  const aiOn = useAiConfigured();
-  const [drafting, setDrafting] = useState(false);
 
   const appendRefs = () => {
     const refs = Array.from(new Set(segments.map((s) => paragraphLabel(paras, s.start, s.end)))).join('; ');
@@ -423,19 +419,6 @@ function CellDetail({
               <button className="link small" onClick={appendRefs} title={t("Absatzangaben der codierten Stellen anhängen")}>
                 <ListPlus size={13} /> {t("Fundstellen anhängen")}
               </button>
-              {aiOn && (
-                <button
-                  className="link small"
-                  disabled={drafting}
-                  onClick={() => {
-                    setDrafting(true);
-                    void draftCaseSummary(docId, code.id).finally(() => setDrafting(false));
-                  }}
-                  title={t("Zusammenfassung aus den codierten Stellen entwerfen lassen")}
-                >
-                  <Sparkles size={13} /> {drafting ? t("Entwurf wird erstellt …") : t("KI-Entwurf")}
-                </button>
-              )}
             </span>
           )}
         </section>

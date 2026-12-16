@@ -18,7 +18,6 @@ import {
   BookOpen,
   X,
   CheckSquare,
-  Sparkles,
 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import * as A from '../../store/actions';
@@ -33,9 +32,6 @@ import { t } from '../../i18n';
 import { mayEditCodebook } from '../../model/codebookLock';
 import { getCoderIdentity } from '../../io/participant';
 import { MOD, MOD_ALT, isMac } from '../keys';
-import { isAiConfigured } from '../ai/AiSettingsDialog';
-import { openAutocode } from '../ai/AutocodeDialog';
-import { definitionDraftBlocked, openDefinitionDraft } from '../ai/DraftDialogs';
 
 /** ⌘M minimiert auf dem Mac das Fenster – dort gilt ⌃M */
 const MERGE_KEY = isMac ? '⌃M' : `${MOD}M`;
@@ -112,18 +108,6 @@ export function openCodeMenu(id: ID, x: number, y: number) {
           { label: t("Subcodes alphabetisch sortieren"), icon: <ArrowUpAZ size={15} />, disabled: !!locked, onClick: () => A.sortChildren(id, false) },
           { label: t("Alle Subcodes aufklappen"), icon: <ChevronsUpDown size={15} />, onClick: () => setCollapsedAll([id, ...desc], false) },
           { label: t("Alle Subcodes einklappen"), icon: <ChevronsDownUp size={15} />, onClick: () => setCollapsedAll(desc, true) },
-        ] as MenuItem[])
-      : []),
-    ...(isAiConfigured()
-      ? ([
-          { divider: true },
-          { label: t("Mit KI Stellen finden …"), icon: <Sparkles size={15} />, onClick: () => void openAutocode(id) },
-          {
-            label: t("Definition mit KI entwerfen …"),
-            icon: <Sparkles size={15} />,
-            disabled: !!definitionDraftBlocked(),
-            onClick: () => void openDefinitionDraft(id),
-          },
         ] as MenuItem[])
       : []),
     { divider: true },

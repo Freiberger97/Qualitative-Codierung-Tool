@@ -28,7 +28,6 @@ test('zwei Rechner arbeiten über einen gemeinsamen Ordner zusammen', async ({ b
   await a.goto('/');
   await a.locator('.start-card', { hasText: 'Beispielprojekt' }).click();
   await a.getByRole('button', { name: 'Zusammenarbeiten' }).click();
-  await a.locator('.menu-item', { hasText: 'Gemeinsamer Ordner' }).click();
   await a.locator('.folder-name input').fill('Anna Müller');
   await a.locator('.folder-name button', { hasText: 'Speichern' }).click();
   await a.locator('.modal button', { hasText: 'Ordner wählen und verbinden' }).click();
@@ -42,7 +41,6 @@ test('zwei Rechner arbeiten über einen gemeinsamen Ordner zusammen', async ({ b
   await b.locator('.start-card', { hasText: 'Gemeinsamer Ordner' }).click();
   await b.locator('.modal .folder-name input').fill('Ben Becker');
   await b.locator('.modal .folder-name button', { hasText: 'Speichern' }).click();
-  await b.locator('.modal .choice', { hasText: 'Ordner auf diesem Rechner' }).click();
   await expect(b.locator('.project-name')).toHaveText(/Homeoffice/);
   await expect.poll(() => folder.topLevel().length).toBe(2);
   expect([...folder.files.keys()].filter((k) => k.startsWith('qualicode-texte/'))).toHaveLength(3); // keine Duplikate

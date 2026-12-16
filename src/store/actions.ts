@@ -538,54 +538,6 @@ export function addDocuments(docs: { name: string; text: string; media?: MediaRe
   return ids;
 }
 
-/**
- * Text `text` nahe `at` wiederfinden (das Dokument kann sich seit dem Vorschlag geändert haben,
- * etwa durch eine Korrektur oder Anonymisierung, die der Abgleich übernommen hat).
- */
-function relocate(docText: string, text: string, at: number): number | null {
-  let best: number | null = null;
-  for (let i = docText.indexOf(text); i >= 0; i = docText.indexOf(text, i + 1)) {
-    if (best === null || Math.abs(i - at) < Math.abs(best - at)) best = i;
-    if (i > at) break; // weitere Treffer liegen noch weiter weg
-  }
-  return best;
-}
-
-/**
- * Mehrere Stellen in einem Schritt codieren (z. B. geprüfte KI-Vorschläge). Mit `text` wird die
- * Stelle geprüft und bei Bedarf wiedergefunden; ist der Text nicht mehr da, entfällt sie
- * (gezählt in `stats.stale`).
- */
-export function addSegmentsBulk(
-  codeId: ID,
-  items: { documentId: ID; start: number; end: number; comment: string; text?: string }[],
-  label: string,
-  stats?: { stale: number },
-): number {
-  let n = 0;
-  update(label, (d) => {
-    if (!d.codes[codeId]) return;
-    const me = ensureCoder(d, getCoderIdentity()).id;
-    const add = segmentAdder(d.segments);
-    for (const it of items) {
-      const doc = d.documents[it.documentId];
-      if (!doc) continue;
-      let { start: from, end: to } = it;
-      if (it.text && doc.text.slice(from, to) !== it.text) {
-        const at = relocate(doc.text, it.text, from);
-        if (at === null) {
-          if (stats) stats.stale++;
-          continue;
-        }
-        [from, to] = [at, at + it.text.length];
-      }
-      const [start, end] = trimRange(doc.text, from, to);
-      if (end > start && add(doc.id, codeId, start, end, it.comment, me)) n++;
-    }
-  });
-  return n;
-}
-
 /** „Von mir fertig codiert“ ein- oder ausschalten */
 export function toggleDocumentDone(id: ID): boolean {
   const doc = project().documents[id];

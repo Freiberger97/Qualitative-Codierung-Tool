@@ -20,7 +20,6 @@ import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
 import { isFolderLinked } from '../../store/folderService';
-import { useDrive } from '../../store/driveService';
 import { t as tr, locale } from '../../i18n';
 
 const REASON: Record<BackupInfo['reason'], string> = {
@@ -171,7 +170,7 @@ function BackupBody({ close }: { close: () => void }) {
                         title={tr("Diesen Stand wiederherstellen (rückgängig machbar)")}
                         onClick={async () => {
                           // geteiltes Projekt: Neues der anderen darf durch das Zurücksetzen nicht bei allen verschwinden
-                          const shared = isFolderLinked() || !!useDrive.getState().link;
+                          const shared = isFolderLinked();
                           const ok = await confirmDialog({
                             title: tr("Sicherung wiederherstellen?"),
                             message: shared ? (

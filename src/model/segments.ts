@@ -144,7 +144,7 @@ export function addSegment(
 }
 
 /**
- * Wie addSegment für viele Segmente auf einmal (Autocodieren, Sprecherbeiträge, KI-Vorschläge,
+ * Wie addSegment für viele Segmente auf einmal (Autocodieren, Sprecherbeiträge,
  * Importe): Die vorhandenen Segmente werden einmal je (Dokument, Code, Person) verzeichnet, statt
  * für jedes neue Segment alle zu durchsuchen – sonst O(Treffer × Segmente), bei Tausenden Treffern
  * mehrere Sekunden eingefrorene Oberfläche.

@@ -3,7 +3,7 @@ import { decryptEnvelope, encryptText, LockedError, macHex, parseEnvelope, type 
 import { getKeys } from './keystore';
 
 /**
- * Projektdateien, die den Browser verlassen (gemeinsamer Ordner, Google Drive,
+ * Projektdateien, die den Browser verlassen (gemeinsamer Ordner,
  * Sicherungsdatei, Export), werden verschlüsselt, sobald im Projekt eine
  * Verschlüsselung eingestellt ist.
  */

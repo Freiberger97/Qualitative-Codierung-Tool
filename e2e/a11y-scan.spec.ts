@@ -49,10 +49,6 @@ test.describe('dunkles Farbschema', () => {
       await page.waitForTimeout(300);
       found.push(...(await violations(page, `${tab} (dunkel)`)));
     }
-    await page.locator('.brand').click();
-    await page.locator('.menu-item', { hasText: 'KI-Assistenz' }).click();
-    await page.waitForTimeout(500);
-    found.push(...(await violations(page, 'KI-Dialog (dunkel)')));
     expect(found).toEqual([]);
   });
 });

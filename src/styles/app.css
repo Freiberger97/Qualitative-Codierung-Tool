@@ -2526,7 +2526,7 @@ button.save-state:hover {
   gap: 2px;
 }
 
-/* ---------------- Google Drive ---------------- */
+/* ---------------- Zusammenarbeit: Statussymbol, Ordnerdialog ---------------- */
 
 .ok-icon {
   color: var(--success) !important;
@@ -2534,42 +2534,8 @@ button.save-state:hover {
 .drive-indicator {
   position: relative;
 }
-.modal:has(.drive-dialog),
-.modal:has(.drive-setup) {
-  width: min(680px, 100%);
-}
-.drive-setup ol {
-  padding-left: 20px;
-  margin: 0 0 8px;
-}
-.drive-setup li {
-  margin-bottom: 4px;
-}
-.two-cols {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.row-end {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
-}
 .row-gap.left {
   justify-content: flex-start;
-}
-.drive-account {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-}
-.drive-account > span {
-  flex: 1;
-  min-width: 0;
 }
 .drive-section {
   margin-top: 16px;
@@ -2641,31 +2607,6 @@ button.save-state:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.share-form {
-  display: flex;
-  gap: 6px;
-}
-.share-form select {
-  width: auto;
-}
-.share-note {
-  margin-top: 6px;
-}
-.drive-files {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-  max-height: 220px;
-  overflow: auto;
-}
-.drive-file-btn {
-  width: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  margin-bottom: 4px;
-  text-align: left;
 }
 
 /* ---------------- Gemeinsamer Ordner ---------------- */
@@ -4001,105 +3942,9 @@ button.seg-time-badge {
   max-width: 640px;
 }
 
-/* ---------------- KI-Assistenz ---------------- */
+/* ---------------- Dialog-Fußzeile ---------------- */
 .modal-footer .spacer {
   flex: 1;
-}
-.ok-text {
-  color: #1d6b3a;
-}
-@media (prefers-color-scheme: dark) {
-  .ok-text {
-    color: #8fd6a8;
-  }
-}
-.ai-provider {
-  border: none;
-  padding: 0;
-  margin: 10px 0 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ai-settings input:not([type='radio']):not([type='checkbox']) {
-  width: 100%;
-}
-.qc-ai {
-  border-top: 1px solid var(--border);
-  padding: 4px 0;
-  max-height: 220px;
-  overflow: auto;
-}
-.qc-ai .qc-section {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.qc-ai-item .qc-hint {
-  white-space: normal;
-  text-align: left;
-}
-.autocode-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.autocode-progress progress {
-  flex: 1 1 200px;
-}
-.modal:has(.autocode),
-.modal:has(.ai-draft) {
-  width: min(820px, 100%);
-}
-.autocode-bar {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 6px;
-}
-.autocode-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.autocode-list li {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-.autocode-list li.off {
-  opacity: 0.65;
-}
-.autocode-list .check {
-  align-items: flex-start;
-}
-.autocode-list .check > span {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.autocode-text {
-  white-space: pre-wrap;
-}
-.autocode-reason {
-  color: var(--muted);
-  font-style: italic;
-}
-.ai-draft-field {
-  margin-bottom: 12px;
-}
-.ai-draft-old {
-  margin: 2px 0 4px;
-}
-.ai-draft-preview {
-  white-space: pre-wrap;
-  background: var(--bg);
-  border-radius: 6px;
-  padding: 8px 10px;
 }
 .transcribe-draft {
   display: flex;

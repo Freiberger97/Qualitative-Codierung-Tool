@@ -1,6 +1,10 @@
 import type { DirLike, FileLike, PeerBaseStore } from '../src/io/folderSync';
 import type { Project } from '../src/model/types';
 
+/** Wird vor dem Lesen bzw. Schreiben einer Datei aufgerufen; darf warten (Zeitpunkte erzwingen) oder werfen (Fehler). */
+export type AccessHook = (op: 'read' | 'write', path: string) => Promise<void>;
+const hooks = new WeakMap<MemDir, AccessHook>();
+
 /** Gemeinsamer Ordner im Speicher (wie ein von Nextcloud abgeglichener Ordner), mit Unterordnern. */
 export class MemDir implements DirLike {
   kind = 'directory' as const;
@@ -9,6 +13,15 @@ export class MemDir implements DirLike {
   writes: string[] = [];
   private static clock = 1000;
   constructor(public name = 'Geteilt', private root?: MemDir) {}
+
+  /** Für Tests: Zugriffe auf Dateien dieses Ordners (und seiner Unterordner) abfangen */
+  setHook(hook: AccessHook | null) {
+    if (hook) hooks.set(this, hook);
+    else hooks.delete(this);
+  }
+  private async hook(op: 'read' | 'write', name: string) {
+    await hooks.get(this.root ?? this)?.(op, this.root ? `${this.name}/${name}` : name);
+  }
 
   async *entries(): AsyncIterable<[string, { kind: 'file' | 'directory' }]> {
     for (const name of Array.from(this.files.keys())) yield [name, { kind: 'file' }];
@@ -32,7 +45,14 @@ export class MemDir implements DirLike {
       name,
       getFile: async () => {
         const f = this.files.get(name)!;
-        return { text: async () => f.content, lastModified: f.lastModified, size: f.content.length };
+        return {
+          text: async () => {
+            await this.hook('read', name);
+            return f.content;
+          },
+          lastModified: f.lastModified,
+          size: f.content.length,
+        };
       },
       createWritable: async () => {
         let buf = '';
@@ -41,6 +61,7 @@ export class MemDir implements DirLike {
             buf += typeof d === 'string' ? d : await d.text();
           },
           close: async () => {
+            await this.hook('write', name);
             this.files.set(name, { content: buf, lastModified: ++MemDir.clock });
             (this.root ?? this).writes.push(this.root ? `${this.name}/${name}` : name);
           },

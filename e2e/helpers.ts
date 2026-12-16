@@ -5,7 +5,7 @@ export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
-    // erwartete HTTP-Fehler (z. B. absichtliche 404 im nachgebauten Drive) protokolliert der Browser selbst
+    // erwartete HTTP-Fehler (z. B. absichtliche 404) protokolliert der Browser selbst
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(`console: ${m.text()}`);
   });
   return errors;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FolderSync, FolderOpen, RefreshCw, Unlink, Play, Users, AlertTriangle, Info, UserRound, Cloud } from 'lucide-react';
-import { openModal, ModalHeader, confirmDialog, choiceDialog } from '../common/modal';
+import { FolderSync, FolderOpen, RefreshCw, Unlink, Play, Users, AlertTriangle, Info, UserRound } from 'lucide-react';
+import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { useStore, toast } from '../../store/store';
 import {
   useFolder,
@@ -9,12 +9,8 @@ import {
   syncFolderNow,
   pickFolderForOpening,
   openFolderProject,
-  linkWebDav,
-  scanWebDavForOpening,
 } from '../../store/folderService';
 import { folderAccessSupported } from '../../io/fileBackup';
-import { normalizeFolderUrl, WebDavDir, type WebDavConfig } from '../../io/webdav';
-import { useDrive, unlinkDrive } from '../../store/driveService';
 import { getParticipant } from '../../io/participant';
 import { setMyName } from '../../store/actions';
 import type { DirLike, FolderProject } from '../../io/folderSync';
@@ -47,93 +43,6 @@ function NameField({ onSaved }: { onSaved?: () => void }) {
     </div>
   );
 }
-
-const WEBDAV_KEY = 'qualicode:webdav-last';
-
-/** Formular für Nextcloud direkt (WebDAV). Gibt die geprüften Zugangsdaten zurück. */
-function WebDavForm({ close, purpose }: { close: (v: WebDavConfig | null) => void; purpose: 'link' | 'open' }) {
-  const last = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(WEBDAV_KEY) ?? 'null') as { url: string; user: string } | null;
-    } catch {
-      return null;
-    }
-  })();
-  const [url, setUrl] = useState(last?.url ?? '');
-  const [user, setUser] = useState(last?.user ?? '');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    const cfg = { url: normalizeFolderUrl(url), user: user.trim(), password };
-    try {
-      await new WebDavDir(cfg).check();
-      try {
-        localStorage.setItem(WEBDAV_KEY, JSON.stringify({ url: cfg.url, user: cfg.user }));
-      } catch {
-        /* egal */
-      }
-      close(cfg);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <ModalHeader title={tr("Nextcloud direkt verbinden (WebDAV)")} onClose={() => close(null)} />
-      <form
-        className="modal-body webdav-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <p className="small muted">
-          {tr("Ohne Desktop-Client – funktioniert in jedem Browser, auch Firefox und Safari.")}{' '} {purpose === 'open' ? tr("Wählen Sie den Ordner, in dem das Projekt liegt.") : tr("Das Projekt wird in diesem Ordner abgelegt.")}
-        </p>
-        <label className="field-label" htmlFor="dav-url">
-          {tr("WebDAV-Adresse des Ordners")}
-        </label>
-        <input
-          id="dav-url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://cloud.example.org/remote.php/dav/files/NAME/Projektordner/"
-          data-autofocus
-        />
-        <p className="small muted">
-          {tr("In Nextcloud unter")}{' '} <em>{tr("Dateien → Dateieinstellungen (unten links) → WebDAV")}</em> {tr("die Adresse kopieren und den Pfad zum geteilten Ordner anhängen.")}
-        </p>
-        <label className="field-label" htmlFor="dav-user">
-          {tr("Benutzername")}
-        </label>
-        <input id="dav-user" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" />
-        <label className="field-label" htmlFor="dav-pass">
-          {tr("App-Passwort")}
-        </label>
-        <input id="dav-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-        <p className="small muted">
-          {tr("Bitte ein eigenes App-Passwort verwenden (Nextcloud:")}{' '} <em>{tr("Einstellungen → Sicherheit → Neues App-Passwort")}</em>{tr(") – es lässt sich jederzeit widerrufen. Es wird in diesem Browser gespeichert, damit der Abgleich jede Minute laufen kann.")}
-        </p>
-        {error && <p className="form-error small">{error}</p>}
-        <div className="modal-footer inline">
-          <button type="button" onClick={() => close(null)}>
-            {tr("Abbrechen")}
-          </button>
-          <button type="submit" className="primary" disabled={!url.trim() || !user.trim() || !password || busy}>
-            {busy ? tr("Prüfe Verbindung …") : purpose === 'open' ? tr("Verbinden und Projekte suchen") : tr("Verbinden")}
-          </button>
-        </div>
-      </form>
-    </>
-  );
-}
-
-export const askWebDav = (purpose: 'link' | 'open') => openModal<WebDavConfig>((close) => <WebDavForm close={close} purpose={purpose} />);
 
 function ChooseProject({ projects, close }: { projects: FolderProject[]; close: (v: FolderProject | null) => void }) {
   return (
@@ -170,20 +79,13 @@ export async function openFromFolderInteractive(): Promise<boolean> {
     ));
     if (!ok || !getParticipant()) return false;
   }
+  if (!folderAccessSupported()) {
+    toast(tr("Ihr Browser kann nicht direkt auf Ordner des Rechners zugreifen (das können nur Chrome, Edge und Opera)."), 'error', { ms: 8000 });
+    return false;
+  }
   let res: { handle: DirLike; projects: FolderProject[]; unreadable: string[] } | null;
   try {
-    let way: 'local' | 'webdav' | null = folderAccessSupported() ? null : 'webdav';
-    if (!way)
-      way = await choiceDialog<'local' | 'webdav'>(tr("Wo liegt das Projekt?"), tr("Wählen Sie, wie Sie auf den gemeinsamen Ordner zugreifen."), [
-        { value: 'local', label: tr("Ordner auf diesem Rechner"), description: tr("Vom Nextcloud-/Seafile-/Syncthing-Client synchronisierter Ordner (Chrome, Edge).") },
-        { value: 'webdav', label: tr("Nextcloud direkt (WebDAV)"), description: tr("Ohne Desktop-Client, mit App-Passwort – auch in Firefox und Safari.") },
-      ]);
-    if (!way) return false;
-    if (way === 'local') res = await pickFolderForOpening();
-    else {
-      const cfg = await askWebDav('open');
-      res = cfg ? await scanWebDavForOpening(cfg) : null;
-    }
+    res = await pickFolderForOpening();
   } catch (e) {
     toast((e as Error).message, 'error');
     return false;
@@ -211,7 +113,6 @@ export async function openFromFolderInteractive(): Promise<boolean> {
 function FolderBody({ close }: { close: () => void }) {
   const st = useFolder();
   const project = useStore((s) => s.project);
-  const driveLinked = useDrive((s) => !!s.link);
   const [, tick] = useState(0);
   const [hasName, setHasName] = useState(!!getParticipant());
   useEffect(() => {
@@ -228,7 +129,7 @@ function FolderBody({ close }: { close: () => void }) {
           <>
             {!st.supported && (
               <p className="hint">
-                {tr("Ihr Browser kann nicht direkt auf Ordner des Rechners zugreifen (das können nur Chrome, Edge und Opera). Verbinden Sie stattdessen Ihre Nextcloud direkt per WebDAV.")}
+                {tr("Ihr Browser kann nicht direkt auf Ordner des Rechners zugreifen (das können nur Chrome, Edge und Opera).")}
               </p>
             )}
             <details className="how-it-works">
@@ -236,12 +137,12 @@ function FolderBody({ close }: { close: () => void }) {
                 <Info size={13} /> {tr("So funktioniert es")}
               </summary>
               <ol className="small">
-                <li>{tr("Einen Ordner in Ihrer Nextcloud (z. B. der ScaDS.AI-Instanz) anlegen und mit allen Beteiligten teilen.")}</li>
-                <li>{tr("Jede Person synchronisiert den Ordner mit dem Nextcloud-Desktop-Client auf den eigenen Rechner.")}</li>
+                <li>{tr("Einen Ordner anlegen, den alle Beteiligten auf ihrem Rechner haben – etwa einen Netzlaufwerk-Ordner oder einen Ordner, den ein Desktop-Client (Nextcloud, Seafile, Syncthing …) abgleicht.")}</li>
+                <li>{tr("QualiCode selbst liest und schreibt nur Dateien in diesem Ordner auf Ihrem Rechner; es baut keine Verbindung ins Netz auf.")}</li>
                 <li>{tr("Eine Person verbindet hier das Projekt mit dem Ordner, die anderen wählen „Projekt aus Ordner öffnen“.")}</li>
               </ol>
               <p className="small muted">
-                {tr("Jede Person schreibt jede Minute nur ihre eigene Datei (")}<code>{tr("projekt.name-xxxx.qcproj")}</code>{tr(") – dadurch entstehen keine Nextcloud-Konfliktkopien. Die Dateien der anderen werden gelesen und zusammengeführt. Die Daten bleiben auf Ihren Rechnern und Ihrer Nextcloud.")}
+                {tr("Jede Person schreibt jede Minute nur ihre eigene Datei (")}<code>{tr("projekt.name-xxxx.qcproj")}</code>{tr(") – dadurch entstehen keine Konfliktkopien des Abgleichprogramms. Die Dateien der anderen werden gelesen und zusammengeführt.")}
               </p>
             </details>
 
@@ -256,52 +157,15 @@ function FolderBody({ close }: { close: () => void }) {
                   <>
                     <p className="muted small">{tr("Noch nicht mit einem gemeinsamen Ordner verbunden.")}</p>
                     {st.supported && (
-                    <button
-                      className="primary small"
-                      disabled={!hasName && !me}
-                      title={!hasName && !me ? tr("Bitte zuerst Ihren Namen speichern") : undefined}
-                      onClick={async () => {
-                        if (driveLinked) {
-                          const ok = await confirmDialog({
-                            title: tr("Google-Drive-Verbindung aufheben?"),
-                            message:
-                              tr("Das Projekt wird bereits über Google Drive synchronisiert. Bitte nur einen Weg verwenden – soll die Drive-Verbindung aufgehoben werden?"),
-                            confirmLabel: tr("Aufheben und Ordner verbinden"),
-                          });
-                          if (!ok) return;
-                          await unlinkDrive();
-                        }
-                        await linkFolder();
-                      }}
-                    >
-                      <FolderOpen size={14} /> {tr("Ordner wählen und verbinden …")}
-                    </button>
-                    )}{' '}
-                    <button
-                      className={st.supported ? 'small' : 'primary small'}
-                      disabled={!hasName && !me}
-                      title={!hasName && !me ? tr("Bitte zuerst Ihren Namen speichern") : tr("Ohne Desktop-Client, auch in Firefox und Safari")}
-                      onClick={async () => {
-                        if (driveLinked) {
-                          const ok = await confirmDialog({
-                            title: tr("Google-Drive-Verbindung aufheben?"),
-                            message: tr("Das Projekt wird bereits über Google Drive synchronisiert. Bitte nur einen Weg verwenden."),
-                            confirmLabel: tr("Aufheben und Nextcloud verbinden"),
-                          });
-                          if (!ok) return;
-                          await unlinkDrive();
-                        }
-                        const cfg = await askWebDav('link');
-                        if (!cfg) return;
-                        try {
-                          await linkWebDav(cfg);
-                        } catch (e) {
-                          toast((e as Error).message, 'error', { ms: 8000 });
-                        }
-                      }}
-                    >
-                      <Cloud size={14} /> {tr("Nextcloud direkt (WebDAV) …")}
-                    </button>
+                      <button
+                        className="primary small"
+                        disabled={!hasName && !me}
+                        title={!hasName && !me ? tr("Bitte zuerst Ihren Namen speichern") : undefined}
+                        onClick={() => void linkFolder()}
+                      >
+                        <FolderOpen size={14} /> {tr("Ordner wählen und verbinden …")}
+                      </button>
+                    )}
                   </>
                 ) : (
                   <>
@@ -361,7 +225,7 @@ function FolderBody({ close }: { close: () => void }) {
                         </li>
                       )}
                       {st.peers.length === 0 && (
-                        <li className="muted small">{tr("Noch keine weiteren Personen – sie erscheinen, sobald ihr Nextcloud-Client die erste Datei hochgeladen hat.")}</li>
+                        <li className="muted small">{tr("Noch keine weiteren Personen – sie erscheinen, sobald ihre erste Datei im Ordner angekommen ist.")}</li>
                       )}
                       {st.peers.map((p) => (
                         <li key={p.file}>

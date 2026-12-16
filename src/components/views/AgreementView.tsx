@@ -98,7 +98,7 @@ export function AgreementView() {
             <li>
               {tr("Für unabhängiges Codieren oben rechts")}{' '} <strong>{tr("„Nur meine“")}</strong> {tr("wählen: Die Codierungen der anderen sind dann ausgeblendet.")}
             </li>
-            <li>{tr("Beide codieren dieselben Dokumente – gemeinsam über einen geteilten Ordner oder Google Drive, oder nacheinander.")}</li>
+            <li>{tr("Beide codieren dieselben Dokumente – gemeinsam über einen geteilten Ordner oder nacheinander.")}</li>
             <li>{tr("Hier die beiden Personen auswählen und Abweichungen besprechen.")}</li>
           </ol>
           <p className="muted small">

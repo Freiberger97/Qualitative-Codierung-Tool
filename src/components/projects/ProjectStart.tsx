@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download, Languages } from 'lucide-react';
+import { FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download, Languages } from 'lucide-react';
 import { switchLanguage } from '../../store/exportActions';
 import { installApp, useCanInstall } from '../../pwa';
 import type { ProjectMeta } from '../../model/types';
@@ -9,7 +9,6 @@ import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
 import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
-import { showDriveDialog } from '../drive/DriveDialog';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { purgeProject } from '../../store/purgeProject';
 import { openElsewhere } from '../../io/projectLock';
@@ -105,12 +104,7 @@ export function ProjectStart() {
           <button className="start-card" onClick={() => void openFromFolderInteractive()}>
             <FolderSync size={22} />
             <strong>{t("Gemeinsamer Ordner")}</strong>
-            <span>{t("Projekt aus Nextcloud-/Sync-Ordner öffnen")}</span>
-          </button>
-          <button className="start-card" onClick={showDriveDialog}>
-            <Cloud size={22} />
-            <strong>{t("Google Drive")}</strong>
-            <span>{t("Gemeinsame Projekte öffnen und synchronisieren")}</span>
+            <span>{t("Projekt aus einem gemeinsamen Ordner öffnen")}</span>
           </button>
           <button className="start-card" onClick={importFile}>
             <FolderOpen size={22} />

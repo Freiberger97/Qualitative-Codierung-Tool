@@ -2,8 +2,8 @@ import type { ID } from '../model/types';
 import { deleteProject, lastProjectId, listProjects, loadProject, rememberLastProject } from '../io/persistence';
 import { deleteAllBackups } from '../io/backups';
 import { removeStoredHandle, unlinkFile } from '../io/fileBackup';
-import { clearFolderData, dirHandleKey, webdavConfigKey } from '../io/folderStore';
-import { removeSync } from '../io/google/syncStore';
+import { createStore, delMany } from 'idb-keyval';
+import { clearFolderData, dirHandleKey, legacyWebdavConfigKey } from '../io/folderStore';
 import { forgetKeys } from '../io/keystore';
 
 /**
@@ -11,12 +11,17 @@ import { forgetKeys } from '../io/keystore';
  * sondern auch alle Kopien und Zugangsdaten, die daran hängen:
  *  - Sicherungspunkte, verknüpfte Sicherungsdatei,
  *  - Abgleichstände des gemeinsamen Ordners (vollständige Projektfassungen der anderen),
- *    der Ordnerzugriff und das Nextcloud-App-Passwort,
- *  - Verknüpfung und Abgleichstände von Google Drive,
+ *    der Ordnerzugriff,
+ *  - Reste früherer Fassungen mit Netzanbindung (Nextcloud-App-Passwort, Google-Drive-Abgleich),
  *  - der gemerkte Schlüssel der Verschlüsselung (sofern kein anderes Projekt ihn nutzt),
  *  - Entwürfe (Transkription) und Einstellungen im localStorage.
  * Aufnahmen und Original-PDFs entfernt bereits deleteProject.
  */
+/** Verknüpfung und Abgleichstände von Google Drive, wie sie frühere Fassungen gespeichert haben */
+function removeLegacyDriveSync(id: ID) {
+  return delMany([`link:${id}`, `base:${id}`, `prev:${id}`], createStore('qualicode-sync', 'sync'));
+}
+
 export async function purgeProject(id: ID): Promise<void> {
   const project = await loadProject(id).catch(() => null);
   await deleteProject(id);
@@ -24,9 +29,9 @@ export async function purgeProject(id: ID): Promise<void> {
     deleteAllBackups(id),
     unlinkFile(id),
     clearFolderData(id),
-    removeSync(id),
+    removeLegacyDriveSync(id),
     removeStoredHandle(dirHandleKey(id)),
-    removeStoredHandle(webdavConfigKey(id)),
+    removeStoredHandle(legacyWebdavConfigKey(id)),
   ]);
   const keyId = project?.encryption?.keyId;
   if (keyId) {

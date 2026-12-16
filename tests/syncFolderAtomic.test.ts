@@ -1,12 +1,18 @@
 import 'fake-indexeddb/auto';
 import { produce } from 'immer';
-import { FakeDav } from './fakeDav';
-import { WebDavDir } from '../src/io/webdav';
+import { MemDir } from './memFolder';
 import { clearTextCache } from '../src/io/folderSync';
 import { createEncryption, type Keys } from '../src/io/crypto';
 import { clearKeyMemory, rememberKeys } from '../src/io/keystore';
 
-const h = vi.hoisted(() => ({ keys: null as unknown }));
+const h = vi.hoisted(() => ({ keys: null as unknown, handles: new Map<string, unknown>() }));
+// gespeicherter Ordnerzugriff: im Speicher (der Ordner im Speicher lässt sich nicht in IndexedDB ablegen)
+vi.mock('../src/io/fileBackup', async (orig) => ({
+  ...(await orig<typeof import('../src/io/fileBackup')>()),
+  storeHandle: async (k: string, v: unknown) => void h.handles.set(k, v),
+  getStoredHandle: async (k: string) => h.handles.get(k) ?? null,
+  removeStoredHandle: async (k: string) => void h.handles.delete(k),
+}));
 // Passwortdialog: die Nutzerin gibt das richtige Passwort ein
 vi.mock('../src/components/security/unlock', async () => {
   const ks = await import('../src/io/keystore');
@@ -18,39 +24,33 @@ vi.mock('../src/components/security/unlock', async () => {
   };
 });
 
-import { linkWebDav, startFolderService, syncFolderNow, useFolder } from '../src/store/folderService';
+import { linkFolder, startFolderService, syncFolderNow, useFolder } from '../src/store/folderService';
 import { useStore, openProject, closeProject } from '../src/store/store';
 import { saveProject, loadProject } from '../src/io/persistence';
 import { setParticipantName } from '../src/io/participant';
 import { createSampleProject } from '../src/model/sample';
 import { addCode } from '../src/model/projectOps';
-import { codeNames, DAV, person, sync, type Person } from './syncHelpers';
+import { codeNames, person, sync, type Person } from './syncHelpers';
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
-type Hook = (method: string, path: string) => Promise<Response | null>;
 
-/** Uta: echter folderService über WebDAV (FakeDav). Die anderen: folderSyncOnce direkt. */
+/** Uta: echter folderService mit einem (im Speicher nachgebildeten) Ordner. Die anderen: folderSyncOnce direkt. */
 async function setup(...others: string[]) {
-  const dav = new FakeDav();
-  const ctl: { hook: Hook | null } = { hook: null };
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const r = await ctl.hook?.((init.method ?? 'GET').toUpperCase(), decodeURIComponent(new URL(String(input)).pathname));
-    return r ?? dav.fetch(input, init);
-  });
+  const dir = new MemDir();
+  vi.stubGlobal('showDirectoryPicker', async () => dir);
   setParticipantName('Uta');
   const start = { ...createSampleProject(), id: `p-${Math.random().toString(36).slice(2)}` };
   await saveProject(start);
   openProject(start);
-  await linkWebDav(DAV);
-  const dir = new WebDavDir(DAV, dav.fetch);
+  expect(await linkFolder()).toBe(true);
   const peers = others.map((n, i) => person(n, `${n.toLowerCase()}${i}${i}${i}`, start));
   for (const p of peers) await sync(dir, p);
   await syncFolderNow(false);
   for (const p of peers) await sync(dir, p);
   expect(useFolder.getState().status).toBe('idle');
-  return { ctl, start, dir, peers };
+  return { start, dir, peers };
 }
-const work = async (dir: WebDavDir, p: Person, name: string) => {
+const work = async (dir: MemDir, p: Person, name: string) => {
   p.project = produce(p.project, (d) => void addCode(d, { name }));
   await sync(dir, p);
 };
@@ -58,11 +58,13 @@ const work = async (dir: WebDavDir, p: Person, name: string) => {
 describe('Ordner: Ausgangsstände werden erst fortgeschrieben, wenn der zusammengeführte Stand gespeichert ist', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('ein fehlgeschlagener Schreibvorgang (423): Bens Änderung kommt beim nächsten Abgleich an', async () => {
-    const { ctl, dir, peers } = await setup('Ben');
+  it('ein fehlgeschlagener Schreibvorgang (Datei gesperrt): Bens Änderung kommt beim nächsten Abgleich an', async () => {
+    const { dir, peers } = await setup('Ben');
     await work(dir, peers[0], 'Arbeit von Ben');
     let failed = 0;
-    ctl.hook = async (m, path) => (m === 'PUT' && path.includes('.uta-') && !failed++ ? new Response(null, { status: 423 }) : null);
+    dir.setHook(async (op, path) => {
+      if (op === 'write' && path.includes('.uta-') && !failed++) throw new DOMException('Die Datei ist gesperrt', 'NoModificationAllowedError');
+    });
     await syncFolderNow(false);
     expect(useFolder.getState().status).toBe('error');
     for (let i = 0; i < 3; i++) await syncFolderNow(false); // danach fehlerfrei
@@ -71,7 +73,7 @@ describe('Ordner: Ausgangsstände werden erst fortgeschrieben, wenn der zusammen
   });
 
   it('Projekt während des Abgleichs geschlossen: Bens Arbeit bleibt bei allen erhalten', async () => {
-    const { ctl, start, dir, peers } = await setup('Ben');
+    const { start, dir, peers } = await setup('Ben');
     const ben = peers[0];
     const stop = startFolderService();
     await tick(100);
@@ -80,20 +82,19 @@ describe('Ordner: Ausgangsstände werden erst fortgeschrieben, wenn der zusammen
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let held = false;
-    ctl.hook = async (m, path) => {
-      if (m === 'GET' && path.includes('.ben-') && !held) {
+    dir.setHook(async (op, path) => {
+      if (op === 'read' && path.includes('.ben-') && !held) {
         held = true;
         await gate; // Bens Datei wird gerade gelesen …
       }
-      return null;
-    };
+    });
     const running = syncFolderNow(false);
     await tick();
     expect(held).toBe(true);
     closeProject(); // … Uta schließt das Projekt
     release();
     await running;
-    ctl.hook = null;
+    dir.setHook(null);
     await sync(dir, ben); // Ben liest Utas Datei (enthält seine Arbeit)
     openProject((await loadProject(start.id))!); // Uta öffnet wieder (Stand aus IndexedDB)
     await tick(100);

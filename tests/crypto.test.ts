@@ -12,7 +12,6 @@ import {
 import { clearKeyMemory, forgetKeys, rememberKeys, unlockWithPassword } from '../src/io/keystore';
 import { openSealed, sealForProject } from '../src/io/secure';
 import { clearTextCache, emptyFolderState, folderSyncOnce, ownFileName, scanFolderProjects, TEXT_DIR, type FolderSyncState, type Participant } from '../src/io/folderSync';
-import { createRemote, parseRemote } from '../src/io/google/syncEngine';
 import { mergeProjects } from '../src/model/merge';
 import { createSampleProject } from '../src/model/sample';
 import { addCode, sanitizeProject } from '../src/model/projectOps';
@@ -172,26 +171,5 @@ describe('Verschlüsselung im gemeinsamen Ordner', () => {
     const scan2 = await scanFolderProjects(dir);
     expect(scan2.projects).toHaveLength(1);
     expect(Object.values(scan2.projects[0].files[0].project.documents)[0].text.length).toBeGreaterThan(100);
-  });
-});
-
-describe('Verschlüsselung in Google Drive', () => {
-  it('lädt nur verschlüsselt hoch und liest mit Schlüssel', async () => {
-    const files = new Map<string, string>();
-    const api = {
-      create: async (name: string, content: string) => {
-        files.set('f1', content);
-        return { id: 'f1', name, md5Checksum: 'x', version: '1' };
-      },
-    };
-    const { config, keys } = await createEncryption('gemeinsames Passwort', FAST);
-    await rememberKeys(keys, false);
-    const p: Project = { ...createSampleProject(), encryption: config };
-    await createRemote(api as never, p);
-    const stored = files.get('f1')!;
-    expect(isEnvelope(stored)).toBe(true);
-    expect((await parseRemote(stored, 'lokal')).encryption?.keyId).toBe(config.keyId);
-    clearKeyMemory();
-    await expect(parseRemote(stored, 'lokal')).rejects.toBeInstanceOf(LockedError);
   });
 });

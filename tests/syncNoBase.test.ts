@@ -1,12 +1,10 @@
 import { produce } from 'immer';
 import { combineFolderProject, scanFolderProjects } from '../src/io/folderSync';
-import { WebDavDir } from '../src/io/webdav';
 import { createSampleProject } from '../src/model/sample';
 import { addDocument, deleteDocument } from '../src/model/projectOps';
 import type { Project } from '../src/model/types';
-import { FakeDav } from './fakeDav';
 import { MemDir } from './memFolder';
-import { DAV, docNames, person, rounds, sync } from './syncHelpers';
+import { docNames, person, rounds, sync } from './syncHelpers';
 
 const dropC = (p: Project, rename?: string) =>
   produce(p, (d) => {
@@ -39,33 +37,6 @@ describe('Gelöschtes kommt nicht zurück, auch wenn ein Ausgangsstand fehlt', (
     await rounds(dir, [anna, ben], 2);
     anna.project = dropC(anna.project, 'Homeoffice-Studie 2026');
     await rounds(dir, [anna, ben], 4);
-    expect(docNames(anna.project)).not.toContain('Interview C');
-  });
-
-  it('WebDAV: eine „200 OK“-Antwort ohne Verzeichnisliste (Anmelde-/Proxyseite) ist ein Fehler, kein leerer Ordner', async () => {
-    const dav = new FakeDav();
-    let bogus = false;
-    const annaDir = new WebDavDir(DAV, async (input, init = {}) => {
-      if (bogus && init.method === 'PROPFIND' && String(input) === DAV.url) {
-        bogus = false;
-        return new Response('<html><body>Bitte anmelden</body></html>', { status: 200 });
-      }
-      return dav.fetch(input, init);
-    });
-    const start = createSampleProject();
-    const anna = person('Anna', 'aaaa11', start);
-    const ben = person('Ben', 'bbbb22', start);
-    await sync(annaDir, anna);
-    await sync(new WebDavDir(DAV, dav.fetch), ben); // Ben ist danach im Urlaub
-    await sync(annaDir, anna);
-    anna.project = dropC(anna.project);
-    await rounds(annaDir, [anna], 2);
-    expect(docNames(anna.project)).not.toContain('Interview C');
-    bogus = true;
-    const before = anna.shared.bases.m.size;
-    await expect(sync(annaDir, anna)).rejects.toThrow(/Ordnerliste/); // kein „leerer Ordner“, sondern ein Fehler
-    expect(anna.shared.bases.m.size).toBe(before); // Ausgangsstände unangetastet
-    await sync(annaDir, anna);
     expect(docNames(anna.project)).not.toContain('Interview C');
   });
 

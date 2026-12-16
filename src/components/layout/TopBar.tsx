@@ -26,11 +26,7 @@ import {
   Database,
   FolderOpen,
   History,
-  Cloud,
-  CloudOff,
-  CloudAlert,
   RefreshCw,
-  Eye,
   FolderSync,
   Users,
   Scale,
@@ -41,7 +37,6 @@ import {
   MessagesSquare,
   Filter,
   Languages,
-  Sparkles,
   Command,
   TableProperties,
 } from 'lucide-react';
@@ -51,10 +46,8 @@ import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog'
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
 import { showSpeakersDialog } from '../tools/SpeakersDialog';
 import { showChangelog } from '../tools/ChangelogDialog';
-import { useDrive, syncNow } from '../../store/driveService';
 import { useFolder, syncFolderNow } from '../../store/folderService';
 import { showFolderDialog } from '../collab/FolderDialog';
-import { showDriveDialog } from '../drive/DriveDialog';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackup } from '../../store/backupService';
 import { showBackups, relativeTime } from './BackupDialog';
@@ -76,7 +69,6 @@ import { exportTaguetteFile } from '../projects/TaguetteImport';
 import { importProjectInteractive } from '../projects/importProject';
 import { t as tr, getLang } from '../../i18n';
 import { switchLanguage } from '../../store/exportActions';
-import { showAiSettings } from '../ai/AiSettingsDialog';
 import { openCommandPalette } from './CommandPalette';
 import { showVariablesDialog } from '../tools/VariablesDialog';
 import { MOD } from '../keys';
@@ -95,67 +87,6 @@ export const VIEWS: { id: ViewKind; label: string; icon: JSX.Element; title: str
   { id: 'agreement', label: tr("Intercoder"), icon: <Scale size={15} />, title: tr("Intercoder-Übereinstimmung zweier codierender Personen") },
 ];
 
-function DriveIndicator() {
-  const st = useDrive();
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((x) => x + 1), 20_000);
-    return () => clearInterval(t);
-  }, []);
-  let icon = <Cloud size={16} />;
-  let cls = 'muted';
-  let title = tr("Google Drive: nicht verbunden – klicken zum Speichern/Teilen");
-  if (st.link) {
-    switch (st.status) {
-      case 'syncing':
-        icon = <RefreshCw size={16} className="spin" />;
-        cls = 'accent';
-        title = tr("Synchronisiere mit Google Drive …");
-        break;
-      case 'error':
-        icon = <CloudAlert size={16} />;
-        cls = 'warn-icon';
-        title = tr("Synchronisation fehlgeschlagen: {0}", [st.error ?? '']);
-        break;
-      case 'auth':
-        icon = <CloudOff size={16} />;
-        cls = 'warn-icon';
-        title = tr("Google-Anmeldung erforderlich, um weiter zu synchronisieren");
-        break;
-      case 'offline':
-        icon = <CloudOff size={16} />;
-        cls = 'muted';
-        title = tr("Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht");
-        break;
-      case 'locked':
-        icon = <Lock size={16} />;
-        cls = 'warn-icon';
-        title = tr("Google Drive: Passwort für die verschlüsselte Datei nötig – klicken");
-        break;
-      case 'readonly':
-        icon = <Eye size={16} />;
-        cls = 'accent';
-        title = tr("Google Drive (nur lesen) · synchronisiert {0}", [relativeTime(st.lastSyncAt)]);
-        break;
-      default:
-        icon = <Cloud size={16} />;
-        cls = 'ok-icon';
-        title = tr("Mit Google Drive synchronisiert {0} („{1}“)", [relativeTime(st.lastSyncAt), st.link.fileName]);
-    }
-  }
-  return (
-    <button
-      className={`icon-btn drive-indicator ${cls}`}
-      onClick={() => (st.status === 'locked' ? void syncNow(true) : showDriveDialog())}
-      title={title}
-      aria-label={tr("Google Drive")}
-    >
-      {icon}
-      {(st.status === 'error' || st.status === 'auth' || st.status === 'locked') && st.link && <span className="warn-dot" />}
-    </button>
-  );
-}
-
 /** Schloss neben dem Projektnamen, wenn die Dateien außerhalb des Browsers verschlüsselt werden. */
 function EncryptionIndicator() {
   const encrypted = useStore((s) => !!s.project?.encryption);
@@ -170,7 +101,7 @@ function EncryptionIndicator() {
       title={
         missing
           ? tr("Verschlüsselt – auf diesem Gerät fehlt das Passwort. Klicken zum Eingeben.")
-          : tr("Verschlüsselt: Dateien im gemeinsamen Ordner, in Drive, Sicherungsdatei und Export sind mit Passwort geschützt")
+          : tr("Verschlüsselt: Dateien im gemeinsamen Ordner, Sicherungsdatei und Export sind mit Passwort geschützt")
       }
     >
       <Lock size={15} />
@@ -215,25 +146,12 @@ function FolderIndicator() {
   );
 }
 
-/** Zusammenarbeit: zeigt den aktiven Weg (Ordner oder Google Drive) oder bietet beide an. */
+/** Zusammenarbeit: zeigt den Stand des gemeinsamen Ordners oder bietet ihn an. */
 function CollabIndicator() {
   const folderLinked = useFolder((s) => s.linked);
-  const driveLinked = useDrive((s) => !!s.link);
   if (folderLinked) return <FolderIndicator />;
-  if (driveLinked) return <DriveIndicator />;
   return (
-    <button
-      className="icon-btn muted"
-      title={tr("Zusammenarbeiten: gemeinsamer Ordner (Nextcloud …) oder Google Drive")}
-      aria-label={tr("Zusammenarbeiten")}
-      onClick={(e) =>
-        openMenuAt(e.currentTarget, [
-          { header: tr("Zusammenarbeiten") },
-          { label: tr("Gemeinsamer Ordner (Nextcloud, Seafile …)"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
-          { label: tr("Google Drive"), icon: <Cloud size={15} />, onClick: showDriveDialog },
-        ])
-      }
-    >
+    <button className="icon-btn muted" title={tr("Zusammenarbeiten über einen gemeinsamen Ordner")} aria-label={tr("Zusammenarbeiten")} onClick={showFolderDialog}>
       <Users size={16} />
     </button>
   );
@@ -341,11 +259,9 @@ export function projectMenuItems(): MenuItem[] {
     { label: tr("Änderungsverlauf …"), icon: <ListChecks size={15} />, onClick: showChangelog },
     { label: encrypted ? tr("Verschlüsselung (eingeschaltet) …") : tr("Verschlüsselung …"), icon: <Lock size={15} />, onClick: showEncryptionDialog },
     { label: tr("Anonymisieren …"), icon: <UserX size={15} />, onClick: () => showAnonymizeDialog() },
-    { label: tr("KI-Assistenz …"), icon: <Sparkles size={15} />, onClick: showAiSettings },
     { label: tr("Sprecher …"), icon: <MessagesSquare size={15} />, onClick: showSpeakersDialog },
     { label: tr("Dokumentvariablen (Tabelle) …"), icon: <TableProperties size={15} />, onClick: showVariablesDialog },
-    { label: tr("Gemeinsamer Ordner (Nextcloud …) …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
-    { label: tr("Google Drive: speichern, teilen, synchronisieren …"), icon: <Cloud size={15} />, onClick: showDriveDialog },
+    { label: tr("Gemeinsamer Ordner …"), icon: <FolderSync size={15} />, onClick: showFolderDialog },
     {
       label: tr("Aktuelles Dokument mit Codierungen exportieren (Word)"),
       icon: <FileDown size={15} />,

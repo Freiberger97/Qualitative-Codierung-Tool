@@ -15,7 +15,6 @@
     "i18n:check": "node scripts/i18n-check.mjs && node scripts/i18n-missing.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.8.0",
     "fflate": "^0.8.2",
     "idb-keyval": "^6.2.1",
     "immer": "^10.1.1",

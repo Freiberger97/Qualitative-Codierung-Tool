@@ -12,7 +12,6 @@ import { expandToCodableParagraphs } from '../../model/progress';
 import * as A from '../../store/actions';
 import { mayEditCodebook } from '../../model/codebookLock';
 import { t } from '../../i18n';
-import { useAiSuggest } from '../ai/AiSuggest';
 
 interface Item {
   kind: 'code' | 'new' | 'newSub';
@@ -119,7 +118,6 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
   const doc = project.documents[pending.documentId];
   const [s, e] = trimRange(doc.text, pending.start, pending.end);
   const snippet = doc.text.slice(s, e).replace(/\s+/g, ' ');
-  const ai = useAiSuggest(pending.documentId, s, e);
 
   return (
     <div
@@ -193,9 +191,7 @@ export function QuickCode({ top, left, above, onExpand }: Props) {
           </button>
         ))}
       </div>
-      {ai.panel}
       <div className="qc-foot">
-        {ai.button}
         {mayEditCodebook(lock, getCoderIdentity().id) && (
           <button className="small" onClick={() => A.inVivoCode(null)} title={t("Markierten Text als Codenamen verwenden")}>
             <Quote size={13} /> {t("In-Vivo")}

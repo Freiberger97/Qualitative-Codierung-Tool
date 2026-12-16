@@ -26,8 +26,7 @@ const INCLUDE = (p) => {
   if (r.startsWith('i18n/')) return false;
   if (r.startsWith('components/') || r.startsWith('store/') || r === 'App.tsx' || r === 'pwa.ts') return true;
   return [
-    'io/webdav.ts', 'io/crypto.ts', 'io/importDocs.ts', 'io/folderSync.ts', 'io/fileBackup.ts', 'io/refi.ts', 'io/taguette.ts',
-    'io/google/drive.ts', 'io/google/auth.ts', 'io/google/syncEngine.ts', 'io/google/picker.ts', 'io/google/loadScript.ts',
+    'io/crypto.ts', 'io/importDocs.ts', 'io/folderSync.ts', 'io/fileBackup.ts', 'io/refi.ts', 'io/taguette.ts',
     'model/merge.ts', 'model/query.ts', 'io/projectFile.ts', 'io/openFile.ts', 'io/sqlite.ts',
   ].includes(r);
 };
