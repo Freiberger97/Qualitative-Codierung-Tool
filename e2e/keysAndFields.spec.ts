@@ -105,3 +105,27 @@ test('Absatznummer markiert ohne Sprecherkennung; Entf entfernt die ausgewählte
   await expect(page.locator('.stripe')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('Entf entfernt keine Codierung, die in der aktuellen Ansicht nicht zu sehen ist', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openSample(page);
+  const stripes = page.locator('.stripe');
+  await expect(stripes.first()).toBeVisible();
+  const before = await stripes.count();
+  await stripes.first().click();
+
+  // in der Matrix ist die ausgewählte Codierung nicht zu sehen: Entf bewirkt nichts
+  await page.locator('.view-tab', { hasText: 'Matrix' }).click();
+  await expect(page.locator('table.matrix')).toBeVisible();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.toast', { hasText: 'Codierung entfernt' })).toHaveCount(0);
+
+  // zurück im Dokument wirkt Entf wieder
+  await page.locator('.view-tab', { hasText: 'Codieren' }).click();
+  await expect(stripes).toHaveCount(before);
+  await stripes.first().click();
+  await page.keyboard.press('Delete');
+  await expect(stripes).toHaveCount(before - 1);
+  await expect(page.locator('.toast', { hasText: 'Codierung entfernt' })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

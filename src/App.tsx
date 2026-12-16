@@ -80,10 +80,18 @@ function useGlobalShortcuts() {
       if (!mod && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
         if (inField || modalOpen || e.defaultPrevented || target?.closest('.code-tree, [role="menu"], .palette, .quick-code')) return;
         if (!(window.getSelection()?.isCollapsed ?? true)) return;
-        const { selection, project } = useStore.getState();
-        if (selection?.kind === 'segment' && project?.segments[selection.id]) {
+        const { selection, project, view, activeDocumentId } = useStore.getState();
+        const seg = selection?.kind === 'segment' ? project?.segments[selection.id] : undefined;
+        // nur, wenn die Codierung zu sehen ist: im geöffneten Dokument, als Fundstelle in der Liste oder
+        // im Detailbereich, in dem gerade gearbeitet wird – nicht etwa nach dem Wechsel in eine andere Ansicht
+        const shown =
+          !!seg &&
+          ((view === 'document' && seg.documentId === activeDocumentId) ||
+            (view === 'retrieval' && !!document.querySelector(`[data-seg="${CSS.escape(seg.id)}"]`)) ||
+            !!target?.closest('.inspector'));
+        if (seg && shown) {
           e.preventDefault();
-          removeSegment(selection.id);
+          removeSegment(seg.id);
         }
         return;
       }
