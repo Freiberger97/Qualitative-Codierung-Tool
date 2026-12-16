@@ -1,34 +1,5 @@
-import { claimProject, holdsProject, markClosing, openElsewhere, releaseProject, setLockManager, whenClaimed } from '../src/io/projectLock';
-
-/** Sperrverwaltung im Speicher – wie navigator.locks, von mehreren „Tabs“ geteilt */
-class FakeLocks {
-  static held = new Map<string, () => void>();
-  static waiting = new Map<string, (() => void)[]>();
-  async request(name: string, options: { ifAvailable?: boolean; signal?: AbortSignal }, cb: (lock: unknown) => Promise<void> | void) {
-    if (FakeLocks.held.has(name)) {
-      if (options.ifAvailable) return cb(null);
-      await new Promise<void>((resolve, reject) => {
-        const q = FakeLocks.waiting.get(name) ?? [];
-        q.push(resolve);
-        FakeLocks.waiting.set(name, q);
-        options.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-      });
-    }
-    let free!: () => void;
-    const released = new Promise<void>((r) => (free = r));
-    FakeLocks.held.set(name, free);
-    try {
-      await cb({ name });
-    } finally {
-      FakeLocks.held.delete(name);
-      FakeLocks.waiting.get(name)?.shift()?.();
-    }
-    void released;
-  }
-  async query() {
-    return { held: [...FakeLocks.held.keys()].map((name) => ({ name })) };
-  }
-}
+import { claimProject, holdsProject, markClosing, openElsewhere, releaseProject, setLockManager, unmarkClosing, whenClaimed } from '../src/io/projectLock';
+import { FakeLocks } from './fakeLocks';
 
 describe('Ein Projekt ist nur in einem Tab geöffnet', () => {
   afterEach(() => setLockManager(undefined));
@@ -60,9 +31,12 @@ describe('Ein Projekt ist nur in einem Tab geöffnet', () => {
     expect(holdsProject('p1')).toBe(true);
     expect(await openElsewhere('p1')).toBe(false); // hier offen, nicht „woanders“
 
-    // Wechsel zu einem anderen Projekt gibt das erste frei
+    // Wechsel zu einem anderen Projekt: das erste bleibt belegt, bis es ausdrücklich freigegeben wird
     expect(await claimProject('p2')).toBe(true);
+    expect(holdsProject('p1')).toBe(true);
+    releaseProject('p1');
     expect(holdsProject('p1')).toBe(false);
+    expect(holdsProject('p2')).toBe(true);
     releaseProject();
     await new Promise((r) => setTimeout(r, 0));
     expect(FakeLocks.held.size).toBe(0);
@@ -94,8 +68,26 @@ describe('Ein Projekt ist nur in einem Tab geöffnet', () => {
     expect(await whenClaimed('p5')).toBe(true);
     markClosing('p5');
     expect(await whenClaimed('p5')).toBe(false);
-    markClosing(null);
+    unmarkClosing('p5');
     expect(await whenClaimed('p5')).toBe(true);
     releaseProject();
+  });
+
+  it('beim Projektwechsel bleibt das vorige Projekt belegt, bis es freigegeben wird', async () => {
+    setLockManager(new FakeLocks()); // „Tab 1“
+    expect(await claimProject('p6')).toBe(true);
+    markClosing('p6'); // ein Abgleich von p6 läuft noch
+    expect(await claimProject('p7')).toBe(true);
+    // „Tab 2“ bekommt p6 noch nicht: Es läse sonst einen Stand ohne das Ergebnis des laufenden Abgleichs
+    expect(FakeLocks.held.has('qualicode:project:p6')).toBe(true);
+    expect(await whenClaimed('p6')).toBe(false);
+    expect(await whenClaimed('p7')).toBe(true);
+    releaseProject('p6'); // Abgleich fertig
+    await new Promise((r) => setTimeout(r, 0));
+    expect(FakeLocks.held.has('qualicode:project:p6')).toBe(false);
+    expect(FakeLocks.held.has('qualicode:project:p7')).toBe(true);
+    releaseProject();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(FakeLocks.held.has('qualicode:project:p7')).toBe(false);
   });
 });

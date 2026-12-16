@@ -1,6 +1,6 @@
 import { useStore, openProject, closeProject, toast } from './store';
 import { loadProject, saveProject } from '../io/persistence';
-import { claimProject, holdsProject, markClosing, onTakeoverRequest, releaseProject, requestTakeover } from '../io/projectLock';
+import { claimProject, holdsProject, markClosing, onTakeoverRequest, releaseProject, requestTakeover, unmarkClosing } from '../io/projectLock';
 import { confirmDialog } from '../components/common/modal';
 import { folderSyncIdle } from './folderService';
 import { driveSyncIdle } from './driveService';
@@ -42,11 +42,12 @@ export function startTabGuard(): () => void {
     current = id;
     if (previous) {
       // Sperre erst freigeben, wenn laufende Abgleiche fertig sind: Ein anderer Tab soll das Projekt erst
-      // laden, wenn dessen Ergebnis gespeichert ist (sonst überschriebe er es mit einem älteren Stand)
+      // laden, wenn dessen Ergebnis gespeichert ist (sonst überschriebe er es mit einem älteren Stand).
+      // Das neue Projekt wird derweil schon belegt; claimProject lässt die alte Sperre bestehen.
       markClosing(previous);
       void Promise.allSettled([folderSyncIdle(), driveSyncIdle()]).then(() => {
         if (current !== previous) releaseProject(previous);
-        else markClosing(null);
+        else unmarkClosing(previous);
       });
     }
     if (id && !holdsProject(id)) void guard(id);
@@ -73,7 +74,7 @@ export function startTabGuard(): () => void {
         // nicht übergeben: der andere Tab bekäme einen älteren Stand, die letzten Änderungen hier gingen verloren
         console.error(e);
         toast(t("Das Projekt konnte nicht gespeichert werden und bleibt deshalb in diesem Tab geöffnet."), 'error', { ms: 8000 });
-        markClosing(null);
+        unmarkClosing(id);
         return;
       }
       if (useStore.getState().project?.id !== id) return;
