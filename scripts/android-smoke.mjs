@@ -161,8 +161,26 @@ function check(cond, text, detail = '') {
   console.log(`  ✗ ${text}${detail ? ` – ${detail}` : ''}`);
 }
 /** Ein Abschnitt: Schlägt er fehl, laufen die übrigen trotzdem */
+/**
+ * Träge Emulatoren melden gelegentlich, eine andere App reagiere nicht (meist der Startbildschirm).
+ * Die Meldung verdeckt den Bildschirm und hat mit QualiCode nichts zu tun: wegtippen und vermerken.
+ * Gilt sie der App selbst, ist das ein Fehler.
+ */
+function clearSystemDialogs() {
+  for (let i = 0; i < 3; i++) {
+    const m = /Application (?:Not Responding|Error): ([\w.]+)/.exec(focus());
+    if (!m) return;
+    if (m[1] === PKG) check(false, 'die App reagiert (keine Meldung „reagiert nicht“ von Android)');
+    else note(`Android meldet „${m[1]} reagiert nicht“ – Meldung geschlossen (betrifft den Emulator, nicht die App)`);
+    const button = findNode(/^(Wait|Warten)$/i) ?? findNode(/^(Close app|App schließen)$/i);
+    if (button) sh(`input tap ${Math.round(button.x)} ${Math.round(button.y)}`);
+    else back();
+    sh('sleep 2');
+  }
+}
 async function part(title, fn, recover = async () => {}) {
   try {
+    clearSystemDialogs();
     await fn();
   } catch (e) {
     failed++;
@@ -170,6 +188,11 @@ async function part(title, fn, recover = async () => {}) {
     console.log(`    Fenster im Vordergrund: ${focus()}`);
     console.log(`    Auf dem Bildschirm: ${visibleTexts()}`);
     shot(`fehler-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+    try {
+      clearSystemDialogs();
+    } catch {
+      /* Aufräumen darf nicht selbst scheitern */
+    }
     await recover().catch(() => {});
   }
 }
@@ -655,6 +678,7 @@ async function run(apk, release) {
 
   const log = saveLogcat(`logcat-${release ? 'release' : 'debug'}.txt`);
   check(!new RegExp(`FATAL EXCEPTION[\\s\\S]{0,600}${escapeRe(PKG)}`).test(log), 'kein Absturz im Geräteprotokoll');
+  check(!new RegExp(`ANR in ${escapeRe(PKG)}`).test(log), 'die App hing nie (kein „ANR“ im Geräteprotokoll)');
   if (release) {
     // Die Freigabefassung darf nichts über Inhalte ins Geräteprotokoll schreiben. Einzige Zeile von Capacitor ist
     // die Startmeldung, die fällt, bevor die Einstellung gelesen ist.
