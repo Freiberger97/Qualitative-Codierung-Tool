@@ -101,6 +101,27 @@ test('Handy: Schnellcodier-Fenster bleibt im Bild, Antippen zeigt die Codierunge
     await expect(qc).toHaveCount(0);
   }
 
+  // Die Bildschirmtastatur geht auf (die Ansicht wird kleiner) und verdeckt die Markierung:
+  // Das Fenster, in das gerade getippt wird, bleibt vollständig sichtbar
+  const low = page.locator('.para').nth(7).locator('.pnum');
+  await low.scrollIntoViewIfNeeded();
+  await low.tap();
+  const qc = page.locator('.quick-code');
+  await expect(qc.locator('.qc-item').first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect
+    .poll(async () => {
+      const small = (await page.locator('.viewer-scroll').boundingBox())!;
+      const box = (await qc.boundingBox())!;
+      return box.y >= small.y - 1 && box.y + box.height <= small.y + small.height + 1;
+    })
+    .toBe(true);
+  await expect(qc.locator('input')).toBeInViewport({ ratio: 1 });
+  await expect(qc.locator('.qc-foot button').first()).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await qc.getByRole('button', { name: 'Schließen' }).tap();
+  await expect(qc).toHaveCount(0);
+
   // Antippen einer codierten Stelle ersetzt den Rechtsklick: Menü mit den Codierungen dort
   const coded = page.locator('.doc-text .tx[class*=" s-"]').first();
   await coded.scrollIntoViewIfNeeded();

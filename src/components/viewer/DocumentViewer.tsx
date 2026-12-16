@@ -813,11 +813,18 @@ function DocumentView({ doc }: { doc: QDocument }) {
     ? `::highlight(${PENDING_HIGHLIGHT}) { background-color: ${getComputedStyle(document.documentElement).getPropertyValue('--pending').trim() || 'rgba(61, 90, 128, 0.22)'}; }`
     : '';
 
-  // Bildschirmtastatur auf, Gerät gedreht: Die Ansicht ändert ihre Höhe – Schnellcodier-Fenster neu einpassen
+  // Bildschirmtastatur auf, Gerät gedreht: Die Ansicht ändert ihre Höhe – Schnellcodier-Fenster neu einpassen.
+  // Für die Markierung, die dabei offen war, gilt: Das Fenster gehört ganz ins Bild (s. u.).
+  const pendingKey = (p: { documentId: ID; start: number; end: number } | null) => (p ? `${p.documentId}:${p.start}:${p.end}` : null);
+  const resizedFor = useRef<string | null>(null);
   const [, refit] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    window.addEventListener('resize', refit);
-    return () => window.removeEventListener('resize', refit);
+    const onResize = () => {
+      resizedFor.current = pendingKey(useStore.getState().pending);
+      refit();
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   // Schnellcodier-Fenster positionieren
@@ -841,7 +848,10 @@ function DocumentView({ doc }: { doc: QDocument }) {
     qcTop = qcAbove ? docPending.rect.top - gapAbove : docPending.rect.bottom + gapBelow;
     // Kleine Bildschirme: Das Fenster kürzt seine Liste, statt aus dem Bild zu ragen …
     qcMaxHeight = (qcAbove ? spaceAbove - gapAbove : spaceBelow - gapBelow) - QC_GAP;
-    if (qcMaxHeight < QC_MIN_HEIGHT) {
+    // Die Bildschirmtastatur hat die Markierung verdeckt: Das Fenster, in das gerade getippt wird, muss sichtbar bleiben.
+    // (Wer die Markierung selbst aus dem Bild schiebt, nimmt das Fenster wie bisher mit.)
+    const hidden = resizedFor.current === pendingKey(docPending) && (spaceAbove > view.height || spaceBelow > view.height);
+    if (qcMaxHeight < QC_MIN_HEIGHT || hidden) {
       // … und passt es weder über noch unter die Markierung (Handy, lange Markierung), steht es am unteren Bildrand
       qcAbove = true;
       qcTop = view.bottom - contentTop - QC_GAP;
