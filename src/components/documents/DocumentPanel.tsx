@@ -22,13 +22,13 @@ import {
 } from 'lucide-react';
 import type { ID, MediaRef, OriginalRef, QDocument } from '../../model/types';
 import { saveOriginal } from '../../io/mediaStore';
-import { useStore, openDocument, select, toggleGroupCollapsed, toast } from '../../store/store';
+import { useStore, openDocument, select, toggleGroupCollapsed, toast, showProgress } from '../../store/store';
 import { useProject, useViewProject, segmentsOfDocuments } from '../../store/derived';
 import { sortedDocuments, sortedGroups } from '../../model/projectOps';
 import * as A from '../../store/actions';
 import { exportCodedDocument } from '../../store/exportActions';
 import { openMenu, type MenuItem } from '../common/Menu';
-import { promptDialog, openModal, ModalHeader } from '../common/modal';
+import { promptDialog, openEditor, ModalHeader, type EditGuard } from '../common/modal';
 import { pickFiles } from '../../io/download';
 import { DOCUMENT_ACCEPT, importDocumentFile, baseName } from '../../io/importDocs';
 import { attachMedia, mediaRefOf, linkMediaInteractive, offerLinkInPlace } from '../media/mediaActions';
@@ -40,6 +40,7 @@ import { getCoderIdentity } from '../../io/participant';
 import { linkOriginalInteractive, unlinkOriginalInteractive } from '../viewer/pdfActions';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
+import { asButton } from '../keys';
 
 export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null, handles?: Map<File, MediaFileHandle>) {
   const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
@@ -50,37 +51,59 @@ export async function importDocumentsInteractive(files?: File[], groupId: ID | n
   const key = (f: File) => baseName(f.name).toLowerCase();
   const mediaByName = new Map(mediaFiles.map((f) => [key(f), f]));
   const docs: { name: string; text: string; media?: MediaRef; file?: File; original?: OriginalRef; pdf?: File }[] = [];
-  for (const f of textFiles) {
-    try {
-      const { pages, ...d } = await importDocumentFile(f);
-      const m = mediaByName.get(key(f));
-      // PDF: Original für die Ansicht im Originallayout aufheben
-      const orig = /\.pdf$/i.test(f.name) ? { original: { kind: 'pdf' as const, name: f.name, size: f.size, pages }, pdf: f } : {};
-      if (!d.text.trim() && !m) toast(t("„{0}“ enthält keinen Text.", [f.name]), 'error');
-      else {
-        docs.push(m ? { ...d, ...orig, media: mediaRefOf(m)!, file: m } : { ...d, ...orig });
-        if (m) mediaByName.delete(key(f));
+  const failed: { name: string; why: string }[] = [];
+  // Das Einlesen kann dauern. Wird derweil ein anderes Projekt geöffnet, gehören die Dokumente nicht dorthin.
+  const projectId = useStore.getState().project?.id;
+  const sameProject = () => useStore.getState().project?.id === projectId;
+  const progress = showProgress();
+  try {
+    for (const [i, f] of textFiles.entries()) {
+      progress.update(textFiles.length === 1 ? t("Lese „{0}“ …", [f.name]) : t("Lese Datei {0} von {1}: {2}", [i + 1, textFiles.length, f.name]));
+      try {
+        const { pages, ...d } = await importDocumentFile(f);
+        const m = mediaByName.get(key(f));
+        // PDF: Original für die Ansicht im Originallayout aufheben
+        const orig = /\.pdf$/i.test(f.name) ? { original: { kind: 'pdf' as const, name: f.name, size: f.size, pages }, pdf: f } : {};
+        if (!d.text.trim() && !m) failed.push({ name: f.name, why: t("enthält keinen Text") });
+        else {
+          docs.push(m ? { ...d, ...orig, media: mediaRefOf(m)!, file: m } : { ...d, ...orig });
+          if (m) mediaByName.delete(key(f));
+        }
+      } catch (e) {
+        failed.push({ name: f.name, why: (e as Error).message });
       }
-    } catch (e) {
-      toast(`${f.name}: ${(e as Error).message}`, 'error', { ms: 6000 });
+      if (!sameProject()) {
+        toast(t("Import abgebrochen: Das Projekt wurde inzwischen geschlossen oder gewechselt."), 'error', { ms: 8000 });
+        return;
+      }
     }
+    for (const m of mediaByName.values()) docs.push({ name: baseName(m.name), text: '', media: mediaRefOf(m)!, file: m });
+    if (failed.length === 1) toast(`${failed[0].name}: ${failed[0].why}`, 'error', { ms: 10000 });
+    else if (failed.length)
+      toast(t("{0} Dateien wurden nicht importiert: {1}", [failed.length, failed.map((f) => `${f.name} (${f.why.replace(/[.\s]*$/, '')})`).join('; ')]), 'error', { ms: 0 });
+    if (!docs.length) return;
+    const ids = A.addDocuments(
+      docs.map(({ name, text, media, original }) => ({ name, text, media, original })),
+      groupId,
+    );
+    // Aufnahmen: große wo möglich ohne Kopie verknüpfen (eine Rückfrage je Datei), sonst in den Browser kopieren
+    for (let i = 0; i < docs.length && sameProject(); i++) {
+      const d = docs[i];
+      if (!d.file || !ids[i]) continue;
+      progress.update(t("Übernehme „{0}“ …", [d.file.name]));
+      const handle = handles?.get(d.file) ?? null;
+      if (handle) await attachMedia(ids[i], d.file, handle);
+      else if (!(await offerLinkInPlace(ids[i], d.file))) await attachMedia(ids[i], d.file);
+    }
+    const lost: string[] = [];
+    await Promise.all(docs.map((d, i) => (d.pdf && ids[i] ? saveOriginal(ids[i], d.pdf).catch(() => void lost.push(d.name)) : undefined)));
+    if (lost.length)
+      toast(t("Der Text ist importiert, die Originalansicht konnte aber nicht gespeichert werden (Speicher voll?): {0}", [lost.join(', ')]), 'error', { ms: 10000 });
+    if (!sameProject()) return;
+    if (ids[0]) openDocument(ids[0]);
+  } finally {
+    progress.done();
   }
-  for (const m of mediaByName.values()) docs.push({ name: baseName(m.name), text: '', media: mediaRefOf(m)!, file: m });
-  if (!docs.length) return;
-  const ids = A.addDocuments(
-    docs.map(({ name, text, media, original }) => ({ name, text, media, original })),
-    groupId,
-  );
-  // Aufnahmen: große wo möglich ohne Kopie verknüpfen (eine Rückfrage je Datei), sonst in den Browser kopieren
-  for (let i = 0; i < docs.length; i++) {
-    const d = docs[i];
-    if (!d.file || !ids[i]) continue;
-    const handle = handles?.get(d.file) ?? null;
-    if (handle) await attachMedia(ids[i], d.file, handle);
-    else if (!(await offerLinkInPlace(ids[i], d.file))) await attachMedia(ids[i], d.file);
-  }
-  await Promise.all(docs.map((d, i) => (d.pdf && ids[i] ? saveOriginal(ids[i], d.pdf).catch(() => undefined) : Promise.resolve())));
-  if (ids[0]) openDocument(ids[0]);
   toast(docs.length === 1 ? t("„{0}“ importiert", [docs[0].name]) : t("{0} Dokumente importiert", [docs.length]), 'success');
   const bare = docs.filter((d) => d.media && !d.text.trim()).length;
   if (bare)
@@ -103,27 +126,28 @@ async function dropWithHandles(dt: DataTransfer): Promise<{ files: File[]; handl
 }
 
 export function newDocumentFromText() {
-  void openModal<{ name: string; text: string }>((close) => <PasteDocument close={close} />).then((res) => {
+  void openEditor<{ name: string; text: string }>((close, guard, cancel) => <PasteDocument close={close} guard={guard} cancel={cancel} />).then((res) => {
     if (!res || !res.text.trim()) return;
     const [id] = A.addDocuments([{ name: res.name || t('Neues Dokument'), text: res.text }]);
     if (id) openDocument(id);
   });
 }
 
-function PasteDocument({ close }: { close: (v: { name: string; text: string } | null) => void }) {
+function PasteDocument({ close, guard, cancel }: { close: (v: { name: string; text: string }) => void; guard: EditGuard; cancel: () => void }) {
   const [name, setName] = useState(() => t('Neues Dokument'));
   const [text, setText] = useState('');
+  guard.dirty = !!text.trim();
   return (
     <>
-      <ModalHeader title={t("Dokument aus Text erstellen")} onClose={() => close(null)} />
+      <ModalHeader title={t("Dokument aus Text erstellen")} onClose={cancel} />
       <div className="modal-body">
-        <label className="field-label">{t("Name")}</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="field-label">{t("Text (jede Zeile wird ein Absatz)")}</label>
-        <textarea data-autofocus rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Text hier einfügen …")} />
+        <label className="field-label" htmlFor="paste-name">{t("Name")}</label>
+        <input id="paste-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="field-label" htmlFor="paste-text">{t("Text (jede Zeile wird ein Absatz)")}</label>
+        <textarea id="paste-text" data-autofocus rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Text hier einfügen …")} />
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
+        <button onClick={cancel}>{t("Abbrechen")}</button>
         <button className="primary" disabled={!text.trim()} onClick={() => close({ name, text })}>
           {t("Erstellen")}
         </button>
@@ -136,26 +160,28 @@ export function editDocumentText(id: ID) {
   const doc = useStore.getState().project?.documents[id];
   if (!doc) return;
   const segCount = Object.values(useStore.getState().project!.segments).filter((s) => s.documentId === id).length;
-  void openModal<string>((close) => <EditText doc={doc} segCount={segCount} close={close} />).then((text) => {
-    if (text !== null && text !== doc.text) A.setDocumentText(id, text);
+  const projectId = useStore.getState().project!.id;
+  void openEditor<string>((close, guard, cancel) => <EditText doc={doc} segCount={segCount} close={close} guard={guard} cancel={cancel} />).then((text) => {
+    if (text !== null && text !== doc.text && useStore.getState().project?.id === projectId) A.setDocumentText(id, text);
   });
 }
 
-function EditText({ doc, segCount, close }: { doc: QDocument; segCount: number; close: (v: string | null) => void }) {
+function EditText({ doc, segCount, close, guard, cancel }: { doc: QDocument; segCount: number; close: (v: string) => void; guard: EditGuard; cancel: () => void }) {
   const [text, setText] = useState(doc.text);
+  guard.dirty = text !== doc.text;
   return (
     <>
-      <ModalHeader title={t("Text bearbeiten: {0}", [doc.name])} onClose={() => close(null)} />
+      <ModalHeader title={t("Text bearbeiten: {0}", [doc.name])} onClose={cancel} />
       <div className="modal-body">
         {segCount > 0 && (
           <p className="hint warn">
             {t("Das Dokument hat")}{' '} {segCount} {t("codierte Segmente. Ihre Positionen werden automatisch angepasst; Codierungen in gelöschten Passagen entfallen.")}
           </p>
         )}
-        <textarea data-autofocus className="mono" rows={20} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea data-autofocus aria-label={t("Text")} className="mono" rows={20} value={text} onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
+        <button onClick={cancel}>{t("Abbrechen")}</button>
         <button className="primary" onClick={() => close(text)}>
           {t("Speichern")}
         </button>
@@ -225,7 +251,7 @@ export function DocumentPanel() {
         label: t("Neue Gruppe …"),
         icon: <FolderPlus size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
+          const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: t('Neue Gruppe') });
           if (!n) return;
           const gid = A.addGroup(n);
           if (gid) A.moveDocument(doc.id, gid);
@@ -314,7 +340,9 @@ export function DocumentPanel() {
         ) : (
           <FileText size={15} className="doc-icon" />
         )}
-        <span className="doc-name">{d.name}</span>
+        <span className="doc-name" {...asButton()} aria-current={isActive ? 'true' : undefined}>
+          {d.name}
+        </span>
         {finished.length > 0 && (
           <span
             className={`doc-done ${mine ? 'mine' : ''}`}
@@ -363,7 +391,7 @@ export function DocumentPanel() {
             className="icon-btn"
             title={t("Neue Dokumentgruppe")}
             onClick={async () => {
-              const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
+              const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: t('Neue Gruppe') });
               if (n) A.addGroup(n);
             }}
           >
@@ -405,7 +433,9 @@ export function DocumentPanel() {
               >
                 {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 <Folder size={15} />
-                <span className="doc-name">{g.name}</span>
+                <span className="doc-name" {...asButton()} aria-expanded={open}>
+                  {g.name}
+                </span>
                 <span className="count">{docs.length}</span>
                 <button
                   className="icon-btn small row-action"

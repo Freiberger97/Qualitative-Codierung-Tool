@@ -3,6 +3,7 @@ import { FileText, Link2, Minus, Plus, Maximize, AlertTriangle } from 'lucide-re
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
 import type { Code, ID, QDocument, Segment } from '../../model/types';
 import { alignPdf, type PdfPiece } from '../../model/pdfAlign';
+import { useKeptScroll } from './keptScroll';
 import { trimRange } from '../../model/segments';
 import { withAlpha } from '../../model/colors';
 import { loadPdfJs } from '../../io/pdf';
@@ -207,6 +208,8 @@ function PdfPages({ doc, data, segs, codes, visible, mode, quickEnabled }: ViewP
     return () => ro.disconnect();
   }, []);
 
+  useKeptScroll(scrollRef, `pdf:${doc.id}`, true);
+
   const maxW = Math.max(...data.pages.map((p) => p.width));
   const fit = Math.max(0.4, Math.min(2.5, (width - LANE - PAD * 2 - 8) / maxW));
   const scale = zoom || fit;
@@ -255,7 +258,9 @@ function PdfPages({ doc, data, segs, codes, visible, mode, quickEnabled }: ViewP
     return first ? { page: data.items[first.item].page, item: first.item, nonce: focusTarget.nonce } : null;
   }, [focusTarget, doc.id, align, data]);
   useEffect(() => {
-    if (focus) contentRef.current?.querySelector(`[data-page="${focus.page}"]`)?.scrollIntoView({ block: 'start' });
+    if (!focus || focus.nonce === reachedFocus) return;
+    reachedFocus = focus.nonce;
+    contentRef.current?.querySelector(`[data-page="${focus.page}"]`)?.scrollIntoView({ block: 'start' });
   }, [focus]);
 
   const docRangeOfSelection = useCallback((): { start: number; end: number; rect: DOMRect } | null => {
@@ -404,6 +409,9 @@ function PdfPages({ doc, data, segs, codes, visible, mode, quickEnabled }: ViewP
 }
 
 const NO_MARKS: Mark[] = [];
+
+/** zuletzt angesprungene Fundstelle (siehe DocumentViewer) */
+let reachedFocus = -1;
 
 /** Position (Textstück, Zeichen) zu einem Punkt einer DOM-Auswahl */
 function pointOf(node: Node, offset: number, which: 'start' | 'end'): { item: number; char: number } | null {

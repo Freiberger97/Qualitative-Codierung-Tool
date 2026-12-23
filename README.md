@@ -45,7 +45,9 @@ Für Apache lohnt sich optional eine `.htaccess` im Ordner, damit Updates sofort
 
 Für **private** Repositories setzt GitHub Pages ein kostenpflichtiges Konto (Pro, Team oder Enterprise) voraus. Bei öffentlichen Repositories ist es kostenlos. Öffentlich ist dann nur das Programm. Ihre Projektdaten liegen weiterhin nur im Browser der Nutzenden.
 
-**Versionen:** Ein Tag wie `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`) erzeugt über `release.yml` ein GitHub-Release mit dem fertigen Paket `qualicode-web-v1.0.0.zip`.
+**Versionen:** Ein Tag wie `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`) erzeugt über `release.yml` ein GitHub-Release mit dem fertigen Paket `qualicode-web-v1.0.0.zip` – nach allen Prüfungen einschließlich der Browser-Tests und nur, wenn der Tag zur `version` in `package.json` passt. Die Version der laufenden App steht unten auf der Startseite.
+
+**Zurück zur vorigen Version:** Den Inhalt des Ordners durch das Paket des letzten guten Releases ersetzen (GitHub Pages: *Actions → Veröffentlichen* für den alten Stand erneut ausführen). Wer die App geöffnet hat, bekommt wieder den Hinweis „Neue Version verfügbar“. Projekte liegen im Browser und bleiben davon unberührt.
 
 ## Als App installieren und offline arbeiten
 
@@ -72,10 +74,22 @@ Auf iPad und Android-Tablets (installierbar wie oben beschrieben, am besten im Q
 
 - **Markieren und codieren per Finger:** Text wie gewohnt markieren – im Text wie in der PDF-Ansicht. Das Schnellcodier-Fenster erscheint, ohne die Bildschirmtastatur zu öffnen; Codes werden einfach angetippt. Erst wenn Sie in das Suchfeld tippen, erscheint die Tastatur.
 - **Langes Drücken** auf einen Code öffnet sein Menü (ersetzt den Rechtsklick).
+- **Antippen einer codierten Textstelle** zeigt, was dort codiert ist: Codierung auswählen oder entfernen (ersetzt den Rechtsklick im Text). Langes Drücken im Text markiert wie gewohnt ein Wort.
 - **Mehrere Codes:** *Mehrere auswählen …* im Code-Menü startet den Auswahlmodus. Jedes Antippen wählt einen Code aus oder ab, *Fertig* beendet den Modus; dazwischen stehen alle Sammelaktionen bereit.
 - Größere Bedienflächen bei Touch-Bedienung. Eingabefelder nutzen mindestens 16 px Schrift, damit iPadOS nicht hineinzoomt.
 - **Hochformat:** Der Detailbereich erscheint als Schublade über dem Text (Symbol oben rechts) statt als dritte Spalte.
 - Ziehen und Ablegen von Codes ist mit dem Finger nicht in allen Browsern möglich; *Verschieben nach …* im Code-Menü funktioniert überall.
+
+## Handy
+
+Auf schmalen Bildschirmen (bis 700 px) ordnet sich die Oberfläche neu:
+
+- Dokumente und Codesystem liegen in einer **Schublade** (Symbol oben links), der Text hat die volle Breite. Ein Dokument anzutippen schließt die Schublade.
+- Der Detailbereich öffnet sich wie am Tablet im Hochformat als Schublade von rechts.
+- **Codieren:** Langes Drücken markiert ein Wort, die Anfasser erweitern die Markierung; *Satz* und *Absatz* im Schnellcodier-Fenster erweitern sie mit einem Fingertipp. Ein Tippen auf die Absatznummer markiert den ganzen Absatz. Das Fenster kürzt auf kleinen Bildschirmen seine Codeliste (sie lässt sich schieben), damit Suchfeld und Schaltflächen sichtbar bleiben.
+- Antippen einer codierten Stelle und langes Drücken auf einen Code funktionieren wie unter „Tablet“ beschrieben.
+
+Eine eigenständige **Android-App** (APK) gibt es für die rein lokale Fassung im Zweig `claude/qualicode-local`.
 
 ## Schnellzugriff
 
@@ -188,7 +202,7 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
 
 ### Dokumente und Daten
 
-- Import von **DOCX, PDF, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML**, Untertiteln (**VTT, SRT**) oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen.
+- Import von **DOCX, PDF, RTF** (z. B. aus f4transkript), **TXT, Markdown, HTML**, Untertiteln (**VTT, SRT**) oder per Einfügen. Dateien lassen sich auch einfach in die Dokumentliste ziehen. Über das Format entscheidet der Inhalt, nicht die Endung. In Word-Dateien bleiben Zeilenumbrüche erhalten, Tabellenzellen stehen in einer Zeile (`I:` und Text gehören zusammen), nachverfolgte Änderungen gelten als angenommen. Fuß- und Endnoten sowie Kopfzeilen werden nicht übernommen.
 - **PDF:** Der Text wird mit pdf.js ausgelesen (erst beim ersten PDF geladen, danach auch offline). Weil PDF keine Absätze kennt, setzt QualiCode sie aus dem Layout wieder zusammen: Zeilen werden verbunden, Silbentrennungen am Zeilenende aufgelöst (`Arbeits-` + `zeit` → `Arbeitszeit`, `Online-` + `Status` bleibt `Online-Status`). Seitenzahlen und Kopf- oder Fußzeilen, die sich auf vielen Seiten wiederholen, werden entfernt. Ein neuer Absatz beginnt bei größerem Zeilenabstand, bei einer kurzen Zeile am Satzende, bei Einzug, bei Sprecherkennungen (`I:`, `B:`, `Name:`) und nach f4-Zeitmarken (`#00:01:23-4#`). Gescannte PDFs ohne Textebene müssen vorher per Texterkennung (OCR) umgewandelt werden. Prüfen Sie importierte PDFs kurz; der Text lässt sich vor dem Codieren noch bearbeiten.
 - **PDF im Originallayout:** Beim PDF-Import wird das Original im Browser aufbewahrt. Über *Text | PDF* oben im Dokument wechseln Sie zur Seitenansicht und markieren und codieren dort wie im Text; Codierungen erscheinen farbig hinterlegt mit dem Codenamen am Rand, ein Klick auf codierten Text oder den Namen wählt das Segment. Gespeichert wird jede Codierung am Text, sodass Auswertung, Exporte, Abgleich und Intercoder-Vergleich unverändert funktionieren und Codierungen in beiden Ansichten sichtbar sind. Dafür gleicht QualiCode PDF und Text Zeichen für Zeichen ab, auch über aufgelöste Silbentrennungen, entfernte Kopfzeilen und spätere Bearbeitungen hinweg. Wurde der Text danach geändert (etwa anonymisiert), zeigt die PDF-Ansicht einen Hinweis: **Das PDF selbst wird nicht anonymisiert** – entfernen Sie das Original dann über das Dokumentmenü. Wie Aufnahmen werden Original-PDFs nicht mit dem Projekt weitergegeben; andere Beteiligte verknüpfen ihre Kopie über *Original-PDF verknüpfen …* (geht auch für Dokumente, die z. B. aus DOCX stammen, wenn der Text übereinstimmt). Die Schalter für Hervorhebung und Schnellcodier-Fenster gelten auch hier; *Im Dokument zeigen* springt zur Zeile der Fundstelle. Beim ersten Öffnen wird der Text aller Seiten ausgelesen (mit Fortschrittsanzeige) und im Browser zwischengespeichert, danach öffnen auch lange PDFs sofort; gezeichnet werden nur Seiten in Sichtnähe. Bilder und Grafiken im PDF lassen sich nicht als Bereich codieren, nur Text.
 - **Dokument mit Codierungen exportieren** (Rechtsklick auf ein Dokument → *Mit Codierungen exportieren*, oder im Schnellzugriff „Codierungen exportieren“ für das geöffnete Dokument): Word- oder HTML-Dokument mit dem vollständigen Text. Codierte Stellen sind in der Farbe des Codes hinterlegt und mit nummerierten Klammern `[3 … 3]` begrenzt – so bleiben auch überlappende Codierungen eindeutig. Rechts neben jedem Absatz stehen die dort beginnenden Codierungen mit Code (ganzer Pfad), Gewicht, Person (bei mehreren Codierenden) und Kommentar; darüber eine Legende der verwendeten Codes mit Häufigkeit sowie Variablen und Memo des Dokuments. Zeitmarken erscheinen als `[1:23]`. Es gilt der eingestellte Filter der Codierenden. Gedacht für Anhänge, Teambesprechungen und Betreuende, die das Programm nicht nutzen.
@@ -199,7 +213,7 @@ Für den Schritt von der groben Hauptkategorie zu Subkategorien (Kuckartz): In *
   - *Beiträge codieren* codiert alle Beiträge einer Person auf einmal (ohne die Kennung).
   - Die Textsuche kann Interviewer-Beiträge auslassen, und im Dokument lassen sie sich abblenden.
 - Dokumentgruppen, Dokument-Memos, **Dokumentvariablen** (Fallmerkmale wie Alter, Geschlecht, Gruppe).
-- **Variablen als Tabelle** (*Projektmenü → Dokumentvariablen (Tabelle) …*): alle Dokumente × Variablen in einem Raster. Werte tippen (`Enter`/Pfeiltasten wechseln die Zeile, vorhandene Werte werden vorgeschlagen), eine in Excel oder LibreOffice kopierte Spalte direkt einfügen, Variablen über den Spaltenkopf umbenennen oder löschen. **CSV-Import:** erste Spalte Dokumentname, erste Zeile Variablennamen; Dokumente werden am Namen erkannt (ohne Groß-/Kleinschreibung, Umlaute und Dateiendung), vor dem Import zeigt eine Übersicht Zuordnungen, neue Variablen und nicht gefundene Namen. Leere Zellen ändern nichts. Export als CSV; die Werte stehen in der Code-Matrix (Spalten nach Variable) und bei Abfragen (Fallauswahl) bereit.
+- **Variablen als Tabelle** (*Projektmenü → Dokumentvariablen (Tabelle) …*): alle Dokumente × Variablen in einem Raster. Werte tippen (`Enter`/Pfeiltasten wechseln die Zeile, vorhandene Werte werden vorgeschlagen), eine in Excel oder LibreOffice kopierte Spalte direkt einfügen, Variablen über den Spaltenkopf umbenennen oder löschen. **CSV-Import:** erste Spalte Dokumentname, erste Zeile Variablennamen; Dokumente werden am Namen erkannt (ohne Groß-/Kleinschreibung, Umlaute und Dateiendung; gleichnamige der Reihe nach, wenn ihre Anzahl passt), vor dem Import zeigt eine Übersicht Zuordnungen, neue Variablen und nicht gefundene Namen. Leere Zellen ändern nichts. Export als CSV; die Werte stehen in der Code-Matrix (Spalten nach Variable) und bei Abfragen (Fallauswahl) bereit.
 - Dokumenttext bearbeiten: Die Segmentpositionen werden dabei automatisch angepasst.
 - **Lange Dokumente:** Auch sehr lange Transkripte lassen sich flüssig bearbeiten. Gemessen in der Produktionsversion mit 3000 Absätzen (rund 120 000 Wörtern) und 2000 Codierungen: Öffnen etwa 3 s, eine Codierung etwa 0,25 s, flüssiges Scrollen. Typische Interviews sind um ein Vielfaches kürzer.
 - **Rückgängig/Wiederholen** für alle Änderungen (`Strg+Z`, `Strg+Y`).
@@ -421,7 +435,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
-Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
+Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), Google Identity Services, Drive REST API v3 und Picker, lucide-react (Icons).
 
 Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
 

@@ -19,7 +19,7 @@ function ChangelogBody({ close }: { close: () => void }) {
   return (
     <>
       <ModalHeader title={t("Änderungsverlauf")} onClose={close} />
-      <div className="modal-body changelog" style={{ width: 'min(720px, 92vw)' }}>
+      <div className="modal-body changelog">
         <div className="row-gap-sm changelog-filters">
           <select value={who} onChange={(e) => setWho(e.target.value)} aria-label={t("Person")}>
             <option value="">{t("Alle Personen")}</option>

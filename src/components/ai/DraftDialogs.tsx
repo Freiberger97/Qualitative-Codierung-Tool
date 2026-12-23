@@ -5,7 +5,7 @@ import { aiJson } from '../../ai/client';
 import { serviceLabel, type AiSettings } from '../../ai/settings';
 import { definitionPrompt, summaryPrompt, type DefinitionResult } from '../../ai/tasks';
 import { getSummary } from '../../model/summaries';
-import { useStore, toast } from '../../store/store';
+import { useStore, toast, updateGroup } from '../../store/store';
 import * as A from '../../store/actions';
 import { openModal, ModalHeader, choiceDialog } from '../common/modal';
 import { AutoTextarea } from '../common/AutoTextarea';
@@ -56,17 +56,30 @@ function DefinitionDraft({ codeId, settings, close }: { codeId: ID; settings: Ai
     return () => ctrl.abort();
   }, [codeId, settings]);
 
+  // Code inzwischen gelöscht (Abgleich, anderer Tab): Ein Entwurf hätte kein Ziel mehr
+  const gone = !code;
+  useEffect(() => {
+    if (gone) close();
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!code) return null;
   const labels: Record<Field, string> = { description: t("Definition"), codingRules: t("Kodierregeln / Abgrenzung"), anchorExamples: t("Ankerbeispiel") };
 
   const apply = () => {
     if (!draft) return;
-    for (const f of ['description', 'codingRules'] as const) if (use[f] && draft[f]) A.setCodeField(codeId, f, draft[f]);
-    if (use.anchorExamples && draft.anchorExamples) {
-      const cur = code.anchorExamples.trim();
-      A.setCodeField(codeId, 'anchorExamples', cur ? `${cur}\n${draft.anchorExamples}` : draft.anchorExamples);
+    const blocked = definitionDraftBlocked(); // die Sperre kann seit dem Öffnen dazugekommen sein
+    if (blocked) {
+      toast(blocked, 'info', { ms: 6000 });
+      return;
     }
-    A.addLogEntry('Kategoriensystem', t("Definition von „{0}“ mit KI-Entwurf überarbeitet ({1}).", [code.name, serviceLabel(settings)]));
+    // ein Schritt: „Rückgängig“ nimmt alle übernommenen Felder und den Logbuch-Eintrag zurück
+    updateGroup(t("KI-Entwurf für „{0}“ übernommen", [code.name]), () => {
+      for (const f of ['description', 'codingRules'] as const) if (use[f] && draft[f]) A.setCodeField(codeId, f, draft[f]);
+      if (use.anchorExamples && draft.anchorExamples) {
+        const cur = code.anchorExamples.trim();
+        A.setCodeField(codeId, 'anchorExamples', cur ? `${cur}\n${draft.anchorExamples}` : draft.anchorExamples);
+      }
+      A.addLogEntry('Kategoriensystem', t("Definition von „{0}“ mit KI-Entwurf überarbeitet ({1}).", [code.name, serviceLabel(settings)]));
+    });
     toast(t("Entwurf übernommen"), 'success', { undo: true });
     close();
   };
@@ -98,7 +111,7 @@ function DefinitionDraft({ codeId, settings, close }: { codeId: ID; settings: Ai
       </div>
       <div className="modal-footer">
         <button onClick={close}>{t("Abbrechen")}</button>
-        <button className="primary" disabled={!draft} onClick={apply}>
+        <button className="primary" disabled={!draft || !(Object.keys(use) as Field[]).some((f) => use[f] && draft[f])} onClick={apply}>
           <Sparkles size={14} /> {t("Übernehmen")}
         </button>
       </div>
@@ -122,8 +135,18 @@ export async function draftCaseSummary(docId: ID, codeId: ID): Promise<void> {
     toast((e as Error).message, 'error', { ms: 7000 });
     return;
   }
-  if (!text) return;
-  const current = getSummary(useStore.getState().project!, docId, codeId).trim();
+  if (!text) {
+    toast(t("Der KI-Dienst hat keinen Text geliefert."), 'info', { ms: 6000 });
+    return;
+  }
+  // Projekt gewechselt, Fall oder Kategorie gelöscht: Der Entwurf hat kein Ziel mehr
+  const target = () => {
+    const p = useStore.getState().project;
+    return p?.id === project.id && p.documents[docId] && p.codes[codeId] ? p : null;
+  };
+  const p = target();
+  if (!p) return;
+  const current = getSummary(p, docId, codeId).trim();
   // den Entwurf immer erst zeigen – auch in einer leeren Zelle wird nichts ungesehen eingefügt
   const choice = await choiceDialog(
     t("Entwurf einfügen"),
@@ -135,7 +158,7 @@ export async function draftCaseSummary(docId: ID, codeId: ID): Promise<void> {
         ]
       : [{ value: 'replace', label: t("Einfügen"), description: t("Als Zusammenfassung übernehmen (rückgängig machbar)") }],
   );
-  if (!choice) return;
+  if (!choice || !target()) return;
   const mode: 'replace' | 'append' = choice;
   A.setCaseSummary(docId, codeId, mode === 'append' ? `${current}\n\n${text}` : text);
   toast(t("KI-Entwurf eingefügt – bitte prüfen"), 'success', { undo: true });

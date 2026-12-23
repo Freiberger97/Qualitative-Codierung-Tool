@@ -1,6 +1,5 @@
 import { t } from '../i18n';
 
-/** Löst einen Datei-Download im Browser aus. */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -43,7 +42,7 @@ export function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Öffnet einen Dateiauswahldialog. */
+/** Öffnet einen Dateiauswahldialog. Abbruch ergibt eine leere Liste. */
 export function pickFiles(accept: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -51,10 +50,12 @@ export function pickFiles(accept: string, multiple = false): Promise<File[]> {
     input.accept = accept;
     input.multiple = multiple;
     input.style.display = 'none';
-    input.onchange = () => {
-      resolve(Array.from(input.files ?? []));
+    const done = (files: File[]) => {
       input.remove();
+      resolve(files);
     };
+    input.onchange = () => done(Array.from(input.files ?? []));
+    input.addEventListener('cancel', () => done([]));
     document.body.appendChild(input);
     input.click();
   });

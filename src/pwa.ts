@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { useStore, toast } from './store/store';
-import { saveProject } from './io/persistence';
+import { toast } from './store/store';
+import { saveEverythingNow } from './store/autosave';
+import { hasUnsavedEditor } from './components/common/modal';
 import { t } from './i18n';
 
 /**
@@ -9,28 +10,27 @@ import { t } from './i18n';
  * Projektdateien (installierte App, Chrome/Edge) entgegennehmen.
  */
 
-/** Ungespeicherte Änderungen sofort sichern (vor Neuladen oder Projektwechsel). */
-export async function flushCurrentProject() {
-  const s = useStore.getState();
-  if (s.project && s.saveState !== 'saved') await saveProject(s.project);
-}
-
 export function startServiceWorker() {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
   void import('virtual:pwa-register').then(({ registerSW }) => {
-    const updateSW = registerSW({
-      onNeedRefresh() {
-        toast(t("Eine neue Version von QualiCode ist verfügbar."), 'info', {
-          ms: 0,
-          action: {
-            label: t("Jetzt aktualisieren"),
-            run: async () => {
-              await flushCurrentProject().catch(console.error);
-              await updateSW(true);
-            },
+    function offerUpdate() {
+      toast(t("Eine neue Version von QualiCode ist verfügbar."), 'info', {
+        ms: 0,
+        action: {
+          label: t("Jetzt aktualisieren"),
+          run: async () => {
+            // Neuladen nur mit gespeichertem Stand (Fehlschlag wird bereits gemeldet) – sonst bleibt das Angebot stehen
+            const blocked = hasUnsavedEditor();
+            if (blocked || !(await saveEverythingNow())) {
+              offerUpdate();
+              if (blocked) toast(t("Bitte zuerst den offenen Text speichern oder verwerfen."), 'info', { ms: 5000 });
+            } else await updateSW(true);
           },
-        });
-      },
+        },
+      });
+    }
+    const updateSW = registerSW({
+      onNeedRefresh: offerUpdate,
       onOfflineReady() {
         toast(t("QualiCode ist jetzt auch ohne Internetverbindung nutzbar."), 'success', { ms: 5000 });
       },
@@ -93,7 +93,6 @@ export function handleLaunchedFiles(open: (file: File) => Promise<unknown>) {
   lq.setConsumer(async (params) => {
     for (const handle of params.files ?? []) {
       try {
-        await flushCurrentProject();
         await open(await handle.getFile());
       } catch (e) {
         console.error(e);

@@ -20,6 +20,8 @@ export interface VariableImportPlan {
   newVariables: string[];
   /** Namen aus der ersten Spalte, zu denen kein Dokument gefunden wurde */
   unmatched: string[];
+  /** Namen, die mehrere Dokumente tragen und deshalb nicht eindeutig zuzuordnen sind */
+  ambiguous: string[];
   /** Zahl der Dokumente, die in der Datei vorkommen */
   matchedDocuments: number;
   /** Zahl der Werte, die gesetzt oder geändert werden */
@@ -36,9 +38,10 @@ const key = (s: string) =>
  * Import planen: erste Zeile = Kopf (erste Spalte: Dokumentname, weitere Spalten:
  * Variablen), jede weitere Zeile ein Dokument. Dokumente werden am Namen erkannt
  * (ohne Groß-/Kleinschreibung, Umlaute und Dateiendung). Leere Zellen ändern nichts.
+ * Gleichnamige Dokumente werden der Reihe nach zugeordnet, sofern die Anzahl passt.
  */
 export function planVariableImport(project: Project, rows: string[][]): VariableImportPlan {
-  const plan: VariableImportPlan = { updates: [], newVariables: [], unmatched: [], matchedDocuments: 0, changes: 0 };
+  const plan: VariableImportPlan = { updates: [], newVariables: [], unmatched: [], ambiguous: [], matchedDocuments: 0, changes: 0 };
   if (rows.length < 2) return plan;
   const names = rows[0].slice(1).map((h) => h.trim());
   const cols = names.map((n, i) => ({ name: n, col: i + 1 })).filter((c) => c.name);
@@ -51,20 +54,35 @@ export function planVariableImport(project: Project, rows: string[][]): Variable
     else c.name = plan.newVariables.find((v) => fold(v) === fold(c.name))!;
   }
   const byName = new Map<string, ID[]>();
-  for (const d of Object.values(project.documents)) {
+  for (const d of allDocumentsOrdered(project)) {
     const k = key(d.name);
     byName.set(k, [...(byName.get(k) ?? []), d.id]);
   }
+  // Gleichnamige Dokumente (z. B. „Interview 1“ in zwei Gruppen): die n-te Zeile gehört zum n-ten
+  // Dokument, in der Reihenfolge des Exports. Passt die Anzahl nicht, wird nicht geraten.
+  const rowsOf = new Map<string, number>();
+  for (const row of rows.slice(1)) {
+    const k = key((row[0] ?? '').trim());
+    if (k) rowsOf.set(k, (rowsOf.get(k) ?? 0) + 1);
+  }
+  const used = new Map<string, number>();
   const seen = new Set<ID>();
   for (const row of rows.slice(1)) {
     const label = (row[0] ?? '').trim();
     if (!label) continue;
-    const ids = byName.get(key(label));
-    if (!ids) {
+    const k = key(label);
+    const all = byName.get(k);
+    if (!all) {
       plan.unmatched.push(label);
       continue;
     }
-    for (const id of ids) {
+    if (all.length > 1 && all.length !== rowsOf.get(k)) {
+      if (!plan.ambiguous.includes(label)) plan.ambiguous.push(label);
+      continue;
+    }
+    const nth = used.get(k) ?? 0;
+    used.set(k, nth + 1);
+    for (const id of all.length > 1 ? [all[nth]] : all) {
       seen.add(id);
       const doc = project.documents[id];
       const values: Record<string, string> = {};

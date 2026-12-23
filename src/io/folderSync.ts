@@ -119,7 +119,7 @@ export interface ParsedFolderFile {
 
 export class MissingTextError extends Error {
   constructor(hash: string) {
-    super(`Text ${hash.slice(0, 8)}… ist noch nicht im Ordner angekommen`);
+    super(tr('Text {0}… ist noch nicht im Ordner angekommen', [hash.slice(0, 8)]));
     this.name = 'MissingTextError';
   }
 }

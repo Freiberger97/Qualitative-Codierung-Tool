@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, Save, RefreshCw } from 'lucide-react';
+import { exportProjectFile } from '../../store/exportActions';
 import { t } from '../../i18n';
 
 interface Props {
@@ -49,7 +50,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
               <RotateCcw size={14} /> {t('Erneut versuchen')}
             </button>
             {!this.props.compact && (
-              <button className="small" onClick={() => void import('../../store/exportActions').then((m) => m.exportProjectFile())}>
+              <button className="small" onClick={() => void exportProjectFile()}>
                 <Save size={14} /> {t('Als Projektdatei sichern (.qcproj)')}
               </button>
             )}

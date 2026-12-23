@@ -27,8 +27,8 @@ import {
 import { loadFolderState, saveFolderState, peerBaseStore, clearFolderData, dirHandleKey, webdavConfigKey } from '../io/folderStore';
 import { getParticipant } from '../io/participant';
 import { whenClaimed } from '../io/projectLock';
+import { t, tn } from '../i18n';
 import { WebDavDir, type WebDavConfig } from '../io/webdav';
-import { t } from '../i18n';
 
 /**
  * Zusammenarbeit über einen gemeinsamen, per Sync-Programm abgeglichenen Ordner
@@ -180,17 +180,17 @@ export function syncFolderNow(interactive = false): Promise<void> {
       // eigene neue Änderungen (während des Abgleichs) beim nächsten Mal schreiben
       lastWritten = res.writeBlocked || diverged ? null : res.project;
       const notes: string[] = [];
-      if (res.unreadable.length) notes.push(t("{0} Datei(en) noch nicht lesbar (evtl. noch in Übertragung): {1}", [res.unreadable.length, res.unreadable.join(', ')]));
-      if (res.otherProjects.length) notes.push(t("{0} Datei(en) gehören zu einem anderen Projekt und werden ignoriert.", [res.otherProjects.length]));
+      if (res.unreadable.length) notes.push(tn("{0} Datei noch nicht lesbar (evtl. noch in Übertragung): {1}", "{0} Dateien noch nicht lesbar (evtl. noch in Übertragung): {1}", res.unreadable.length, [res.unreadable.join(', ')]));
+      if (res.otherProjects.length) notes.push(tn("{0} Datei gehört zu einem anderen Projekt und wird ignoriert.", "{0} Dateien gehören zu einem anderen Projekt und werden ignoriert.", res.otherProjects.length));
       if (res.locked.length)
         notes.push(
           res.writeBlocked
             ? t("Projekt ist verschlüsselt, auf diesem Gerät fehlt aber das Passwort – Ihre Änderungen werden erst nach der Eingabe geschrieben.")
-            : t("{0} verschlüsselte Datei(en) brauchen das Passwort: {1}", [res.locked.length, res.locked.map((l) => l.file).join(', ')]),
+            : tn("{0} verschlüsselte Datei braucht das Passwort: {1}", "{0} verschlüsselte Dateien brauchen das Passwort: {1}", res.locked.length, [res.locked.map((l) => l.file).join(', ')]),
         );
       if (res.plaintextIgnored.length)
         notes.push(
-          t("Unverschlüsselte Datei(en) von {0} werden nicht übernommen, weil das Projekt verschlüsselt ist. Sie gelten wieder, sobald dort das Passwort eingegeben wurde.", [
+          t("Unverschlüsselte Dateien von {0} werden nicht übernommen, weil das Projekt verschlüsselt ist. Sie gelten wieder, sobald dort das Passwort eingegeben wurde.", [
             Array.from(new Set(res.plaintextIgnored)).join(', '),
           ]),
         );
@@ -338,7 +338,7 @@ async function scanWithUnlock(handle: DirLike): Promise<{ handle: DirLike; proje
     if (!(await unlockDialog(l.keyId, l.kdf, t("Im Ordner liegt ein verschlüsseltes Projekt.")))) break;
     scan = await scanFolderProjects(handle);
   }
-  const unreadable = [...scan.unreadable, ...scan.locked.map((l) => `${l.file} (Passwort fehlt)`)];
+  const unreadable = [...scan.unreadable, ...scan.locked.map((l) => t("{0} (Passwort fehlt)", [l.file]))];
   return { handle, projects: scan.projects, unreadable };
 }
 

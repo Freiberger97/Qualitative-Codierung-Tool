@@ -12,7 +12,7 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, safeFilename } from '../../io/download';
 import { openMenuAt } from '../common/Menu';
 import { AutoTextarea } from '../common/AutoTextarea';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 
 interface Prefs {
@@ -30,7 +30,9 @@ const DEFAULTS: Prefs = { codeId: '', includeSubcodes: true, groupId: '' };
 export function MayringView() {
   const project = useViewProject();
   const abstraction = useStore((s) => s.project?.abstractionLevel ?? '');
-  const [prefs, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'mayring', DEFAULTS) }));
+  const [stored, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'mayring', DEFAULTS) }));
+  // gelöschte Codes und Gruppen gelten nicht mehr als Auswahl
+  const prefs: Prefs = { ...stored, codeId: project.codes[stored.codeId] ? stored.codeId : '', groupId: project.documentGroups[stored.groupId] ? stored.groupId : '' };
   const setPrefs = (patch: Partial<Prefs>) => {
     const next = { ...prefs, ...patch };
     setPrefsState(next);
@@ -77,7 +79,7 @@ export function MayringView() {
           <div>
             <h2>{title}</h2>
             <span className="muted small">
-              {segments.length} {t("Analyseeinheiten ·")}{' '} {done} {t("reduziert ·")}{' '} {cats.length} {t("Kategorien")}
+              {tn("{0} Analyseeinheit", "{0} Analyseeinheiten", segments.length)} · {done} {t("reduziert ·")}{' '} {tn("{0} Kategorie", "{0} Kategorien", cats.length)}
             </span>
           </div>
         </div>

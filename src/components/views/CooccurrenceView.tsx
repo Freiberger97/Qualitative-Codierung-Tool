@@ -9,7 +9,8 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { LevelSelect } from './MatrixView';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
+import { asButton, onGridKeyDown } from '../keys';
 
 /** Code-Relationen: Wie oft treten zwei Codes an derselben Stelle auf? */
 export function CooccurrenceView() {
@@ -19,7 +20,9 @@ export function CooccurrenceView() {
   const [includeSub, setIncludeSub] = useState(true);
   const [mode, setMode] = useState<CooccurrenceMode>('overlap');
   const [hideEmpty, setHideEmpty] = useState(false);
-  const [cell, setCell] = useState<{ a: ID; b: ID } | null>(null);
+  const [chosen, setCell] = useState<{ a: ID; b: ID } | null>(null);
+  // Wird einer der beiden Codes gelöscht, schließt sich die Liste
+  const cell = chosen && project.codes[chosen.a] && project.codes[chosen.b] ? chosen : null;
 
   const allRows = useMemo(() => codePreorder(project.codes).filter((r) => r.depth < level), [project.codes, level]);
   const docIds = useMemo(() => allDocumentsOrdered(project).map((d) => d.id), [project]);
@@ -48,7 +51,16 @@ export function CooccurrenceView() {
         mode === 'paragraph' ? { start: paragraphAt(paras, s.start), end: paragraphAt(paras, Math.max(s.start, s.end - 1)) + 1 } : s;
       const as = segs.filter((s) => sa.has(s.codeId));
       const bs = segs.filter((s) => sb.has(s.codeId));
-      for (const a of as) for (const b of bs) if (a.id !== b.id && overlaps(rng(a), rng(b))) out.push({ a, b });
+      // dasselbe Segmentpaar nur einmal: Bei Ober × Unter stehen Segmente in beiden Listen
+      const seen = new Set<string>();
+      for (const a of as)
+        for (const b of bs) {
+          if (a.id === b.id || !overlaps(rng(a), rng(b))) continue;
+          const id = a.id < b.id ? `${a.id} ${b.id}` : `${b.id} ${a.id}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push({ a, b });
+        }
     }
     return out;
   }, [cell, project, includeSub, mode]);
@@ -98,14 +110,14 @@ export function CooccurrenceView() {
             <p className="muted">{t("Mindestens zwei Codes werden benötigt.")}</p>
           </div>
         ) : (
-          <table className="matrix cooc">
+          <table className="matrix cooc" onKeyDown={onGridKeyDown}>
             <thead>
               <tr>
                 <th className="corner" />
                 {rows.map((r) => (
                   <th key={r.code.id} className="col-head" title={r.code.name}>
                     <span>
-                      <i className="swatch" style={{ background: r.code.color }} /> {r.code.name}
+                      <i className="swatch" style={{ background: r.code.color }} /> <b>{r.code.name}</b>
                     </span>
                   </th>
                 ))}
@@ -117,7 +129,9 @@ export function CooccurrenceView() {
                   <th className="row-head" style={{ paddingLeft: 8 + r.depth * 16 }} onClick={() => select({ kind: 'code', id: r.code.id })}>
                     <span className="swatch" style={{ background: r.code.color }} />
                     {showNumbers && <span className="code-number">{r.number}</span>}
-                    <span>{r.code.name}</span>
+                    <span className="row-name" {...asButton()}>
+                      {r.code.name}
+                    </span>
                   </th>
                   {rows.map((c, j) => {
                     const v = m[i][j];
@@ -132,7 +146,13 @@ export function CooccurrenceView() {
                         title={diag ? t("{0}: {1} Segmente", [r.code.name, v]) : `${r.code.name} × ${c.code.name}: ${v}`}
                         onClick={() => !diag && v && setCell({ a: r.code.id, b: c.code.id })}
                       >
-                        {v || ''}
+                        {v && !diag ? (
+                          <span className="cell" {...asButton(-1)} aria-label={`${r.code.name} × ${c.code.name}: ${v}`}>
+                            {v}
+                          </span>
+                        ) : (
+                          v || ''
+                        )}
                       </td>
                     );
                   })}
@@ -147,7 +167,7 @@ export function CooccurrenceView() {
               <h3>
                 <span className="swatch" style={{ background: project.codes[cell.a]?.color }} /> {project.codes[cell.a]?.name} ×{' '}
                 <span className="swatch" style={{ background: project.codes[cell.b]?.color }} /> {project.codes[cell.b]?.name}
-                <span className="muted small"> · {pairs.length} {t("Stellen")}</span>
+                <span className="muted small"> · {tn("{0} Stelle", "{0} Stellen", pairs.length)}</span>
               </h3>
               <button className="link small" onClick={() => setCell(null)}>
                 {t("schließen")}
@@ -159,7 +179,7 @@ export function CooccurrenceView() {
                 const start = Math.min(a.start, b.start);
                 const end = Math.max(a.end, b.end);
                 return (
-                  <article key={`${a.id}-${b.id}`} className="seg-card" onClick={() => showSegment(a.id)}>
+                  <div key={`${a.id}-${b.id}`} className="seg-card" {...asButton()} onClick={() => showSegment(a.id)}>
                     <div className="seg-meta">
                       <span className="muted">
                         {d.name}, {paragraphLabel(splitParagraphs(d.text), start, end)}
@@ -171,7 +191,7 @@ export function CooccurrenceView() {
                     <div className="seg-text">
                       {d.text.slice(start, end).length > 600 ? `${d.text.slice(start, start + 600)}…` : d.text.slice(start, end)}
                     </div>
-                  </article>
+                  </div>
                 );
               })}
             </div>

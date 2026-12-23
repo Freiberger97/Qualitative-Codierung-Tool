@@ -20,27 +20,34 @@ const DP_LIMIT = 4_000_000;
 
 type Pair = [number, number];
 
-/** Längste gemeinsame Teilfolge von a[a0,a1) und b[b0,b1) als Paare gleicher Elemente (aufsteigend). */
-function lcsPairs(a: Int32Array, b: Int32Array, a0: number, a1: number, b0: number, b1: number, out: Pair[]): void {
+/**
+ * Gewicht eines Tokens beim Vergleich: Übereinstimmende Wörter zählen mehr als Satzzeichen und diese
+ * mehr als Leerraum. Sonst behielte der Abgleich bei Gleichstand ein Leerzeichen und verlöre das Wort
+ * daneben – eine Codierung rückte auf ein anderes Wort.
+ */
+const weightOf = (token: string) => (/^\s*$/.test(token) ? 1 : /[\p{L}\p{N}]/u.test(token) ? 16 : 4);
+
+/** Gemeinsame Teilfolge mit dem größten Gewicht von a[a0,a1) und b[b0,b1) als Paare gleicher Elemente (aufsteigend). */
+function lcsPairs(a: Int32Array, b: Int32Array, w: Uint8Array, a0: number, a1: number, b0: number, b1: number, out: Pair[]): void {
   while (a0 < a1 && b0 < b1 && a[a0] === b[b0]) out.push([a0++, b0++]);
   const tail: Pair[] = [];
   while (a0 < a1 && b0 < b1 && a[a1 - 1] === b[b1 - 1]) tail.push([--a1, --b1]);
   const n = a1 - a0;
   const m = b1 - b0;
   if (n > 0 && m > 0) {
-    if (n * m <= DP_LIMIT) dpPairs(a, b, a0, n, b0, m, out);
-    else anchorPairs(a, b, a0, a1, b0, b1, out);
+    if (n * m <= DP_LIMIT) dpPairs(a, b, w, a0, n, b0, m, out);
+    else anchorPairs(a, b, w, a0, a1, b0, b1, out);
   }
   for (let i = tail.length - 1; i >= 0; i--) out.push(tail[i]);
 }
 
-function dpPairs(a: Int32Array, b: Int32Array, a0: number, n: number, b0: number, m: number, out: Pair[]): void {
-  // L[i][j] = Länge der längsten gemeinsamen Teilfolge von a[i..] und b[j..]
+function dpPairs(a: Int32Array, b: Int32Array, weight: Uint8Array, a0: number, n: number, b0: number, m: number, out: Pair[]): void {
+  // L[i][j] = größtes Gewicht einer gemeinsamen Teilfolge von a[i..] und b[j..]; höchstens 16 · min(n, m) ≤ 32 000
   const w = m + 1;
   const L = new Uint16Array((n + 1) * w);
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      L[i * w + j] = a[a0 + i] === b[b0 + j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+      L[i * w + j] = a[a0 + i] === b[b0 + j] ? L[(i + 1) * w + j + 1] + weight[a[a0 + i]] : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
     }
   }
   let i = 0;
@@ -53,7 +60,7 @@ function dpPairs(a: Int32Array, b: Int32Array, a0: number, n: number, b0: number
 }
 
 /** Sehr große Bereiche: an Elementen verankern, die auf beiden Seiten genau einmal vorkommen („Patience“-Verfahren). */
-function anchorPairs(a: Int32Array, b: Int32Array, a0: number, a1: number, b0: number, b1: number, out: Pair[]): void {
+function anchorPairs(a: Int32Array, b: Int32Array, w: Uint8Array, a0: number, a1: number, b0: number, b1: number, out: Pair[]): void {
   const count = new Map<number, { na: number; nb: number; ia: number; ib: number }>();
   for (let i = a0; i < a1; i++) {
     const c = count.get(a[i]);
@@ -91,12 +98,12 @@ function anchorPairs(a: Int32Array, b: Int32Array, a0: number, a1: number, b0: n
   let pa = a0;
   let pb = b0;
   for (const [ia, ib] of anchors) {
-    lcsPairs(a, b, pa, ia, pb, ib, out);
+    lcsPairs(a, b, w, pa, ia, pb, ib, out);
     out.push([ia, ib]);
     pa = ia + 1;
     pb = ib + 1;
   }
-  lcsPairs(a, b, pa, a1, pb, b1, out);
+  lcsPairs(a, b, w, pa, a1, pb, b1, out);
 }
 
 interface Tokens {
@@ -117,6 +124,9 @@ function tokenize(text: string, offset: number, pattern: RegExp, dict: Map<strin
   starts.push(offset + text.length);
   return { ids: Int32Array.from(ids), starts: Int32Array.from(starts) };
 }
+
+/** Gewichte je Token-Nummer (die Nummern folgen der Reihenfolge im Wörterbuch) */
+const weights = (dict: Map<string, number>) => Uint8Array.from(dict.keys(), weightOf);
 
 /** Zeile samt Zeilenende; Wörter, Leerraum, einzelne sonstige Zeichen (ganze Codepunkte, daher nie halbe Emojis) */
 const LINES = /[^\n]*\n|[^\n]+/g;
@@ -165,7 +175,7 @@ export function diffHunks(oldText: string, newText: string): Hunk[] {
   const la = tokenize(oldText, 0, LINES, lineDict);
   const lb = tokenize(newText, 0, LINES, lineDict);
   const linePairs: Pair[] = [];
-  lcsPairs(la.ids, lb.ids, 0, la.ids.length, 0, lb.ids.length, linePairs);
+  lcsPairs(la.ids, lb.ids, weights(lineDict), 0, la.ids.length, 0, lb.ids.length, linePairs);
   const hunks: Hunk[] = [];
   const push = (h: Hunk) => {
     const t = tighten(oldText, newText, h);
@@ -181,7 +191,7 @@ export function diffHunks(oldText: string, newText: string): Hunk[] {
     const wa = tokenize(oldText.slice(oa, ob), oa, WORDS, dict);
     const wb = tokenize(newText.slice(na, nb), na, WORDS, dict);
     const pairs: Pair[] = [];
-    lcsPairs(wa.ids, wb.ids, 0, wa.ids.length, 0, wb.ids.length, pairs);
+    lcsPairs(wa.ids, wb.ids, weights(dict), 0, wa.ids.length, 0, wb.ids.length, pairs);
     gaps(pairs, wa.ids.length, wb.ids.length, (x0, x1, y0, y1) => push({ oa: wa.starts[x0], ob: wa.starts[x1], na: wb.starts[y0], nb: wb.starts[y1] }));
   });
   return hunks;

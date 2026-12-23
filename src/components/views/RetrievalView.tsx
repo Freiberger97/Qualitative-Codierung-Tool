@@ -16,8 +16,9 @@ import { openMenuAt } from '../common/Menu';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightBadge } from '../common/WeightInput';
 import { playSegment, segmentTimes } from '../media/mediaActions';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton } from '../keys';
 
 type GroupBy = 'code' | 'document' | 'weight';
 
@@ -421,7 +422,7 @@ export function RetrievalView() {
             <div>
               <h2>{title}</h2>
               <span className="muted small">
-                {results.length} {tr("Segmente in")}{' '} {new Set(results.map((s) => s.documentId)).size} {tr("Dokumenten")}
+                {tn("{0} Segment in {1}", "{0} Segmente in {1}", results.length, [tn("{0} Dokument", "{0} Dokumenten", new Set(results.map((s) => s.documentId)).size)])}
                 {subtitleExtra && ` · ${subtitleExtra}`}
               </span>
             </div>
@@ -519,7 +520,7 @@ export function RetrievalView() {
               <ListChecks size={32} />
               <h2>{tr("Codes auswählen")}</h2>
               <p className="muted">
-                {tr("Wählen Sie links Codes (und ggf. Dokumente) aus, um alle damit codierten Textstellen gesammelt anzuzeigen – z. B. für die kategorienbasierte Auswertung entlang der Hauptkategorien.")}
+                {tr("Wählen Sie Codes (und ggf. Dokumente) aus, um alle damit codierten Textstellen gesammelt anzuzeigen – z. B. für die kategorienbasierte Auswertung entlang der Hauptkategorien.")}
               </p>
             </div>
           ) : results.length === 0 ? (
@@ -570,7 +571,7 @@ export function RetrievalView() {
                             <span className="swatch" style={{ background: c.color }} /> {c.name}
                           </span>
                         )}
-                        <span className="muted">
+                        <span className="muted" {...asButton()} aria-pressed={isSel} title={tr("Im Detailbereich zeigen")}>
                           {d.name}, {paragraphLabel(parasOf(d.id), s.start, s.end)}
                         </span>
                         {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}

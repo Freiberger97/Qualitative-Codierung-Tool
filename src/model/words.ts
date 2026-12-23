@@ -39,7 +39,7 @@ export interface WordCount {
   perDocument: Record<ID, number>;
 }
 
-const WORD_RE = /[\p{L}\p{N}](?:[\p{L}\p{N}'’-]*[\p{L}\p{N}])?/gu;
+const WORD_RE = /[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}'’-]*[\p{L}\p{N}\p{M}])?/gu;
 
 export function wordFrequencies(project: Project, opts: WordOptions = {}): { words: WordCount[]; total: number } {
   const minLength = opts.minLength ?? 3;

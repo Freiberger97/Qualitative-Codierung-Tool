@@ -1,4 +1,4 @@
-import { useRef, useMemo, useState, type ReactNode } from 'react';
+import { cloneElement, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ChevronRight,
   GitMerge,
@@ -35,14 +35,15 @@ import { wordCount } from '../../model/stats';
 import { useStore, select, showSegment, openDocument, setView, toast } from '../../store/store';
 import { useProject, useViewProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
 import * as A from '../../store/actions';
-import { AutoTextarea } from '../common/AutoTextarea';
+import { usePendingInput } from '../../store/pendingInput';
+import { AutoTextarea, useFitHeight } from '../common/AutoTextarea';
 import { openColorMenu } from '../codes/ColorMenu';
 import { editDocumentText } from '../documents/DocumentPanel';
 import { promptDialog } from '../common/modal';
 import { showShortcuts } from '../layout/Shortcuts';
 import { CoderBadge } from '../collab/CoderMenu';
 import { WeightInput } from '../common/WeightInput';
-import { t, locale } from '../../i18n';
+import { t, locale, tn } from '../../i18n';
 import { maskedText, readableRange } from '../../model/timecodes';
 import { coverage, doneBy } from '../../model/progress';
 import { showVariablesDialog } from '../tools/VariablesDialog';
@@ -69,48 +70,69 @@ export function Inspector() {
   return <aside className="panel inspector">{body}</aside>;
 }
 
-function Field({ label, hint, children, icon }: { label: string; hint?: string; children: ReactNode; icon?: ReactNode }) {
+function Field({ label, hint, children, icon, commentOf }: { label: string; hint?: string; children: ReactElement<{ id?: string }>; icon?: ReactNode; commentOf?: ID }) {
+  const id = useId();
   return (
-    <div className="field">
-      <label className="field-label" title={hint}>
+    <div className="field" data-comment-of={commentOf}>
+      <label className="field-label" title={hint} htmlFor={id}>
         {icon}
         {label}
         {hint && <CircleHelp size={12} className="muted" />}
       </label>
-      {children}
+      {cloneElement(children, { id })}
     </div>
   );
 }
 
-function NameInput({ value, onCommit, className, label = t('Name') }: { value: string; onCommit: (v: string) => void; className?: string; label?: string }) {
+interface NameInputProps {
+  value: string;
+  onCommit: (v: string) => void;
+  className?: string;
+  label?: string;
+  readOnly?: boolean;
+  title?: string;
+}
+
+function NameInput({ value, onCommit, className, label = t('Name'), readOnly, title }: NameInputProps) {
   const [local, setLocal] = useState(value);
   const [focused, setFocused] = useState(false);
   // Esc verwirft: blur() läuft sofort und sähe sonst noch den bearbeiteten Text
   const cancelled = useRef(false);
   const shown = focused ? local : value;
+  // lange Namen umbrechen statt abschneiden
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useFitHeight(ref, shown);
+  usePendingInput(() => focused && !cancelled.current && local.trim() && local !== value && onCommit(local));
   return (
-    <input
+    <textarea
+      ref={ref}
+      rows={1}
       className={`name-field ${className ?? ''}`}
       aria-label={label}
       value={shown}
+      readOnly={readOnly}
+      title={title}
       onFocus={() => {
         cancelled.current = false;
         setLocal(value);
         setFocused(true);
       }}
-      onChange={(e) => setLocal(e.target.value)}
+      onChange={(e) => setLocal(e.target.value.replace(/\s*\n\s*/g, ' '))}
       onBlur={() => {
         setFocused(false);
         if (cancelled.current) return;
         if (local.trim() && local !== value) onCommit(local);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
         if (e.key === 'Escape') {
           e.stopPropagation();
           cancelled.current = true;
           setLocal(value);
-          (e.target as HTMLInputElement).blur();
+          e.currentTarget.blur();
         }
       }}
     />
@@ -162,13 +184,14 @@ function CodeInspector({ id }: { id: ID }) {
         <button
           className="swatch-btn large"
           style={{ background: code.color }}
-          title={t("Farbe ändern")}
+          title={lockTitle ?? t("Farbe ändern")}
+          disabled={readOnly}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             openColorMenu(id, r.left, r.bottom + 4);
           }}
         />
-        <NameInput value={code.name} onCommit={(v) => A.renameCode(id, v)} />
+        <NameInput value={code.name} onCommit={(v) => A.renameCode(id, v)} readOnly={readOnly} title={lockTitle} />
       </div>
       {code.createdBy && project.coders?.[code.createdBy] && (
         <div className="seg-coder-line">
@@ -179,7 +202,7 @@ function CodeInspector({ id }: { id: ID }) {
       <div className="stats-row">
         <div>
           <strong>{f?.own ?? 0}</strong>
-          <span>{t("Segmente")}</span>
+          <span>{tn("Segment", "Segmente", f?.own ?? 0)}</span>
         </div>
         {children.length > 0 && (
           <div>
@@ -189,7 +212,7 @@ function CodeInspector({ id }: { id: ID }) {
         )}
         <div>
           <strong>{f?.docsTotal ?? 0}</strong>
-          <span>{t("Dokumente")}</span>
+          <span>{tn("Dokument", "Dokumente", f?.docsTotal ?? 0)}</span>
         </div>
       </div>
 
@@ -224,17 +247,15 @@ function CodeInspector({ id }: { id: ID }) {
       <Field label={t("Memo")} icon={<StickyNote size={13} />} hint={t("Eigene Notizen, Ideen und Überlegungen zum Code.")}>
         <AutoTextarea
           value={code.memo}
-          readOnly={readOnly}
-          title={lockTitle}
           onChange={(v) => A.setCodeField(id, 'memo', v)}
           placeholder={t("Gedanken, Hypothesen, offene Fragen …")}
         />
       </Field>
 
       <div className="field">
-        <label className="field-label">
+        <div className="field-label">
           <CornerDownRight size={13} /> {t("Subcodes (")}{children.length})
-        </label>
+        </div>
         <div className="mini-list">
           {children.map((c) => (
             <button key={c.id} className="mini-item" onClick={() => select({ kind: 'code', id: c.id })}>
@@ -248,6 +269,9 @@ function CodeInspector({ id }: { id: ID }) {
           <Plus size={14} />
           <input
             value={newSub}
+            disabled={readOnly}
+            title={lockTitle}
+            aria-label={t("Subcode hinzufügen")}
             placeholder={t("Subcode hinzufügen (Enter) …")}
             onChange={(e) => setNewSub(e.target.value)}
             onKeyDown={(e) => {
@@ -264,9 +288,9 @@ function CodeInspector({ id }: { id: ID }) {
       </div>
 
       <div className="field">
-        <label className="field-label">
+        <div className="field-label">
           <ListChecks size={13} /> {t("Codierte Segmente")}
-        </label>
+        </div>
         {segs.length === 0 ? (
           <p className="muted small">{t("Noch keine Segmente mit diesem Code.")}</p>
         ) : (
@@ -307,13 +331,13 @@ function CodeInspector({ id }: { id: ID }) {
         </div>
       )}
       <div className="inspector-actions">
-        <button className="small" onClick={() => A.mergeCodeInteractive(id)}>
+        <button className="small" disabled={readOnly} title={lockTitle} onClick={() => A.mergeCodeInteractive(id)}>
           <GitMerge size={14} /> {t("Zusammenführen")}
         </button>
-        <button className="small" onClick={() => A.moveCodeInteractive(id)}>
+        <button className="small" disabled={readOnly} title={lockTitle} onClick={() => A.moveCodeInteractive(id)}>
           <FolderInput size={14} /> {t("Verschieben")}
         </button>
-        <button className="small danger-outline" onClick={() => A.deleteCodeInteractive(id)}>
+        <button className="small danger-outline" disabled={readOnly} title={lockTitle} onClick={() => A.deleteCodeInteractive(id)}>
           <Trash2 size={14} /> {t("Löschen")}
         </button>
       </div>
@@ -444,7 +468,7 @@ function SegmentInspector({ id }: { id: ID }) {
         </div>
       )}
 
-      <Field label={t("Kommentar")} hint={t("Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).")}>
+      <Field label={t("Kommentar")} commentOf={id} hint={t("Kommentar zu dieser Codierung (z. B. Begründung, Interpretation).")}>
         <AutoTextarea value={seg.comment} onChange={(v) => A.setSegmentComment(id, v)} placeholder={t("Kommentar zum Segment …")} minRows={3} />
       </Field>
 
@@ -457,7 +481,7 @@ function SegmentInspector({ id }: { id: ID }) {
 
       {others.length > 0 && (
         <div className="field">
-          <label className="field-label">{t("Weitere Codes an dieser Stelle")}</label>
+          <div className="field-label">{t("Weitere Codes an dieser Stelle")}</div>
           <div className="mini-list">
             {others.map((o) => (
               <button key={o.id} className="mini-item" onClick={() => select({ kind: 'segment', id: o.id })}>
@@ -511,6 +535,7 @@ function DocumentInspector({ id }: { id: ID }) {
   const me = getCoderIdentity();
   const finished = doneBy(project, id);
   const cov = coverage(project, doc, segs);
+  const words = useMemo(() => wordCount(maskedText(doc.text)), [doc.text]);
 
   return (
     <div className="inspector-body">
@@ -523,15 +548,15 @@ function DocumentInspector({ id }: { id: ID }) {
       <div className="stats-row">
         <div>
           <strong>{splitParagraphs(doc.text).length}</strong>
-          <span>{t("Absätze")}</span>
+          <span>{tn("Absatz", "Absätze", splitParagraphs(doc.text).length)}</span>
         </div>
         <div>
-          <strong>{wordCount(maskedText(doc.text)).toLocaleString(locale())}</strong>
-          <span>{t("Wörter")}</span>
+          <strong>{words.toLocaleString(locale())}</strong>
+          <span>{tn("Wort", "Wörter", words)}</span>
         </div>
         <div>
           <strong>{segs.length}</strong>
-          <span>{t("Codierungen")}</span>
+          <span>{tn("Codierung", "Codierungen", segs.length)}</span>
         </div>
       </div>
       {cov.total > 0 && (
@@ -566,16 +591,16 @@ function DocumentInspector({ id }: { id: ID }) {
       </Field>
 
       <div className="field">
-        <label className="field-label" title={t("Fallmerkmale wie Alter, Geschlecht, Gruppe – nützlich für Vergleiche.")}>
+        <div className="field-label" title={t("Fallmerkmale wie Alter, Geschlecht, Gruppe – nützlich für Vergleiche.")}>
           {t("Dokumentvariablen")}
-        </label>
+        </div>
         <table className="var-table">
           <tbody>
             {project.variableNames.map((v) => (
               <tr key={v}>
                 <th>{v}</th>
                 <td>
-                  <VariableInput value={doc.variables[v] ?? ''} onCommit={(val) => A.setDocumentVariable(id, v, val)} />
+                  <VariableInput label={v} value={doc.variables[v] ?? ''} onCommit={(val) => A.setDocumentVariable(id, v, val)} />
                 </td>
                 <td>
                   <button className="icon-btn small" title={t("Variable „{0}“ aus dem Projekt entfernen", [v])} onClick={() => void A.removeVariableInteractive(v)}>
@@ -601,7 +626,7 @@ function DocumentInspector({ id }: { id: ID }) {
       </div>
 
       <div className="field">
-        <label className="field-label">{t("Codes in diesem Dokument")}</label>
+        <div className="field-label">{t("Codes in diesem Dokument")}</div>
         {top.length === 0 ? (
           <p className="muted small">{t("Noch nicht codiert.")}</p>
         ) : (
@@ -632,11 +657,13 @@ function DocumentInspector({ id }: { id: ID }) {
   );
 }
 
-function VariableInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+function VariableInput({ label, value, onCommit }: { label: string; value: string; onCommit: (v: string) => void }) {
   const [local, setLocal] = useState(value);
   const [focused, setFocused] = useState(false);
+  usePendingInput(() => focused && local !== value && onCommit(local));
   return (
     <input
+      aria-label={label}
       value={focused ? local : value}
       onFocus={() => {
         setLocal(value);
@@ -673,15 +700,15 @@ function ProjectInspector() {
       <div className="stats-row">
         <div>
           <strong>{docs}</strong>
-          <span>{t("Dokumente")}</span>
+          <span>{tn("Dokument", "Dokumente", docs)}</span>
         </div>
         <div>
           <strong>{codes}</strong>
-          <span>{t("Codes")}</span>
+          <span>{tn("Code", "Codes", codes)}</span>
         </div>
         <div>
           <strong>{segs}</strong>
-          <span>{t("Segmente")}</span>
+          <span>{tn("Segment", "Segmente", segs)}</span>
         </div>
       </div>
       {codes > 0 && (
@@ -710,7 +737,7 @@ function ProjectInspector() {
         <h3>{t("So geht's")}</h3>
         <ol>
           <li>
-            <strong>{t("Dokumente importieren")}</strong> {t("– links oben (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.")}
+            <strong>{t("Dokumente importieren")}</strong> {t("– im Bereich „Dokumente“ (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.")}
           </li>
           <li>
             <strong>{t("Codesystem aufbauen")}</strong> – <kbd>+</kbd> {t("klicken, Namen tippen,")}{' '} <kbd>{t("Enter")}</kbd> {t("für den nächsten Code,")}{' '}

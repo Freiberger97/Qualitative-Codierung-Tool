@@ -4,15 +4,17 @@ import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
 import { codedDocumentHtml } from '../io/exportCodedDocument';
 import { viewProjectNow } from './derived';
-import { saveProject } from '../io/persistence';
+import { saveEverythingNow } from './autosave';
+import { runBackup } from './backupService';
 import { sealForProject } from '../io/secure';
 import { withUnlock } from '../components/security/unlock';
 import { update } from './store';
 import * as tree from '../model/codeTree';
 import { getChildren } from '../model/codeTree';
+import { composeCodeDescription } from '../model/codeText';
 import type { Code, ID } from '../model/types';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
-import { choiceDialog } from '../components/common/modal';
+import { choiceDialog, hasUnsavedEditor } from '../components/common/modal';
 import { uid } from '../model/ids';
 import { t, getLang, setLang } from '../i18n';
 
@@ -65,7 +67,8 @@ export async function exportProjectQdpx() {
 export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
 
 export async function exportCodebook(format: CodebookFormat) {
-  const p = project();
+  // wie im Codebuch angezeigt: Häufigkeiten und Beispiele nach dem eingestellten Filter der Codierenden
+  const p = viewProjectNow() ?? project();
   const name = exportName('Codierleitfaden', p.name);
   switch (format) {
     case 'word':
@@ -81,7 +84,9 @@ export async function exportCodebook(format: CodebookFormat) {
       downloadText(codebookCsv(p), `${name}.csv`, 'text/csv;charset=utf-8');
       break;
     case 'qdc':
-      downloadText((await refi()).exportQdc(p), `${name}.qdc`, 'application/xml');
+      // ein Codebuch ohne Codes lässt das Schema nicht zu
+      if (!Object.keys(p.codes).length) toast(t("Das Projekt enthält noch keine Codes."), 'info', { ms: 5000 });
+      else downloadText((await refi()).exportQdc(p), `${name}.qdc`, 'application/xml');
       break;
     case 'txt':
       downloadText(codebookOutline(p, true), `${name}.txt`);
@@ -96,7 +101,7 @@ export function printCodebook() {
     return;
   }
   // codebookHtml enthält EXPORT_CSP: im Druckfenster (gleicher Ursprung wie die App) läuft kein Skript
-  w.document.write(codebookHtml(project()));
+  w.document.write(codebookHtml(viewProjectNow() ?? project()));
   w.document.close();
   setTimeout(() => w.print(), 300);
 }
@@ -122,6 +127,8 @@ export async function importCodebookQdc() {
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
   let created = 0;
+  let completed = 0;
+  const differing: string[] = [];
   update(t("Codebuch „{0}“ importiert", [file.name]), (p) => {
     const src = imported.project.codes;
     const walk = (srcParent: ID | null, dstParent: ID | null) => {
@@ -131,39 +138,54 @@ export async function importCodebookQdc() {
           dst = { ...c, id: uid(), parentId: dstParent };
           tree.placeCode(p.codes, dst, dstParent);
           created++;
+        } else {
+          // vorhandener Code: Definition aus dem Codebuch übernehmen, wenn noch keine da ist – Eigenes nie überschreiben
+          const [own, theirs] = [composeCodeDescription(dst), composeCodeDescription(c)];
+          if (!own.trim() && theirs.trim()) {
+            const { description, anchorExamples, codingRules } = c;
+            Object.assign(dst, { description, anchorExamples, codingRules });
+            completed++;
+          } else if (theirs.trim() && theirs !== own) differing.push(c.name);
         }
         walk(c.id, dst.id);
       }
     };
     walk(null, parentId);
   });
-  toast(t("{0} Codes importiert", [created]), 'success', { undo: true });
+  if (created || completed)
+    toast(completed ? t("{0} Codes importiert, {1} Definitionen ergänzt", [created, completed]) : t("{0} Codes importiert", [created]), 'success', { undo: true });
+  else toast(t("Alle Codes der Datei sind bereits vorhanden."), 'info', { ms: 5000 });
+  if (differing.length)
+    toast(t("Abweichende Definitionen wurden nicht übernommen (Ihre bleiben): {0}", [differing.slice(0, 8).join(', ') + (differing.length > 8 ? ' …' : '')]), 'info', { ms: 12000 });
+}
+
+/**
+ * Das geöffnete Projekt verlassen (schließen oder ein anderes öffnen): alles speichern und die
+ * Sicherungen – auch die verknüpfte Datei – auf den letzten Stand bringen. `false`: hierbleiben.
+ */
+export async function leaveProject(): Promise<boolean> {
+  if (!useStore.getState().project) return true;
+  if (hasUnsavedEditor()) {
+    toast(t("Bitte zuerst den offenen Text speichern oder verwerfen."), 'info', { ms: 5000 });
+    return false;
+  }
+  if (!(await saveEverythingNow())) {
+    const c = await choiceDialog<'close'>(t("Speichern fehlgeschlagen"), t("Das Projekt konnte nicht gespeichert werden. Wenn Sie es jetzt verlassen, gehen die letzten Änderungen verloren. Sichern Sie es vorher über das Projektmenü als Projektdatei."), [
+      { value: 'close', label: t("Ohne Speichern verlassen"), danger: true },
+    ]);
+    if (!c) return false;
+  }
+  // ein hängender Datenträger (Netzlaufwerk) soll das Schließen nicht aufhalten
+  await Promise.race([runBackup('close'), new Promise((r) => setTimeout(r, 8000))]);
+  return true;
 }
 
 export async function closeProjectSafely() {
-  const s = useStore.getState();
-  if (s.project && s.saveState !== 'saved') {
-    try {
-      await saveProject(s.project);
-    } catch {
-      const c = await choiceDialog<'close'>(t("Speichern fehlgeschlagen"), t("Das Projekt konnte nicht gespeichert werden."), [
-        { value: 'close', label: t("Trotzdem schließen"), danger: true },
-      ]);
-      if (!c) return;
-    }
-  }
-  closeProject();
+  if (await leaveProject()) closeProject();
 }
 
-/** Sprache wechseln: vorher speichern, dann neu laden */
+/** Sprache wechseln: vorher speichern, dann neu laden – nicht, solange Änderungen ungespeichert sind */
 export async function switchLanguage() {
-  const s = useStore.getState();
-  if (s.project && s.saveState !== 'saved') {
-    try {
-      await saveProject(s.project);
-    } catch {
-      /* Autospeicherung holt es nach */
-    }
-  }
+  if (!(await saveEverythingNow())) return;
   setLang(getLang() === 'de' ? 'en' : 'de');
 }

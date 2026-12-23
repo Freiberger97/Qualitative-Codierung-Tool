@@ -34,7 +34,8 @@ export function useAiSuggest(docId: ID, start: number, end: number): { button: R
     const project = useStore.getState().project!;
     const doc = project.documents[docId];
     abort.current?.abort();
-    abort.current = new AbortController();
+    const ctrl = new AbortController();
+    abort.current = ctrl;
     setState({ kind: 'loading' });
     try {
       const pr = suggestPrompt(project, doc, start, end);
@@ -42,8 +43,9 @@ export function useAiSuggest(docId: ID, start: number, end: number): { button: R
         ...pr,
         effort: 'low',
         maxTokens: 4000,
-        signal: abort.current.signal,
+        signal: ctrl.signal,
       });
+      if (ctrl.signal.aborted) return;
       const list = Array.isArray(res.suggestions) ? res.suggestions : [];
       const ids = resolveCodeRefs(
         project,
@@ -59,6 +61,7 @@ export function useAiSuggest(docId: ID, start: number, end: number): { button: R
         newCode: String(res.newCode ?? '').trim(),
       });
     } catch (e) {
+      if (ctrl.signal.aborted) return; // andere Markierung oder Fenster geschlossen
       setState({ kind: 'error', message: (e as Error).message });
     }
   };

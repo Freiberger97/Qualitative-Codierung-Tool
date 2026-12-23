@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { ID } from '../../model/types';
 import { parseOutline, countOutline, type OutlineNode } from '../../model/outline';
-import { openModal, ModalHeader } from '../common/modal';
+import { ModalHeader, openEditor, type EditGuard } from '../common/modal';
 import { useStore } from '../../store/store';
 import { importOutline } from '../../store/actions';
 import { getPath } from '../../model/codeTree';
-import { t, getLang } from '../../i18n';
+import { t, getLang, tn } from '../../i18n';
 
 const EXAMPLE_DE = `Arbeitsbedingungen :: Rahmenbedingungen der Erwerbsarbeit
   Arbeitszeit
@@ -45,17 +45,18 @@ function Preview({ nodes, depth = 0 }: { nodes: OutlineNode[]; depth?: number })
   );
 }
 
-function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v: boolean | null) => void }) {
+function OutlineImportBody({ parentId, close, guard, cancel }: { parentId: ID | null; close: (v: boolean) => void; guard: EditGuard; cancel: () => void }) {
   const codes = useStore((s) => s.project!.codes);
   const [text, setText] = useState('');
   const [colon, setColon] = useState(false);
   const [target, setTarget] = useState<ID | null>(parentId);
   const nodes = useMemo(() => parseOutline(text, { colonAsDescription: colon }), [text, colon]);
   const count = countOutline(nodes);
+  guard.dirty = !!text.trim();
 
   return (
     <>
-      <ModalHeader title={t("Codes aus Gliederung anlegen")} onClose={() => close(null)} />
+      <ModalHeader title={t("Codes aus Gliederung anlegen")} onClose={cancel} />
       <div className="modal-body outline-import">
         <p className="muted">
           {t("Fügen Sie eine eingerückte Liste ein – z. B. aus Word, einem Theorie-Kapitel oder einem bestehenden Kategoriensystem. Einrückung (Leerzeichen/Tab), Aufzählungszeichen (–, •, *), Nummerierungen (1.2.3) und Markdown-Überschriften (#, ##) bestimmen die Ebene. Text nach")}{' '} <code>::</code> {t("wird als Definition übernommen.")}
@@ -63,7 +64,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
         <div className="outline-columns">
           <div>
             <div className="row-between">
-              <label className="field-label">{t("Gliederung")}</label>
+              <label className="field-label" htmlFor="outline-text">{t("Gliederung")}</label>
               {!text && (
                 <button className="link small" onClick={() => setText(example())}>
                   {t("Beispiel einfügen")}
@@ -71,6 +72,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
               )}
             </div>
             <textarea
+              id="outline-text"
               data-autofocus
               className="mono"
               rows={16}
@@ -95,19 +97,19 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
             </label>
           </div>
           <div>
-            <label className="field-label">{t("Vorschau (")}{count} {t("Codes)")}</label>
+            <div className="field-label">{tn("Vorschau ({0} Code)", "Vorschau ({0} Codes)", count)}</div>
             <div className="outline-preview-box">{count ? <Preview nodes={nodes} /> : <p className="muted">{t("Noch keine Einträge.")}</p>}</div>
           </div>
         </div>
-        <label className="field-label">{t("Einfügen unter")}</label>
-        <select value={target ?? ''} onChange={(e) => setTarget(e.target.value || null)}>
+        <label className="field-label" htmlFor="outline-target">{t("Einfügen unter")}</label>
+        <select id="outline-target" value={target ?? ''} onChange={(e) => setTarget(e.target.value || null)}>
           <option value="">{t("Oberste Ebene (Hauptkategorien)")}</option>
           {parentId && <option value={parentId}>{getPath(codes, parentId)}</option>}
         </select>
         <p className="muted small">{t("Gleichnamige Codes auf derselben Ebene werden nicht doppelt angelegt, sondern ergänzt.")}</p>
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
+        <button onClick={cancel}>{t("Abbrechen")}</button>
         <button
           className="primary"
           disabled={!count}
@@ -116,7 +118,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
             close(true);
           }}
         >
-          {count} {t("Codes anlegen")}
+          {tn("{0} Code anlegen", "{0} Codes anlegen", count)}
         </button>
       </div>
     </>
@@ -124,5 +126,5 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
 }
 
 export function openOutlineImport(parentId: ID | null) {
-  void openModal<boolean>((close) => <OutlineImportBody parentId={parentId} close={close} />);
+  void openEditor<boolean>((close, guard, cancel) => <OutlineImportBody parentId={parentId} close={close} guard={guard} cancel={cancel} />);
 }

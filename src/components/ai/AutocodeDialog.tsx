@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, AlertTriangle, Loader2 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { aiJson } from '../../ai/client';
@@ -9,9 +9,9 @@ import { autocodePrompt, chunkDocument, resolveAutocode, withoutExisting, type A
 import { listSpeakers } from '../../model/speakers';
 import { getPath } from '../../model/codeTree';
 import { allDocumentsOrdered } from '../../model/projectOps';
-import { useStore, toast } from '../../store/store';
+import { useStore, toast, updateGroup } from '../../store/store';
 import * as A from '../../store/actions';
-import { openModal, ModalHeader } from '../common/modal';
+import { openModal, ModalHeader, confirmDialog } from '../common/modal';
 import { coderFilterHint, requireAi } from './AiSettingsDialog';
 import { viewProjectNow } from '../../store/derived';
 import { t, tn, locale } from '../../i18n';
@@ -23,21 +23,33 @@ import { t, tn, locale } from '../../i18n';
 export async function openAutocode(codeId: ID) {
   const s = await requireAi();
   if (!s) return;
-  void openModal<void>((close) => <Autocode codeId={codeId} settings={s} close={() => close(null)} />, {
-    canClose: () => !running.current,
-  });
+  phaseNow = 'setup';
+  // während der Suche schließt nur „Abbrechen“; ungeprüfte Vorschläge gehen nicht ohne Rückfrage verloren
+  const canClose = async () =>
+    phaseNow === 'setup' ||
+    (phaseNow === 'review' &&
+      (await confirmDialog({
+        title: t("Vorschläge verwerfen?"),
+        message: t("Die Vorschläge wurden noch nicht übernommen. Eine neue Suche fragt den KI-Dienst erneut an."),
+        confirmLabel: t("Verwerfen"),
+        danger: true,
+      })));
+  void openModal<void>((close) => <Autocode codeId={codeId} settings={s} close={() => close(null)} cancel={() => void canClose().then((ok) => ok && close(null))} />, { canClose });
 }
-const running = { current: false };
+/** Stand des offenen Dialogs: was beim Schließen verloren ginge */
+let phaseNow: 'setup' | 'running' | 'review' = 'setup';
 
 interface Proposal extends ProposedSegment {
   key: string;
   checked: boolean;
 }
 
-function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSettings; close: () => void }) {
+function Autocode({ codeId, settings, close, cancel }: { codeId: ID; settings: AiSettings; close: () => void; cancel: () => void }) {
   const project = useStore((st) => st.project)!;
   const activeDoc = useStore((st) => st.activeDocumentId);
-  const code = project.codes[codeId];
+  // wird der Code währenddessen gelöscht (Abgleich, anderer Tab), bleibt der Dialog bedienbar
+  const [first] = useState(() => project.codes[codeId]);
+  const code = project.codes[codeId] ?? first;
   const [scope, setScope] = useState<'current' | 'all'>(activeDoc && project.documents[activeDoc] ? 'current' : 'all');
   const hasSpeakers = useMemo(() => listSpeakers(project).length > 0, [project]);
   const [skipInterviewer, setSkipInterviewer] = useState(true);
@@ -46,6 +58,18 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
   const [errors, setErrors] = useState<string[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const abort = useRef<AbortController | null>(null);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      abort.current?.abort();
+    };
+  }, []);
+  // nichts gefunden: Es gibt nichts zu verlieren, der Dialog schließt ohne Rückfrage
+  useEffect(() => {
+    phaseNow = phase === 'review' && !proposals.length ? 'setup' : phase;
+  }, [phase, proposals]);
 
   const docs = scope === 'current' && activeDoc && project.documents[activeDoc] ? [project.documents[activeDoc]] : allDocumentsOrdered(project);
   const chunks: Chunk[] = useMemo(
@@ -57,6 +81,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
   // vollständige Anfragen (mit Anweisung und Kategorie) für die Kostenschätzung
   const cost = useMemo(() => {
     let promptChars = 0;
+    if (!project.codes[codeId]) return estimateCost(settings, 0, 0);
     for (const c of chunks) {
       const pr = autocodePrompt(project, codeId, project.documents[c.docId], c);
       promptChars += pr.system.length + pr.user.length + JSON.stringify(pr.schema).length;
@@ -66,7 +91,6 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
 
   const start = async () => {
     setPhase('running');
-    running.current = true;
     abort.current = new AbortController();
     setProgress({ done: 0, total: chunks.length });
     const found: ProposedSegment[] = [];
@@ -85,9 +109,10 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
       }
       setProgress({ done: i + 1, total: chunks.length });
     }
-    running.current = false;
+    const now = viewProjectNow();
+    if (!open.current || !now) return; // Dialog oder Projekt inzwischen geschlossen
     // nur gegen sichtbare Codierungen abgleichen: beim unabhängigen Codieren zählen fremde nicht
-    const fresh = withoutExisting(viewProjectNow()!, codeId, found);
+    const fresh = withoutExisting(now, codeId, found);
     // nicht gefundene Zitate: ganzer Absatz vorgeschlagen – erst nach Prüfung übernehmen
     setProposals(fresh.map((p, k) => ({ ...p, key: `${p.docId}-${p.start}-${k}`, checked: !p.quoteNotFound })));
     setErrors(errs);
@@ -97,12 +122,28 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
   const apply = () => {
     const chosen = proposals.filter((p) => p.checked);
     const stats = { stale: 0 };
-    const n = A.addSegmentsBulk(
-      codeId,
-      chosen.map((p) => ({ documentId: p.docId, start: p.start, end: p.end, text: p.text, comment: t("KI-Vorschlag ({0}): {1}", [settings.model, p.reason]).trim() })),
-      t("KI-Vorschläge für „{0}“ übernommen", [code.name]),
-      stats,
-    );
+    const label = t("KI-Vorschläge für „{0}“ übernommen", [code.name]);
+    let n = 0;
+    // Codierungen und Logbuch-Eintrag gehören zusammen: „Rückgängig“ nimmt beides zurück
+    updateGroup(label, () => {
+      n = A.addSegmentsBulk(
+        codeId,
+        chosen.map((p) => ({ documentId: p.docId, start: p.start, end: p.end, text: p.text, comment: t("KI-Vorschlag ({0}): {1}", [settings.model, p.reason]).trim() })),
+        label,
+        stats,
+      );
+      if (n)
+        A.addLogEntry(
+          'Methode',
+          t("KI-Vorcodierung „{0}“: {1} von {2} Vorschlägen nach Prüfung übernommen ({3}; {4}).", [
+            getPath(project.codes, codeId),
+            n,
+            proposals.length,
+            scope === 'current' ? docs[0]?.name ?? '' : t("alle Dokumente"),
+            serviceLabel(settings),
+          ]),
+        );
+    });
     if (stats.stale)
       toast(
         tn(
@@ -113,17 +154,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
         'info',
         { ms: 8000 },
       );
-    A.addLogEntry(
-      'Methode',
-      t("KI-Vorcodierung „{0}“: {1} von {2} Vorschlägen nach Prüfung übernommen ({3}; {4}).", [
-        getPath(project.codes, codeId),
-        n,
-        proposals.length,
-        scope === 'current' ? docs[0]?.name ?? '' : t("alle Dokumente"),
-        serviceLabel(settings),
-      ]),
-    );
-    toast(tn("{0} Stelle codiert", "{0} Stellen codiert", n), 'success', { undo: true });
+    if (n) toast(tn("{0} Stelle codiert", "{0} Stellen codiert", n), 'success', { undo: true });
     close();
   };
 
@@ -132,7 +163,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
 
   return (
     <>
-      <ModalHeader title={t("Mit KI Stellen finden: {0}", [code.name])} onClose={() => (running.current ? abort.current?.abort() : close())} />
+      <ModalHeader title={t("Mit KI Stellen finden: {0}", [code.name])} onClose={() => (phase === 'running' ? abort.current?.abort() : cancel())} />
       <div className="modal-body autocode">
         {phase === 'setup' && (
           <>
@@ -190,13 +221,16 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
           <>
             {errors.length > 0 && (
               <div className="hint warn small">
-                {errors.slice(0, 3).map((e) => (
+                {[...new Set(errors)].slice(0, 3).map((e) => (
                   <div key={e}>{e}</div>
                 ))}
               </div>
             )}
+            {progress.done < progress.total && (
+              <p className="hint warn small">{t("Die Suche ist unvollständig: {0} von {1} Paketen wurden geprüft.", [progress.done, progress.total])}</p>
+            )}
             {proposals.length === 0 ? (
-              <p className="muted">{t("Keine neuen Stellen gefunden.")}</p>
+              <p className="muted">{errors.length ? t("Es konnten keine Stellen ermittelt werden.") : t("Keine neuen Stellen gefunden.")}</p>
             ) : (
               <>
                 <div className="autocode-bar small">
@@ -242,7 +276,7 @@ function Autocode({ codeId, settings, close }: { codeId: ID; settings: AiSetting
         {phase === 'running' ? (
           <button onClick={() => abort.current?.abort()}>{t("Abbrechen")}</button>
         ) : (
-          <button onClick={close}>{t("Schließen")}</button>
+          <button onClick={cancel}>{t("Schließen")}</button>
         )}
         {phase === 'setup' && (
           <button className="primary" onClick={() => void start()} disabled={!chunks.length}>

@@ -187,18 +187,18 @@ export function importOutline(project: Project, nodes: OutlineNode[], parentId: 
 }
 
 export function addDocument(project: Project, name: string, text: string, groupId: ID | null = null): QDocument {
-  const t = nowIso();
+  const now = nowIso();
   const order = Object.values(project.documents).filter((d) => d.groupId === groupId).length;
   const doc: QDocument = {
     id: uid(),
-    name: name.trim() || 'Dokument',
+    name: name.trim() || t('Dokument'),
     text: text.replace(/\r\n?/g, '\n'),
     groupId,
     order,
     memo: '',
     variables: {},
-    createdAt: t,
-    updatedAt: t,
+    createdAt: now,
+    updatedAt: now,
   };
   project.documents[doc.id] = doc;
   return doc;

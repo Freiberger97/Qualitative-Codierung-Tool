@@ -6,6 +6,15 @@ import { openSample, collectErrors, newProject } from './helpers';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function violations(page: Page, where: string): Promise<string[]> {
+  // Einblendungen abwarten: axe misst sonst halbtransparente Farben (laufende Ladekringel ausgenommen)
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return r.violations.map((v) => `${where}: ${v.impact} ${v.id} – ${v.help} (${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')})`);
 }
@@ -30,7 +39,6 @@ test('Barrierefreiheit: keine WCAG-Verstöße in den Ansichten', async ({ page }
   await page.locator('.brand').click();
   found.push(...(await violations(page, 'Projektmenü')));
   await page.locator('.menu-item', { hasText: 'Verschlüsselung' }).click();
-  await page.waitForTimeout(500); // Einblendung abwarten (sonst misst axe halbtransparente Farben)
   found.push(...(await violations(page, 'Dialog Verschlüsselung')));
   expect(found).toEqual([]);
 });
@@ -67,6 +75,28 @@ test('Barrierefreiheit: leeres Projekt und PDF-Ansicht', async ({ page }) => {
   await page.getByRole('button', { name: 'PDF', exact: true }).click();
   await expect(page.locator('.pdf-text-layer span').first()).toBeAttached();
   found.push(...(await violations(page, 'PDF-Ansicht')));
+  expect(found).toEqual([]);
+});
+
+test('Barrierefreiheit: Dialoge für Google Drive, Nextcloud und KI', async ({ page }) => {
+  const found: string[] = [];
+  await openSample(page);
+  const openMenu = async (item: string) => {
+    await page.locator('.brand').click();
+    await page.locator('.menu-item', { hasText: item }).click();
+    await expect(page.locator('.modal')).toBeVisible();
+  };
+  await openMenu('Google Drive');
+  await page.waitForTimeout(300);
+  found.push(...(await violations(page, 'Google Drive')));
+  await page.keyboard.press('Escape');
+  await openMenu('KI-Assistenz');
+  await page.waitForTimeout(300);
+  found.push(...(await violations(page, 'KI-Assistenz')));
+  await page.keyboard.press('Escape');
+  await openMenu('Gemeinsamer Ordner');
+  await page.waitForTimeout(300);
+  found.push(...(await violations(page, 'Gemeinsamer Ordner')));
   expect(found).toEqual([]);
 });
 
@@ -110,3 +140,31 @@ test('Barrierefreiheit: Codieren nur mit der Tastatur', async ({ page }) => {
   await expect(page.locator('.para .tx.coded')).toHaveText(['Zweiter Absatz über Arbeit.']);
   expect(errors).toEqual([]);
 });
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`Barrierefreiheit: Dialoge des Projektmenüs (${scheme === 'light' ? 'hell' : 'dunkel'})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await openSample(page);
+    const found: string[] = [];
+    for (const entry of ['Umbenennen', 'Sicherungen', 'Änderungsverlauf', 'Anonymisieren', 'Sprecher', 'Dokumentvariablen', 'Gemeinsamer Ordner', 'Tastenkürzel']) {
+      await page.locator('.brand').click();
+      await page.locator('.menu-item', { hasText: entry }).first().click();
+      const dialog = page.getByRole('dialog').last();
+      await expect(dialog, entry).toBeVisible();
+      found.push(...(await violations(page, entry)));
+      // nichts ragt aus dem Dialog heraus
+      const outside = await page.locator('.modal').evaluate((m) => {
+        const right = m.getBoundingClientRect().right;
+        return [...m.querySelectorAll('*')].filter((el) => !el.closest('.table-scroll, .variables-scroll') && el.getBoundingClientRect().right > right + 1).map((el) => el.className || el.tagName);
+      });
+      expect(outside, entry).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.modal'), entry).toHaveCount(0);
+    }
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('.palette')).toBeVisible();
+    found.push(...(await violations(page, 'Schnellzugriff')));
+    expect(found).toEqual([]);
+  });
+}

@@ -137,12 +137,16 @@ export function cooccurrenceMatrix(
         const rb = range(b);
         if (mode === 'overlap' && b.start >= a.end) break; // sortiert nach Start
         if (!overlaps(ra, rb)) continue;
-        for (const x of owners.get(a.codeId)!)
-          for (const y of owners.get(b.codeId)!) {
-            if (x === y) continue;
-            m[x][y] += 1;
-            m[y][x] += 1;
-          }
+        // Ein Segmentpaar zählt je Feld einmal – auch wenn Oberkategorien beide Codes enthalten
+        // (sonst ergäbe Ober × Unter für zwei Segmente „Unter“ zwei statt einem Paar)
+        const cells = new Set<number>();
+        for (const x of owners.get(a.codeId)!) for (const y of owners.get(b.codeId)!) if (x !== y) cells.add(Math.min(x, y) * n + Math.max(x, y));
+        for (const cell of cells) {
+          const x = Math.floor(cell / n);
+          const y = cell % n;
+          m[x][y] += 1;
+          m[y][x] += 1;
+        }
       }
     }
   }
@@ -150,6 +154,6 @@ export function cooccurrenceMatrix(
 }
 
 export function wordCount(text: string): number {
-  const m = text.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu);
+  const m = text.match(/[\p{L}\p{N}\p{M}]+(?:[-'’][\p{L}\p{N}\p{M}]+)*/gu);
   return m ? m.length : 0;
 }

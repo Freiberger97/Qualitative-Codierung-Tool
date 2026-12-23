@@ -89,9 +89,8 @@ async function anthropicText(s: AiSettings, req: AiRequest, fetchImpl?: typeof f
 
 async function openaiText(s: AiSettings, req: AiRequest, fetchImpl: typeof fetch = fetch): Promise<string> {
   const url = `${s.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-  let res: Response;
-  try {
-    res = await fetchImpl(url, {
+  const send = (limits: Record<string, number>) =>
+    fetchImpl(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -99,8 +98,7 @@ async function openaiText(s: AiSettings, req: AiRequest, fetchImpl: typeof fetch
       },
       body: JSON.stringify({
         model: s.model,
-        temperature: 0.2,
-        max_tokens: req.maxTokens ?? 4000,
+        ...limits,
         messages: [
           { role: 'system', content: req.system },
           { role: 'user', content: req.user },
@@ -108,6 +106,12 @@ async function openaiText(s: AiSettings, req: AiRequest, fetchImpl: typeof fetch
       }),
       signal: req.signal,
     });
+  const max = req.maxTokens ?? 4000;
+  let res: Response;
+  try {
+    res = await send({ temperature: 0.2, max_tokens: max });
+    // Manche Modelle (z. B. Denkmodelle von OpenAI) lehnen diese Angaben ab und nennen sie in der Meldung
+    if (res.status === 400 && /max_tokens|temperature/.test(await res.clone().text())) res = await send({ max_completion_tokens: max });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new AiError(t('Abgebrochen.'), 'other');
     throw new AiError(
@@ -118,9 +122,13 @@ async function openaiText(s: AiSettings, req: AiRequest, fetchImpl: typeof fetch
   if (res.status === 401 || res.status === 403) throw new AiError(t('Der API-Schlüssel wurde abgelehnt.'), 'auth');
   if (res.status === 429) throw new AiError(t('Zu viele Anfragen – bitte kurz warten.'), 'rate');
   if (!res.ok) throw new AiError(t('Fehler {0}: {1}', [res.status, (await res.text().catch(() => '')).slice(0, 200)]), 'other');
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string }; finish_reason?: string }[];
-  };
+  let data: { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+  try {
+    data = await res.json();
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new AiError(t('Abgebrochen.'), 'other');
+    throw new AiError(t('Unter dieser Adresse antwortet kein KI-Dienst (Adresse prüfen, sie endet meist auf /v1).'), 'format');
+  }
   const choice = data.choices?.[0];
   if (choice?.finish_reason === 'length') throw new AiError(t('Die Antwort wurde abgeschnitten (zu lang).'), 'truncated');
   return choice?.message?.content ?? '';

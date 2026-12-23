@@ -8,7 +8,8 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { withAlpha } from '../../model/colors';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
+import { asButton, onGridKeyDown } from '../keys';
 
 type ColMode = 'document' | 'group' | `var:${string}`;
 type ValueMode = 'count' | 'rowPct' | 'colPct' | 'binary';
@@ -55,7 +56,7 @@ export function MatrixView() {
     const varName = colMode.slice(4);
     const byValue = new Map<string, ID[]>();
     for (const d of allDocumentsOrdered(project)) {
-      const v = d.variables[varName]?.trim() || '(leer)';
+      const v = d.variables[varName]?.trim() || tr('(leer)');
       if (!byValue.has(v)) byValue.set(v, []);
       byValue.get(v)!.push(d.id);
     }
@@ -156,7 +157,7 @@ export function MatrixView() {
             <p className="muted">{tr("Für die Matrix werden Codes und Dokumente benötigt.")}</p>
           </div>
         ) : (
-          <table className="matrix">
+          <table className="matrix" onKeyDown={onGridKeyDown}>
             <thead>
               <tr>
                 <th className="corner">{tr("Codesystem")}</th>
@@ -176,7 +177,9 @@ export function MatrixView() {
                   <th className="row-head" style={{ paddingLeft: 8 + r.depth * 16 }} onClick={() => select({ kind: 'code', id: r.code.id })}>
                     <span className="swatch" style={{ background: r.code.color }} />
                     {showNumbers && <span className="code-number">{r.number}</span>}
-                    <span>{r.code.name}</span>
+                    <span className="row-name" {...asButton()}>
+                      {r.code.name}
+                    </span>
                   </th>
                   {columns.map((c, j) => {
                     const v = value(i, j);
@@ -185,10 +188,13 @@ export function MatrixView() {
                       <td
                         key={c.key}
                         className={v ? 'has' : ''}
-                        title={tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]])}
+                        title={tn("{1} × {2}: {0} Segment", "{1} × {2}: {0} Segmente", raw[i][j], [r.code.name, c.label])}
                         onClick={() => raw[i][j] && openCell(r.code.id, c.docIds)}
                       >
-                        <span className="cell">
+                        <span
+                          className="cell"
+                          {...(raw[i][j] ? { ...asButton(-1), 'aria-label': tn("{1} × {2}: {0} Segment", "{1} × {2}: {0} Segmente", raw[i][j], [r.code.name, c.label]) } : {})}
+                        >
                           <span className="square" style={{ width: size, height: size, background: withAlpha(r.code.color, 0.85) }} />
                           <span className="cell-num">{v ? fmt(v) : ''}</span>
                         </span>

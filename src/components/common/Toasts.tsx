@@ -1,5 +1,5 @@
 import { useStore, dismissToast, undo } from '../../store/store';
-import { CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle2, Info, AlertTriangle, Loader2, X } from 'lucide-react';
 import { t as tr } from '../../i18n';
 
 export function Toasts() {
@@ -10,7 +10,7 @@ export function Toasts() {
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.kind}`}>
-          {t.kind === 'success' ? <CheckCircle2 size={16} /> : t.kind === 'error' ? <AlertTriangle size={16} /> : <Info size={16} />}
+          {t.busy ? <Loader2 size={16} className="spin" /> : t.kind === 'success' ? <CheckCircle2 size={16} /> : t.kind === 'error' ? <AlertTriangle size={16} /> : <Info size={16} />}
           <span>{t.text}</span>
           {t.action && (
             <button
@@ -36,9 +36,11 @@ export function Toasts() {
               {tr("Rückgängig")}
             </button>
           )}
-          <button className="icon-btn small" onClick={() => dismissToast(t.id)} aria-label={tr("Schließen")}>
-            <X size={14} />
-          </button>
+          {!t.busy && (
+            <button className="icon-btn small" onClick={() => dismissToast(t.id)} aria-label={tr("Schließen")}>
+              <X size={14} />
+            </button>
+          )}
         </div>
       ))}
     </div>

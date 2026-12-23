@@ -214,6 +214,40 @@ function decodeEntities(s: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** Auszeichnungen in Untertiteln – ein „<“ im Text („a < b“) ist keine */
+const CUE_TAGS = /<\/?(?:[cbiuv]|ruby|rt|lang|font)(?:[\s.][^<>]*)?>|<[\d:.]+>/gi;
+const VOICE = /<v(?:\.[^\s>]*)?\s+([^>]+)>/gi;
+/** „Name: Text“ (SRT/Whisper mit Sprechererkennung), „[SPEAKER_00]: Text“ */
+const NAMED = /^\[?([\p{L}][\p{L}\d _.-]{0,30}?)\]?:\s+(.*)$/u;
+
+/** Beiträge eines Abschnitts: Sprechen zwei Personen darin, sind es zwei. */
+function cueParts(body: string[]): { speaker: string | null; text: string }[] {
+  const clean = (s: string) => decodeEntities(s.replace(CUE_TAGS, '')).replace(/\s+/g, ' ').trim();
+  const joined = body.join('\n');
+  const parts: { speaker: string | null; text: string }[] = [];
+  const voices = [...joined.matchAll(VOICE)];
+  if (voices.length) {
+    const lead = clean(joined.slice(0, voices[0].index));
+    if (lead) parts.push({ speaker: null, text: lead });
+    voices.forEach((v, k) => {
+      const text = clean(joined.slice(v.index! + v[0].length, voices[k + 1]?.index));
+      if (text) parts.push({ speaker: v[1].trim(), text });
+    });
+    return parts;
+  }
+  for (const line of body) {
+    const text = clean(line);
+    if (!text) continue;
+    const named = NAMED.exec(text);
+    const last = parts[parts.length - 1];
+    // Eine weitere Zeile „Name: …“ beginnt nur dann einen neuen Beitrag, wenn schon die erste so beginnt
+    if (named && (!last || last.speaker)) parts.push({ speaker: named[1].trim(), text: named[2] });
+    else if (last) last.text += ` ${text}`;
+    else parts.push({ speaker: null, text });
+  }
+  return parts;
+}
+
 /** WebVTT (Teams, Zoom, Whisper, noScribe) und SRT einlesen. */
 export function parseSubtitles(src: string): Cue[] {
   const lines = src.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
@@ -232,20 +266,7 @@ export function parseSubtitles(src: string): Cue[] {
     const body: string[] = [];
     while (i < lines.length && lines[i].trim() !== '' && !/-->/.test(lines[i])) body.push(lines[i++]);
     if (start === null || end === null) continue;
-    let text = body.join(' ');
-    let speaker: string | null = null;
-    const voice = /<v(?:\.[^\s>]*)?\s+([^>]+)>/.exec(text);
-    if (voice) speaker = voice[1].trim();
-    text = decodeEntities(text.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
-    if (!speaker) {
-      // „Name: Text“ (SRT/Whisper mit Sprechererkennung), „[SPEAKER_00]: Text“
-      const sm = /^\[?([\p{L}][\p{L}\d _.-]{0,30}?)\]?:\s+(.*)$/u.exec(text);
-      if (sm && !/^\d/.test(sm[1])) {
-        speaker = sm[1].trim();
-        text = sm[2];
-      }
-    }
-    if (text) cues.push({ start, end, speaker, text });
+    for (const part of cueParts(body)) cues.push({ start, end, ...part });
   }
   return cues;
 }

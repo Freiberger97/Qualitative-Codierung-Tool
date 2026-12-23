@@ -20,11 +20,12 @@ import { saveProject } from '../../io/persistence';
 import { createSampleProject } from '../../model/sample';
 import { getCoderIdentity } from '../../io/participant';
 import { CoderBadge, askMyName } from '../collab/CoderMenu';
-import { t as tr } from '../../i18n';
+import { t as tr, tn, decimal } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton } from '../keys';
 
 const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
-const kap = (v: number | null) => (v === null ? '–' : v.toFixed(2).replace('.', ','));
+const kap = (v: number | null) => (v === null ? '–' : decimal(v, 2));
 
 function KappaCell({ m }: { m: Measured }) {
   return (
@@ -133,7 +134,7 @@ export function AgreementView() {
       [tr('Intercoder-Übereinstimmung: {0} (A) und {1} (B); Mindestüberlappung {2} %; {3} Dokumente', [nameA, nameB, Math.round(minOverlap * 100), result.documentIds.length])],
       ['Nr', 'Kategorie', 'Segmente A übereinst.', 'Segmente A', 'Segmente B übereinst.', 'Segmente B', 'Segmente %', 'Absätze %', 'Absätze Kappa', 'Dokumente %', 'Dokumente Kappa'].map((h) => tr(h)),
     ];
-    const f = (v: number | null, digits = 3) => (v === null ? '' : v.toFixed(digits).replace('.', ','));
+    const f = (v: number | null, digits = 3) => (v === null ? '' : decimal(v, digits));
     for (const r of result.rows)
       out.push([
         numbers.get(r.codeId) ?? '',
@@ -161,7 +162,7 @@ export function AgreementView() {
           <Scale size={18} className="accent" />
           <div>
             <h2>{tr("Intercoder-Übereinstimmung")}</h2>
-            <span className="muted small">{result ? tr("{0} Dokument(e) ausgewertet", [result.documentIds.length]) : tr("Bitte zwei verschiedene Personen wählen")}</span>
+            <span className="muted small">{result ? tn("{0} Dokument ausgewertet", "{0} Dokumente ausgewertet", result.documentIds.length) : tr("Bitte zwei verschiedene Personen wählen")}</span>
           </div>
         </div>
         <div className="toolbar-group">
@@ -313,7 +314,10 @@ export function AgreementView() {
                       title={tr("Klicken: Abweichungen dieser Kategorie anzeigen")}
                     >
                       <th style={{ paddingLeft: 8 + (level === 'all' ? r.depth * 14 : 0) }}>
-                        <span className="swatch" style={{ background: c.color }} /> {showNumbers && <span className="code-number">{numbers.get(r.codeId)}</span>} {c.name}
+                        <span className="swatch" style={{ background: c.color }} /> {showNumbers && <span className="code-number">{numbers.get(r.codeId)}</span>}{' '}
+                        <span {...asButton()} aria-pressed={focusRow === r.codeId}>
+                          {c.name}
+                        </span>
                       </th>
                       <td className="num">
                         {r.segments.matchedA}/{r.segments.totalA}

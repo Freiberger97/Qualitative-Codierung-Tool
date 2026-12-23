@@ -20,7 +20,10 @@ function SpeakersBody({ close }: { close: () => void }) {
   const codeSpeaker = async (label: string, asNew: boolean) => {
     const ranges = speakerRanges(project, label);
     let codeId: string | null = null;
-    if (asNew) {
+    // Doppelklick oder zweiter Aufruf: denselben Code weiterverwenden statt einen gleichnamigen anzulegen
+    const existing = Object.values(useStore.getState().project!.codes).find((c) => !c.parentId && c.name === `Sprecher ${label}`);
+    if (asNew && existing) codeId = existing.id;
+    else if (asNew) {
       update(t("Code „Sprecher {0}“ angelegt", [label]), (p) => {
         codeId = addCode(p, { name: `Sprecher ${label}`, description: t("Alle Beiträge mit der Kennung „{0}:“ (automatisch codiert).", [label]) }).id;
       });
@@ -37,7 +40,7 @@ function SpeakersBody({ close }: { close: () => void }) {
   return (
     <>
       <ModalHeader title={t("Sprecher")} onClose={close} />
-      <div className="modal-body" style={{ width: 'min(720px, 92vw)' }}>
+      <div className="modal-body speakers">
         {speakers.length === 0 ? (
           <p className="muted">
             {t("Keine Sprecherkennungen gefunden. Erkannt werden Absätze, die mit einer Kennung und Doppelpunkt beginnen, z. B.")}{' '} <code>I:</code>,{' '}
@@ -49,6 +52,7 @@ function SpeakersBody({ close }: { close: () => void }) {
             <p className="small muted">
               {t("Beiträge der Interviewenden lassen sich in der Textsuche ausblenden und im Dokument abblenden. Die Rolle wird mit dem Projekt geteilt.")}
             </p>
+            <div className="table-scroll" tabIndex={0} aria-label={t("Sprecher")} role="group">
             <table className="speaker-table">
               <thead>
                 <tr>
@@ -87,6 +91,7 @@ function SpeakersBody({ close }: { close: () => void }) {
                 ))}
               </tbody>
             </table>
+            </div>
             <label className="check">
               <input type="checkbox" checked={dim} onChange={(e) => setGlobalPref('dimInterviewer', e.target.checked)} />
               <span>{t("Beiträge der Interviewenden im Dokument abblenden")}</span>

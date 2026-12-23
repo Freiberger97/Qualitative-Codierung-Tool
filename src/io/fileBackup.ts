@@ -100,11 +100,12 @@ async function guardedGet<T>(key: string, message: string): Promise<T | null> {
 
 export async function getLinkedFile(projectId: ID): Promise<LinkedFile | null> {
   if (!fileBackupSupported()) return null;
-  const handle = await guardedGet<FileHandle>(
+  const stored = await guardedGet<FileHandle>(
     projectId,
-    'Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen.',
+    t("Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen."),
   );
-  return handle ? { handle, name: handle.name } : null;
+  if (!stored) return null;
+  return { handle: stored, name: stored.name };
 }
 
 /** Fragt nach einem Speicherort und verknüpft ihn mit dem Projekt. Muss aus einem Klick heraus aufgerufen werden. */
@@ -158,7 +159,7 @@ export function folderAccessSupported(): boolean {
 
 /** Liest ein gespeichertes Handle – mit Schutz vor Absturzschleifen. */
 export async function getStoredHandle<T>(key: string): Promise<T | null> {
-  return guardedGet<T>(key, 'Die Verknüpfung zum gemeinsamen Ordner konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen.');
+  return guardedGet<T>(key, t("Die Verknüpfung zum gemeinsamen Ordner konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen."));
 }
 
 export async function storeHandle(key: string, handle: unknown): Promise<void> {

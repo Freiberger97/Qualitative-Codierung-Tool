@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
+
+/** Bibliotheken, die jede Ansicht braucht: eigenes Paket, das bei Updates der App im Zwischenspeicher bleibt */
+const VENDOR = /node_modules\/(?:react|react-dom|scheduler|use-sync-external-store|zustand|immer|idb-keyval|fflate|lucide-react|react-resizable-panels)\//;
 
 /**
  * Content-Security-Policy der ausgelieferten App: Skripte nur von hier und von Google (Anmeldung,
@@ -17,6 +21,7 @@ const CSP = [
 ].join('; ');
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     {
@@ -75,6 +80,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        manualChunks: (id) => (VENDOR.test(id) ? 'vendor' : id.endsWith('/i18n/en.json') ? 'en' : undefined),
         // .mjs (pdf.js-Worker) als .js ausliefern: ältere Webserver kennen den Dateityp sonst nicht
         // das Claude-SDK bildet ohnehin ein eigenes, nur bei Bedarf geladenes Paket – hier nur umbenannt,
         // damit es vom Offline-Vorhalten ausgenommen werden kann (manualChunks würde gemeinsame Hilfsfunktionen hineinziehen)
@@ -86,7 +92,7 @@ export default defineConfig({
     },
   },
   // sql.js und pdf.js werden erst bei Bedarf geladen; vorab bündeln vermeidet Neuladen im Dev-Server
-  optimizeDeps: { include: ['sql.js', 'pdfjs-dist/legacy/build/pdf.mjs'] },
+  optimizeDeps: { include: ['sql.js', 'pdfjs-dist/legacy/build/pdf.mjs', 'dingbat-to-unicode'] },
   test: {
     globals: true,
     environment: 'jsdom',

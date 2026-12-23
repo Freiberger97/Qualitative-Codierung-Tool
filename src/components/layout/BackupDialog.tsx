@@ -21,15 +21,17 @@ import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
 import { isFolderLinked } from '../../store/folderService';
 import { useDrive } from '../../store/driveService';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, locale, decimal, tn } from '../../i18n';
 
-const REASON: Record<BackupInfo['reason'], string> = {
-  auto: 'automatisch',
-  manual: 'manuell',
-  'before-restore': 'vor Wiederherstellung',
-  'before-sync': 'vor Synchronisation',
-  close: 'beim Verlassen',
-};
+const reasonLabel = (r: BackupInfo['reason']) =>
+  ({
+    auto: tr('automatisch'),
+    manual: tr('manuell'),
+    'before-restore': tr('vor Wiederherstellung'),
+    'before-sync': tr('vor Synchronisation'),
+    'before-import': tr('vor Import'),
+    close: tr('beim Verlassen'),
+  })[r];
 
 function fmtTime(t: number) {
   return new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
@@ -46,8 +48,8 @@ function dayLabel(t: number) {
 }
 
 function fmtBytes(n: number) {
-  if (n > 1e9) return tr("{0} GB", [(n / 1e9).toFixed(1)]);
-  if (n > 1e6) return tr("{0} MB", [(n / 1e6).toFixed(1)]);
+  if (n > 1e9) return tr("{0} GB", [decimal(n / 1e9, 1)]);
+  if (n > 1e6) return tr("{0} MB", [decimal(n / 1e6, 1)]);
   return tr("{0} kB", [Math.round(n / 1e3)]);
 }
 
@@ -99,6 +101,7 @@ function BackupBody({ close }: { close: () => void }) {
                 </select>{' '}
                 {tr("· letzte:")}{' '} {relativeTime(st.lastBackupAt)}
               </span>
+              {st.error && <span className="warn-text small">{tr("Letzter Versuch fehlgeschlagen:")}{' '} {st.error}</span>}
             </div>
             <button className="small" onClick={() => void backupNow()}>
               <Save size={14} /> {tr("Jetzt sichern")}
@@ -114,7 +117,9 @@ function BackupBody({ close }: { close: () => void }) {
                 </span>
               )}
               {st.fileStatus === 'none' && (
-                <span className="muted small">{tr("Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.")}</span>
+                <span className="muted small">
+                  {tr("Eine .qcproj-Datei z. B. im Dokumente-Ordner, die automatisch aktualisiert wird.")}
+                </span>
               )}
               {st.fileStatus === 'ok' && (
                 <span className="muted small">
@@ -124,7 +129,12 @@ function BackupBody({ close }: { close: () => void }) {
               {st.fileStatus === 'needs-permission' && (
                 <span className="warn-text small">„{st.fileName}{tr("“ – Schreibzugriff muss nach dem Browser-Neustart bestätigt werden.")}</span>
               )}
-              {st.fileStatus === 'error' && <span className="warn-text small">{tr("Fehler beim Schreiben:")}{' '} {st.fileError}</span>}
+              {st.fileStatus === 'error' && (
+                <span className="warn-text small">
+                  {tr("Fehler beim Schreiben:")}{' '} {st.fileError} {tr("Es wird weiter versucht.")}
+                </span>
+              )}
+              {st.fileStatus !== 'error' && st.fileError && <span className="warn-text small">{st.fileError}</span>}
             </div>
             {st.fileStatus === 'none' && (
               <button className="small primary" onClick={() => void linkBackupFile()}>
@@ -163,7 +173,7 @@ function BackupBody({ close }: { close: () => void }) {
                   <div className="backup-item">
                     <span className="backup-time">{fmtTime(b.time)}</span>
                     <span className="muted small backup-meta">
-                      {REASON[b.reason]} · {b.documents} {tr("Dok. ·")}{' '} {b.codes} {tr("Codes ·")}{' '} {b.segments} {tr("Segmente")}
+                      {reasonLabel(b.reason)} · {tr("{0} Dok.", [b.documents])} · {tn("{0} Code", "{0} Codes", b.codes)} · {tn("{0} Segment", "{0} Segmente", b.segments)}
                     </span>
                     <span className="backup-actions">
                       <button

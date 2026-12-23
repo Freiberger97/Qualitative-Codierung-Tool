@@ -55,6 +55,10 @@ export function t(de: string, vars?: readonly unknown[]): string {
 /** Gebietsschema für Datum und Zahlen */
 export const locale = () => (lang === 'de' ? 'de-DE' : 'en-GB');
 
+/** Zahl mit fester Zahl von Nachkommastellen in der Schreibweise der Sprache („0,49“ / “0.49”), ohne Tausendertrennung */
+export const decimal = (v: number, digits: number) =>
+  v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+
 /** Einzahl/Mehrzahl: `tn('{0} Code angelegt', '{0} Codes angelegt', n)` – n ist zugleich {0}. */
 export function tn(one: string, other: string, n: number, more: readonly unknown[] = []): string {
   return t(n === 1 ? one : other, [n, ...more]);

@@ -32,7 +32,7 @@ test('Content-Security-Policy: Importe, PDF-Ansicht und Ansichten funktionieren'
   await page.locator('.modal button.primary').click();
   await expect.poll(() => codeTree(page)).toEqual(['1:Arbeit', '2:Zeit', '2:Ort', '1:Belastung', '2:psychisch', '1:Kontakt']);
 
-  // DOCX (mammoth), RTF und PDF (pdf.js mit Worker)
+  // DOCX, RTF und PDF (pdf.js mit Worker)
   const [docs] = await Promise.all([page.waitForEvent('filechooser'), page.getByTitle(/^Dokumente importieren/).click()]);
   await docs.setFiles([fixture('interview_d.docx'), fixture('interview_e.rtf'), fixture('interview_f.pdf')]);
   await expect(page.locator('.doc-row', { hasText: 'interview_d' })).toBeVisible({ timeout: 20_000 });

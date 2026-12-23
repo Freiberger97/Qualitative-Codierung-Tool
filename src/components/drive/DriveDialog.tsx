@@ -40,7 +40,7 @@ import { DriveError, type DriveFileMeta, type DrivePermission } from '../../io/g
 import { copyToClipboard } from '../../io/download';
 import { relativeTime } from '../layout/BackupDialog';
 import { isFolderLinked, unlinkFolder } from '../../store/folderService';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, tn, locale } from '../../i18n';
 
 /* ------------------------------------------------------------------ */
 /* Einrichtung                                                         */
@@ -69,16 +69,22 @@ function SetupForm({ onDone }: { onDone: () => void }) {
         </li>
         <li>{tr("Für das Öffnen geteilter Projekte zusätzlich einen API-Schlüssel anlegen und die Projektnummer notieren.")}</li>
       </ol>
-      <label className="field-label">{tr("OAuth-Client-ID *")}</label>
-      <input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="123456789-abc.apps.googleusercontent.com" />
+      <label className="field-label" htmlFor="drive-client">
+        {tr("OAuth-Client-ID *")}
+      </label>
+      <input id="drive-client" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="123456789-abc.apps.googleusercontent.com" />
       <div className="two-cols">
         <div>
-          <label className="field-label">{tr("API-Schlüssel (für Dateiauswahl)")}</label>
-          <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={tr("AIza…")} />
+          <label className="field-label" htmlFor="drive-key">
+            {tr("API-Schlüssel (für Dateiauswahl)")}
+          </label>
+          <input id="drive-key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={tr("AIza…")} />
         </div>
         <div>
-          <label className="field-label">{tr("Projektnummer (App-ID)")}</label>
-          <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="123456789" />
+          <label className="field-label" htmlFor="drive-app">
+            {tr("Projektnummer (App-ID)")}
+          </label>
+          <input id="drive-app" value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="123456789" />
         </div>
       </div>
       <p className="muted small">
@@ -86,6 +92,7 @@ function SetupForm({ onDone }: { onDone: () => void }) {
         <code>{tr("VITE_GOOGLE_API_KEY")}</code> {tr("und")}{' '} <code>{tr("VITE_GOOGLE_APP_ID")}</code> {tr("vorgeben.")}
       </p>
       <div className="row-end">
+        {googleConfigured() && <button onClick={onDone}>{tr("Zurück")}</button>}
         <button
           className="primary"
           disabled={!valid}
@@ -195,7 +202,7 @@ function SharePanel() {
           <UserPlus size={14} /> {tr("Einladen")}
         </button>
       </div>
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Nachricht (optional)")} className="share-note" />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Nachricht (optional)")} aria-label={tr("Nachricht (optional)")} className="share-note" />
       <p className="muted small">
         {tr("Eingeladene Personen erhalten eine E-Mail von Google mit einem Link zu QualiCode. Beim ersten Öffnen bestätigen sie die Datei in der Google-Dateiauswahl.")}
       </p>
@@ -324,6 +331,10 @@ function DriveBody({ close }: { close: () => void }) {
                     <Eye size={13} /> {tr("Sie haben nur Lesezugriff. Änderungen anderer werden übernommen, eigene Änderungen bleiben lokal.")}
                   </p>
                 )}
+                {st.status === 'offline' && <p className="hint">{tr("Offline – Synchronisation folgt, sobald wieder eine Verbindung besteht")}</p>}
+                {st.status === 'locked' && (
+                  <p className="hint warn">{tr("Die Datei in Google Drive ist verschlüsselt. „Jetzt synchronisieren“ fragt nach dem Passwort.")}</p>
+                )}
                 {st.error && <p className="hint warn">{st.error}</p>}
                 <div className="row-gap left">
                   <button className="small primary" disabled={st.status === 'syncing'} onClick={() => void syncNow(true)}>
@@ -346,7 +357,7 @@ function DriveBody({ close }: { close: () => void }) {
                 {st.lastConflicts.length > 0 && (
                   <details className="conflicts">
                     <summary>
-                      <AlertTriangle size={13} /> {st.lastConflicts.length} {tr("Konflikt(e) bei der letzten Zusammenführung")}
+                      <AlertTriangle size={13} /> {tn("{0} Konflikt bei der letzten Zusammenführung", "{0} Konflikte bei der letzten Zusammenführung", st.lastConflicts.length)}
                     </summary>
                     <ul>
                       {st.lastConflicts.map((c, i) => (
@@ -406,7 +417,14 @@ export function OpenFromDrive({ onOpened }: { onOpened: () => void }) {
           className="small"
           disabled={busy}
           onClick={async () => {
-            setFiles(await listDriveProjects());
+            setBusy(true);
+            try {
+              setFiles(await listDriveProjects());
+            } catch (e) {
+              toast(tr("Die Projekte konnten nicht geladen werden: {0}", [(e as Error).message]), 'error', { ms: 6000 });
+            } finally {
+              setBusy(false);
+            }
           }}
         >
           <Cloud size={14} /> {signedIn ? tr("Meine QualiCode-Projekte anzeigen") : tr("Anmelden und Projekte anzeigen")}

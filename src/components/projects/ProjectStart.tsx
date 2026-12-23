@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { Cloud, FolderSync, FolderOpen, Plus, Sparkles, Trash2, FileText, Tags, Highlighter, ShieldCheck, Network, ListTree, Download, Languages } from 'lucide-react';
 import { switchLanguage } from '../../store/exportActions';
 import { installApp, useCanInstall } from '../../pwa';
-import type { ProjectMeta } from '../../model/types';
-import { listProjects, loadProject, saveProject } from '../../io/persistence';
+import type { Project, ProjectMeta } from '../../model/types';
+import { listProjects, saveProject } from '../../io/persistence';
 import { openProject, toast } from '../../store/store';
 import { createEmptyProject } from '../../model/projectOps';
 import { createSampleProject } from '../../model/sample';
 import { confirmDialog, promptDialog } from '../common/modal';
 import { importProjectInteractive } from './importProject';
 import { showDriveDialog } from '../drive/DriveDialog';
+import { openStoredProject } from './openStored';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { purgeProject } from '../../store/purgeProject';
 import { openElsewhere } from '../../io/projectLock';
-import { t, locale, getLang } from '../../i18n';
+import { t, locale, getLang, tn } from '../../i18n';
 
 function formatDate(iso: string) {
   try {
@@ -26,29 +27,44 @@ function formatDate(iso: string) {
 export function ProjectStart() {
   const [projects, setProjects] = useState<ProjectMeta[] | null>(null);
 
-  const refresh = () => listProjects().then(setProjects).catch(() => setProjects([]));
+  const [failed, setFailed] = useState(false);
+
+  const refresh = () =>
+    listProjects().then(
+      (list) => {
+        setFailed(false);
+        setProjects(list);
+      },
+      (e) => {
+        console.error(e);
+        setFailed(true);
+        setProjects([]);
+      },
+    );
   useEffect(() => {
     void refresh();
   }, []);
 
   const createNew = async () => {
-    const name = await promptDialog({ title: t("Neues Projekt"), label: t("Projektname"), initial: 'Neues Projekt', confirmLabel: t("Anlegen") });
+    const name = await promptDialog({ title: t("Neues Projekt"), label: t("Projektname"), initial: t('Neues Projekt'), confirmLabel: t("Anlegen") });
     if (!name?.trim()) return;
-    const p = createEmptyProject(name.trim());
-    await saveProject(p);
+    await start(createEmptyProject(name.trim()));
+  };
+
+  /** Neues Projekt öffnen; lässt es sich nicht speichern, wird das gesagt, statt dass nichts passiert */
+  const start = async (p: Project) => {
+    try {
+      await saveProject(p);
+    } catch (e) {
+      console.error(e);
+      toast(t("Das Projekt konnte nicht gespeichert werden: {0}", [(e as Error).message]), 'error', { ms: 10000 });
+      return;
+    }
     openProject(p);
   };
 
   const openSample = async () => {
-    const p = createSampleProject();
-    await saveProject(p);
-    openProject(p);
-  };
-
-  const open = async (id: string) => {
-    const p = await loadProject(id);
-    if (p) openProject(p);
-    else toast(t("Projekt konnte nicht geladen werden."), 'error');
+    await start(createSampleProject());
   };
 
   const importFile = () => importProjectInteractive();
@@ -66,7 +82,12 @@ export function ProjectStart() {
       toast(t("„{0}“ ist in einem anderen Tab geöffnet. Bitte dort schließen und dann löschen.", [m.name]), 'error', { ms: 7000 });
       return;
     }
-    await purgeProject(m.id);
+    try {
+      await purgeProject(m.id);
+    } catch (e) {
+      console.error(e);
+      toast(t("„{0}“ konnte nicht vollständig gelöscht werden: {1}", [m.name, (e as Error).message]), 'error', { ms: 10000 });
+    }
     void refresh();
   };
 
@@ -123,16 +144,24 @@ export function ProjectStart() {
           <h2>{t("Gespeicherte Projekte")}</h2>
           {projects === null ? (
             <p className="muted">{t("Lade …")}</p>
+          ) : failed ? (
+            <div className="hint warn" role="alert">
+              <strong>{t("Der Browserspeicher ist nicht verfügbar.")}</strong>{' '}
+              {t("Gespeicherte Projekte lassen sich nicht anzeigen und neue nicht speichern. Häufige Ursachen: privates Fenster, blockierte Website-Daten oder ein voller Datenträger.")}{' '}
+              <button className="small" onClick={() => void refresh()}>
+                {t("Erneut versuchen")}
+              </button>
+            </div>
           ) : projects.length === 0 ? (
             <p className="muted">{t("Noch keine Projekte. Legen Sie ein neues Projekt an oder öffnen Sie das Beispielprojekt.")}</p>
           ) : (
             <ul>
               {projects.map((m) => (
                 <li key={m.id}>
-                  <button className="project-row" onClick={() => open(m.id)}>
+                  <button className="project-row" onClick={() => void openStoredProject(m.id)}>
                     <strong>{m.name}</strong>
                     <span className="muted">
-                      {m.documentCount} {t("Dokumente ·")}{' '} {m.codeCount} {t("Codes ·")}{' '} {m.segmentCount} {t("Segmente ·")}{' '} {formatDate(m.updatedAt)}
+                      {tn("{0} Dokument", "{0} Dokumente", m.documentCount)} · {tn("{0} Code", "{0} Codes", m.codeCount)} · {tn("{0} Segment", "{0} Segmente", m.segmentCount)} · {formatDate(m.updatedAt)}
                     </span>
                   </button>
                   <button className="icon-btn" title={t("Projekt löschen")} aria-label={t("Projekt löschen")} onClick={() => remove(m)}>
@@ -188,6 +217,7 @@ export function ProjectStart() {
             </div>
           </div>
         </section>
+        <p className="muted small start-version">QualiCode {__APP_VERSION__}</p>
       </div>
     </div>
   );

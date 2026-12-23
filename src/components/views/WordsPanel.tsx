@@ -8,7 +8,7 @@ import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, exportName } from '../../io/download';
 import { PALETTE } from '../../model/colors';
-import { t, locale } from '../../i18n';
+import { t, tn, locale, decimal } from '../../i18n';
 
 interface Prefs {
   groupId: ID | '';
@@ -24,7 +24,11 @@ const DEFAULTS: Prefs = { groupId: '', codeId: '', skipInterviewer: true, stopwo
 /** Worthäufigkeiten (mit Stoppwörtern, Filtern und Wortwolke); Klick auf ein Wort startet die Textsuche. */
 export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
   const project = useProject();
-  const [prefs, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'words', DEFAULTS) }));
+  const [stored, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'words', DEFAULTS) }));
+  // gelöschte Codes und Gruppen gelten nicht mehr als Auswahl
+  const codeId = project.codes[stored.codeId] ? stored.codeId : '';
+  const groupId = project.documentGroups[stored.groupId] ? stored.groupId : '';
+  const prefs = useMemo<Prefs>(() => ({ ...stored, codeId, groupId }), [stored, codeId, groupId]);
   const setPrefs = (patch: Partial<Prefs>) => {
     const next = { ...prefs, ...patch };
     setPrefsState(next);
@@ -119,7 +123,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
                 key={w.word}
                 className="cloud-word"
                 style={{ fontSize: `${12 + 30 * Math.sqrt(w.count / max)}px`, color: PALETTE[i % PALETTE.length] }}
-                title={t("{0}× in {1} Dokument(en)", [w.count, w.documents])}
+                title={tn("{1}× in {0} Dokument", "{1}× in {0} Dokumenten", w.documents, [w.count])}
                 onClick={() => onSearch(w.word)}
               >
                 {w.word}
@@ -148,7 +152,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
                     </button>
                   </td>
                   <td className="num">{w.count}</td>
-                  <td className="num muted">{((w.count / total) * 1000).toFixed(1)}</td>
+                  <td className="num muted">{decimal((w.count / total) * 1000, 1)}</td>
                   <td className="num">{w.documents}</td>
                   <td className="bar-cell">
                     <span className="bar" style={{ width: `${(w.count / max) * 100}%` }} />

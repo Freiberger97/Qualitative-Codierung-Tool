@@ -6,6 +6,7 @@ import { parseCsv, toCsv } from '../../model/csv';
 import { planPaste, planVariableImport, variablesRows } from '../../model/variables';
 import { useStore, openDocument, toast } from '../../store/store';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { downloadText, exportName, pickFiles } from '../../io/download';
 import { decodeText } from '../../io/importDocs';
 import { openModal, ModalHeader, confirmDialog, promptDialog } from '../common/modal';
@@ -25,7 +26,7 @@ async function importCsv() {
   if (!file) return;
   const project = useStore.getState().project!;
   const plan = planVariableImport(project, parseCsv(decodeText(await file.arrayBuffer())));
-  if (!plan.matchedDocuments) {
+  if (!plan.matchedDocuments && !plan.ambiguous.length) {
     toast(t("Kein Dokument der Datei passt zu einem Dokument im Projekt. Die erste Spalte muss die Dokumentnamen enthalten, die erste Zeile die Namen der Variablen."), 'error', { ms: 9000 });
     return;
   }
@@ -40,6 +41,11 @@ async function importCsv() {
         {plan.unmatched.length > 0 && (
           <p className="small form-error">
             {t("Nicht gefunden ({0}): {1}", [plan.unmatched.length, plan.unmatched.slice(0, 8).join(', ') + (plan.unmatched.length > 8 ? ' …' : '')])}
+          </p>
+        )}
+        {plan.ambiguous.length > 0 && (
+          <p className="small form-error">
+            {t("Nicht eindeutig, weil mehrere Dokumente so heißen: {0}", [plan.ambiguous.slice(0, 8).join(', ') + (plan.ambiguous.length > 8 ? ' …' : '')])}
           </p>
         )}
         <p className="small muted">{t("Leere Zellen der Datei lassen vorhandene Werte unverändert. Der Import lässt sich rückgängig machen.")}</p>
@@ -62,6 +68,7 @@ function Cell({ doc, name, row, col, listId }: { doc: QDocument; name: string; r
   const [local, setLocal] = useState(value);
   useEffect(() => setLocal(value), [value]);
   const commit = () => local.trim() !== value && A.setDocumentVariable(doc.id, name, local.trim());
+  usePendingInput(commit);
   const move = (el: HTMLElement, dr: number) => {
     const next = el.closest('table')?.querySelector<HTMLInputElement>(`input[data-row="${row + dr}"][data-col="${col}"]`);
     if (next) {

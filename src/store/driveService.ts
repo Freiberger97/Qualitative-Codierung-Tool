@@ -5,7 +5,7 @@ import { sameTombstones } from '../model/tombstones';
 import { useStore, toast, openProject } from './store';
 import { adoptSynced } from './syncApply';
 import { runBackup } from './backupService';
-import { saveProject, listProjects } from '../io/persistence';
+import { loadProject, saveProject, listProjects } from '../io/persistence';
 import { RestDrive, DriveError, type DriveUser, type DrivePermission, type ShareRole } from '../io/google/drive';
 import { AuthRequiredError, currentToken, signIn, signOut as gSignOut, resetAuthClient } from '../io/google/auth';
 import { googleConfigured, getGoogleConfig, appUrl } from '../io/google/config';
@@ -289,7 +289,6 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
     const local = (await listProjects()).find((m) => m.id === remoteId);
     const existingLink = local ? await getLink(remoteId) : undefined;
     if (local && existingLink?.fileId === fileId) {
-      const { loadProject } = await import('../io/persistence');
       const p = await loadProject(remoteId);
       if (p) {
         openProject(p);
@@ -316,7 +315,7 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
     await setBase(project.id, project);
     openProject(project);
     await syncNow(true);
-    toast(t("„{0}“ aus Google Drive geöffnet{1}", [project.name, link.canEdit ? '' : ' (nur Lesezugriff)']), 'success');
+    toast(link.canEdit ? t("„{0}“ aus Google Drive geöffnet", [project.name]) : t("„{0}“ aus Google Drive geöffnet (nur Lesezugriff)", [project.name]), 'success');
     return true;
   } catch (e) {
     if (e instanceof DriveError && (e.status === 404 || e.status === 403)) throw e;
@@ -325,8 +324,9 @@ export async function openFromDrive(fileId: string): Promise<boolean> {
   }
 }
 
+/** null: nicht angemeldet (der Grund wurde bereits gemeldet) */
 export async function listDriveProjects() {
-  if (!(await ensureSignedIn())) return [];
+  if (!(await ensureSignedIn())) return null;
   return new RestDrive(true).listProjects();
 }
 

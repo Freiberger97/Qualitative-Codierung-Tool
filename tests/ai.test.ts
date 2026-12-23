@@ -194,6 +194,36 @@ describe('KI: OpenAI-kompatibler Dienst (Ollama, Hochschul-Dienst)', () => {
     }) as typeof fetch;
     await expect(aiJson(settings, { system: 'S', user: 'U', schema: SCHEMA }, failing)).rejects.toMatchObject({ kind: 'network' });
   });
+
+  it('Modelle, die max_tokens und temperature ablehnen: zweiter Versuch ohne diese Angaben', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const picky = (async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      bodies.push(body);
+      if ('max_tokens' in body)
+        return new Response(JSON.stringify({ error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead." } }), { status: 400 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"summary":"Ok"}' }, finish_reason: 'stop' }] }), { status: 200 });
+    }) as typeof fetch;
+    await expect(aiJson<{ summary: string }>(settings, { system: 'S', user: 'U', schema: SCHEMA }, picky)).resolves.toEqual({ summary: 'Ok' });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({ max_completion_tokens: 4000 });
+    expect(bodies[1]).not.toHaveProperty('temperature');
+  });
+
+  it('andere Fehler werden nicht wiederholt', async () => {
+    let calls = 0;
+    const broken = (async () => {
+      calls++;
+      return new Response('{"error":{"message":"model not loaded"}}', { status: 400 });
+    }) as typeof fetch;
+    await expect(aiJson(settings, { system: 'S', user: 'U', schema: SCHEMA }, broken)).rejects.toThrow(/model not loaded/);
+    expect(calls).toBe(1);
+  });
+
+  it('eine Webseite statt eines Dienstes ergibt einen Hinweis auf die Adresse', async () => {
+    const page = (async () => new Response('<!doctype html><title>Portal</title>', { status: 200 })) as typeof fetch;
+    await expect(aiJson(settings, { system: 'S', user: 'U', schema: SCHEMA }, page)).rejects.toMatchObject({ kind: 'format', message: expect.stringContaining('/v1') });
+  });
 });
 
 describe('KI: unabhängiges Codieren', () => {

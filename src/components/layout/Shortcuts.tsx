@@ -61,6 +61,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       [t("{0}K", [MOD]), t("Schnellzugriff: Dokument, Code, Ansicht oder Befehl suchen")],
       [t("{0}Z", [MOD]), t("Rückgängig")],
       [isMac ? '⌘⇧Z' : t("Strg+Y / Strg+Umschalt+Z"), t("Wiederholen")],
+      [t("Pfeiltasten (in Matrix, Überschneidungen und Themen)"), t("Zur nächsten Zelle; Enter öffnet sie")],
     ],
   },
 ];
@@ -69,7 +70,7 @@ export function showShortcuts() {
   void openModal<void>((close) => (
     <>
       <ModalHeader title={t("Tastenkürzel")} onClose={() => close(null)} />
-      <div className="modal-body shortcuts">
+      <div className="modal-body shortcuts" tabIndex={0}>
         {GROUPS.map((g) => (
           <section key={g.title}>
             <h3>{g.title}</h3>

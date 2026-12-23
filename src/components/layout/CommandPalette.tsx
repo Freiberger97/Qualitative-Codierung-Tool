@@ -11,6 +11,7 @@ import { searchPalette, type PaletteEntry } from '../../model/palette';
 import { openModal } from '../common/modal';
 import { importDocumentsInteractive, newDocumentFromText } from '../documents/DocumentPanel';
 import { openOutlineImport } from '../codes/OutlineImport';
+import { VIEWS, projectMenuItems } from './TopBar'; // Importkreis: nur innerhalb von Funktionen verwenden
 import { t } from '../../i18n';
 
 /**
@@ -91,11 +92,8 @@ function buildEntries(views: ViewDef[], menu: MenuItem[]): PaletteEntry<Cmd>[] {
 
 export function openCommandPalette() {
   if (!useStore.getState().project || document.querySelector('.palette, .modal-backdrop')) return;
-  // Ansichten und Projektmenü erst jetzt laden (vermeidet einen Importkreis mit der Kopfleiste)
-  void import('./TopBar').then(({ VIEWS, projectMenuItems }) => {
-    const entries = buildEntries(VIEWS, projectMenuItems());
-    void openModal<void>((close) => <Palette entries={entries} close={() => close(null)} />);
-  });
+  const entries = buildEntries(VIEWS, projectMenuItems());
+  void openModal<void>((close) => <Palette entries={entries} close={() => close(null)} />);
 }
 
 function Palette({ entries, close }: { entries: PaletteEntry<Cmd>[]; close: () => void }) {

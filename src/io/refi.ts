@@ -7,7 +7,7 @@ import { nowIso, uid } from '../model/ids';
 import { segmentAdder } from '../model/segments';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 import { ensureCoder } from '../model/coders';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 /**
  * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
@@ -17,7 +17,7 @@ import { t as tr } from '../i18n';
  * Positionen werden in Unicode-Codepoints angegeben (nicht UTF-16).
  */
 
-const ORIGIN = 'QualiCode 0.1';
+const ORIGIN = `QualiCode ${__APP_VERSION__}`;
 
 /** Text → Bytes; als Uint8Array dieses Realms (wichtig für fflate-Typprüfungen). */
 const u8 = (s: string) => new Uint8Array(strToU8(s));
@@ -31,7 +31,9 @@ function esc(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     // in XML 1.0 unzulässige Steuerzeichen entfernen
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    // ebenso einzelne Hälften von Zeichenpaaren (z. B. ein beim Kürzen zerschnittenes Emoji)
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 }
 
 const GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -45,27 +47,28 @@ function guidMapper() {
   };
 }
 
-/** UTF-16-Index → Codepoint-Index */
-export function utf16ToCodePoint(text: string, index: number): number {
-  let cp = 0;
-  for (let i = 0; i < index && i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) i++;
-    cp++;
+/**
+ * Umrechnung für viele Positionen desselben Textes. Ohne Zeichen außerhalb der Grundebene (Emojis)
+ * sind beide Zählweisen gleich; sonst wird einmal gezählt statt für jede Position von vorn.
+ */
+export function codePointIndex(text: string) {
+  if (!/[\ud800-\udbff]/.test(text)) return { toCodePoint: (i: number) => Math.min(i, text.length), toUtf16: (i: number) => Math.min(i, text.length) };
+  const toCp = new Int32Array(text.length + 1);
+  const toU16: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const len = text.codePointAt(i)! > 0xffff ? 2 : 1;
+    toCp[i] = toU16.length;
+    // mitten im Zeichenpaar: wie bisher hinter das Zeichen
+    if (len === 2) toCp[i + 1] = toU16.length + 1;
+    toU16.push(i);
+    i += len;
   }
-  return cp;
-}
-
-/** Codepoint-Index → UTF-16-Index */
-export function codePointToUtf16(text: string, cpIndex: number): number {
-  let cp = 0;
-  let i = 0;
-  while (i < text.length && cp < cpIndex) {
-    const c = text.charCodeAt(i);
-    i += c >= 0xd800 && c <= 0xdbff ? 2 : 1;
-    cp++;
-  }
-  return i;
+  toCp[text.length] = toU16.length;
+  toU16.push(text.length);
+  return {
+    toCodePoint: (i: number) => toCp[Math.min(i, text.length)],
+    toUtf16: (i: number) => toU16[Math.min(i, toU16.length - 1)],
+  };
 }
 
 function codesXml(project: Project, guid: (id: string) => string, indent: string, withNotes = false): string {
@@ -75,7 +78,8 @@ function codesXml(project: Project, guid: (id: string) => string, indent: string
         const desc = composeCodeDescription(c);
         const kids = walk(c.id, ind + '  ');
         const note = withNotes && c.memo.trim() ? `${ind}  <NoteRef targetGUID="${guid(`memo:${c.id}`)}"/>\n` : '';
-        const inner = (desc ? `${ind}  <Description>${esc(desc)}</Description>\n` : '') + kids + note;
+        // Reihenfolge laut Schema: Description, NoteRef, Code
+        const inner = (desc ? `${ind}  <Description>${esc(desc)}</Description>\n` : '') + note + kids;
         const attrs = `guid="${guid(c.id)}" name="${esc(c.name)}" isCodable="true" color="${normalizeHex(c.color).toUpperCase()}"`;
         return inner ? `${ind}<Code ${attrs}>\n${inner}${ind}</Code>\n` : `${ind}<Code ${attrs}/>\n`;
       })
@@ -111,10 +115,11 @@ export function exportQdpx(project: Project): Uint8Array {
     const segs = Object.values(project.segments)
       .filter((s) => s.documentId === d.id && project.codes[s.codeId])
       .sort((a, b) => a.start - b.start);
+    const pos = codePointIndex(d.text);
     const sel = segs
       .map((s) => {
-        const start = utf16ToCodePoint(d.text, s.start);
-        const end = utf16ToCodePoint(d.text, s.end);
+        const start = pos.toCodePoint(s.start);
+        const end = pos.toCodePoint(s.end);
         const name = esc(d.text.slice(s.start, Math.min(s.end, s.start + 60)).replace(/\s+/g, ' '));
         const desc = s.comment.trim() ? `        <Description>${esc(s.comment.trim())}</Description>\n` : '';
         return (
@@ -138,9 +143,10 @@ export function exportQdpx(project: Project): Uint8Array {
     if (d.memo.trim()) notes.push(noteXml(guid(`memo:${d.id}`), `Memo: ${d.name}`, d.memo, userGuid, now));
     sources.push(
       `    <TextSource guid="${g}" name="${esc(d.name)}" plainTextPath="internal://${g}.txt" creatingUser="${userGuid}" creationDateTime="${d.createdAt || now}">\n` +
+        // Reihenfolge laut Schema: PlainTextSelection, NoteRef, VariableValue
         sel +
-        varValues +
         noteRef +
+        varValues +
         `    </TextSource>\n`,
     );
   }
@@ -172,7 +178,7 @@ export function exportQdpx(project: Project): Uint8Array {
     `  <Users>\n    <User guid="${userGuid}" name="${esc(project.author || 'QualiCode')}"/>\n` +
     coderList.map((c) => `    <User guid="${guid(`coder:${c.id}`)}" name="${esc(c.name)}"/>\n`).join('') +
     `  </Users>\n` +
-    `  <CodeBook>\n    <Codes>\n${codesXml(project, guid, '      ', true)}    </Codes>\n  </CodeBook>\n` +
+    (Object.keys(project.codes).length ? `  <CodeBook>\n    <Codes>\n${codesXml(project, guid, '      ', true)}    </Codes>\n  </CodeBook>\n` : '') +
     variables +
     (sources.length ? `  <Sources>\n${sources.join('')}  </Sources>\n` : '') +
     (notes.length ? `  <Notes>\n${notes.join('')}  </Notes>\n` : '') +
@@ -284,13 +290,32 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const root = doc.documentElement;
   if (root.localName !== 'Project') throw new Error(tr("Unbekanntes Format (kein <Project>)."));
   const warnings: string[] = [];
-  const project = createEmptyProject(root.getAttribute('name') || 'Importiertes Projekt');
+  const project = createEmptyProject(root.getAttribute('name') || tr('Importiertes Projekt'));
 
+  const fileByPath = (path: string): Uint8Array | undefined => {
+    const rel = path.replace(/^internal:\/\//, '');
+    const candidates = [rel, `sources/${rel}`, `Sources/${rel}`];
+    for (const c of candidates) if (files[c]) return files[c];
+    const lower = rel.toLowerCase();
+    const key = Object.keys(files).find((k) => k.toLowerCase().endsWith(lower));
+    return key ? files[key] : undefined;
+  };
+
+  // Notizen: Text direkt in der Datei oder – wie bei den Quellen – als eigene Textdatei
   const notes = new Map<string, string>();
   const notesEl = child(root, 'Notes');
-  if (notesEl)
-    for (const n of children(notesEl, 'Note'))
-      notes.set(n.getAttribute('guid') ?? '', textOf(child(n, 'PlainTextContent')) || textOf(child(n, 'Description')));
+  let emptyNotes = 0;
+  for (const n of notesEl ? children(notesEl, 'Note') : []) {
+    const path = n.getAttribute('plainTextPath');
+    const file = path ? fileByPath(path) : undefined;
+    const content = textOf(child(n, 'PlainTextContent')) || (file ? strFromU8(file).replace(/^\uFEFF/, '').trim() : '') || textOf(child(n, 'Description'));
+    if (!content) emptyNotes++;
+    notes.set(n.getAttribute('guid') ?? '', content);
+  }
+  const notesOf = (el: Element) =>
+    children(el, 'NoteRef')
+      .map((n) => notes.get(n.getAttribute('targetGUID') ?? '') ?? '')
+      .filter(Boolean);
 
   const codeMap = readCodes(project, child(child(root, 'CodeBook') ?? root, 'Codes'), notes);
 
@@ -299,7 +324,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const usersEl = child(root, 'Users');
   if (usersEl) for (const u of children(usersEl, 'User')) users.set(u.getAttribute('guid') ?? '', u.getAttribute('name') ?? '');
   // eigene Dateien: Codierungen ohne Person tragen den Standardbenutzer des Projekts – beim Einlesen wieder „ohne Zuordnung“
-  const unassignedUser = root.getAttribute('origin') === ORIGIN ? root.getAttribute('creatingUserGUID') : null;
+  const unassignedUser = root.getAttribute('origin')?.startsWith('QualiCode ') ? root.getAttribute('creatingUserGUID') : null;
   const coderFor = (userGuid: string | null): string | undefined => {
     if (!userGuid || userGuid === unassignedUser) return undefined;
     const id = GUID_RE.test(userGuid) ? userGuid : uid();
@@ -316,18 +341,10 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       if (!project.variableNames.includes(name)) project.variableNames.push(name);
     }
 
-  const fileByPath = (path: string): Uint8Array | undefined => {
-    const rel = path.replace(/^internal:\/\//, '');
-    const candidates = [rel, `sources/${rel}`, `Sources/${rel}`];
-    for (const c of candidates) if (files[c]) return files[c];
-    const lower = rel.toLowerCase();
-    const key = Object.keys(files).find((k) => k.toLowerCase().endsWith(lower));
-    return key ? files[key] : undefined;
-  };
-
   const docByGuid = new Map<string, ID>();
   const sourcesEl = child(root, 'Sources');
   let skipped = 0;
+  let wholeDocument = 0;
   if (sourcesEl) {
     const add = segmentAdder(project.segments);
     for (const src of Array.from(sourcesEl.children)) {
@@ -349,14 +366,10 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       }
       // Positionen beziehen sich auf den Originaltext → Zeilenumbrüche erst nach Umrechnung normalisieren
       const original = text;
-      const d = addDocument(project, src.getAttribute('name') || 'Dokument', '');
+      const d = addDocument(project, src.getAttribute('name') || tr('Dokument'), '');
       docByGuid.set(src.getAttribute('guid') ?? '', d.id);
-      const memo = children(src, 'NoteRef')
-        .map((n) => notes.get(n.getAttribute('targetGUID') ?? '') ?? '')
-        .filter(Boolean)
-        .join('\n\n');
-      const descr = textOf(child(src, 'Description'));
-      d.memo = [descr, memo].filter(Boolean).join('\n\n');
+      d.memo = [textOf(child(src, 'Description')), ...notesOf(src)].filter(Boolean).join('\n\n');
+      wholeDocument += children(src, 'Coding').length;
       for (const vv of children(src, 'VariableValue')) {
         const name = varNames.get(child(vv, 'VariableRef')?.getAttribute('targetGUID') ?? '');
         if (!name) continue;
@@ -366,13 +379,15 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       // \r\n → \n mit Positionsabbildung
       const { normalized, map } = normalizeNewlines(original);
       d.text = normalized;
+      const pos = codePointIndex(original);
       for (const sel of children(src, 'PlainTextSelection')) {
-        const s16 = codePointToUtf16(original, Number(sel.getAttribute('startPosition') ?? 0));
-        const e16 = codePointToUtf16(original, Number(sel.getAttribute('endPosition') ?? 0));
+        const s16 = pos.toUtf16(Math.max(0, Number(sel.getAttribute('startPosition')) || 0));
+        const e16 = pos.toUtf16(Math.max(0, Number(sel.getAttribute('endPosition')) || 0));
         const start = map(s16);
         const end = map(e16);
-        const comment = textOf(child(sel, 'Description'));
+        const selComment = [textOf(child(sel, 'Description')), ...notesOf(sel)];
         for (const coding of children(sel, 'Coding')) {
+          const comment = [...selComment, ...notesOf(coding)].filter(Boolean).join('\n\n');
           const ref = child(coding, 'CodeRef')?.getAttribute('targetGUID') ?? '';
           const codeId = codeMap.get(ref);
           const coderId = coderFor(coding.getAttribute('creatingUser') ?? sel.getAttribute('creatingUser'));
@@ -381,7 +396,9 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       }
     }
   }
-  if (skipped) warnings.push(tr("{0} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.", [skipped]));
+  if (wholeDocument) warnings.push(tn("{0} Codierung eines ganzen Dokuments wurde nicht übernommen – QualiCode codiert Textstellen.", "{0} Codierungen ganzer Dokumente wurden nicht übernommen – QualiCode codiert Textstellen.", wholeDocument));
+  if (emptyNotes) warnings.push(tn("{0} Notiz ohne lesbaren Text wurde übersprungen.", "{0} Notizen ohne lesbaren Text wurden übersprungen.", emptyNotes));
+  if (skipped) warnings.push(tn("{0} Quelle ohne Text (z. B. PDF, Bild, Audio) wurde übersprungen.", "{0} Quellen ohne Text (z. B. PDF, Bild, Audio) wurden übersprungen.", skipped));
   // Quellen-Sets → Dokumentgruppen (ein Dokument gehört zur ersten Gruppe, in der es vorkommt)
   const setsEl = child(root, 'Sets');
   for (const set of setsEl ? children(setsEl, 'Set') : []) {

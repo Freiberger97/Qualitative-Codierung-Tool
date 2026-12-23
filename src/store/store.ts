@@ -10,6 +10,7 @@ import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
 import { carryTombstones } from '../model/tombstones';
+import { collectMediaGarbage } from './mediaGc';
 import { stampChanges } from '../model/fieldTimes';
 import { diffHunks, mapPosition } from '../model/textDiff';
 import { t as tr } from '../i18n';
@@ -46,6 +47,11 @@ export interface PendingSelection {
   rect?: { left: number; top: number; bottom: number; right: number };
   /** Text des Dokuments, auf den sich die Positionen beziehen (wird bei Textänderungen nachgeführt) */
   docText?: string;
+  /**
+   * Touch: Die Markierung des Systems steht noch (mit ihren Anfassern). Die App zeichnet dann keine
+   * eigene Hervorhebung – jeder Umbau des Textes würde die Markierung aufheben.
+   */
+  native?: boolean;
 }
 
 export interface RetrievalFilter {
@@ -61,6 +67,22 @@ export interface RetrievalFilter {
   excludeCodeIds: ID[];
   /** Fallauswahl über Dokumentvariablen (alle Bedingungen müssen gelten) */
   variables: VarCondition[];
+}
+
+export interface SearchState {
+  mode: 'search' | 'words';
+  /** Eingabefeld; gesucht wird nach `submitted` */
+  query: string;
+  submitted: string;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+  /** Was beim Autocodieren codiert wird */
+  scope: 'hit' | 'sentence' | 'paragraph';
+  skipInterviewer: boolean;
+  kwic: boolean;
+  /** abgewählte Treffer („Dokument:Position“) */
+  excluded: string[];
 }
 
 export type HighlightMode = 'all' | 'selected' | 'none';
@@ -87,6 +109,10 @@ export interface Toast {
   undoEntry?: HistoryEntry;
   /** zusätzliche Schaltfläche, z. B. „Jetzt aktualisieren“ */
   action?: { label: string; run: () => void };
+  /** bleibt stehen, bis sie geschlossen wird – neuere Meldungen verdrängen sie nicht */
+  sticky?: boolean;
+  /** Vorgang läuft noch: Meldung hat keinen Schließen-Knopf */
+  busy?: boolean;
 }
 
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
@@ -119,6 +145,8 @@ export interface AppState {
   coderFilter: ID[] | null;
   /** Mehrfachauswahl im Codebaum (mindestens zwei Codes; im Auswahlmodus auch einer) */
   codeMulti: ID[];
+  /** Textsuche: bleibt beim Wechsel der Ansicht erhalten (Treffer ansehen und zurück) */
+  search: SearchState;
   /** Auswahlmodus: Antippen wählt Codes aus bzw. ab (Tablet) */
   codeSelectMode: boolean;
   inspectorOpen: boolean;
@@ -144,6 +172,7 @@ const initialUi = {
   coderFilter: null as ID[] | null,
   codeMulti: [] as ID[],
   codeSelectMode: false,
+  search: { mode: 'search', query: '', submitted: '', caseSensitive: false, wholeWord: false, regex: false, scope: 'sentence', skipInterviewer: false, kwic: false, excluded: [] } as SearchState,
 };
 
 export const useStore = create<AppState>()(() => ({
@@ -202,7 +231,7 @@ export function closeProject() {
   setState({ project: null, past: [], future: [], ...initialUi });
   rememberLastProject(null);
   // Aufnahmen/PDFs gelöschter Dokumente erst jetzt entfernen (Rückgängig ist nicht mehr möglich)
-  void import('./mediaGc').then((m) => m.collectMediaGarbage()).catch(() => undefined);
+  void collectMediaGarbage().catch(() => undefined);
 }
 
 /* ------------------------------------------------------------------ */
@@ -228,7 +257,7 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   // gesperrtes Kategoriensystem: Änderungen an Codes nur durch die sperrende Person
   const lock = project.codebookLock;
   if (lock && !mayEditCodebook(lock, getCoderIdentity().id) && codebookChanged(project.codes, next.codes)) {
-    toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || 'der Projektleitung']), 'error', { ms: 5000 });
+    toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || tr('der Projektleitung')]), 'error', { ms: 5000 });
     return false;
   }
   const iso = nowIso();
@@ -256,6 +285,20 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   lastCommit = { entry: newPast[newPast.length - 1], at: now };
   sanitizeUi();
   return true;
+}
+
+/**
+ * Fasst mehrere Änderungen zu einem Rückgängig-Schritt zusammen (z. B. Codierungen und den
+ * Logbuch-Eintrag dazu) – sonst nähme „Rückgängig“ nur die letzte davon zurück.
+ */
+export function updateGroup(label: string, run: () => void) {
+  const before = get();
+  run();
+  const after = get();
+  if (!before.project || after.project?.id !== before.project.id || after.past === before.past) return;
+  const entry: HistoryEntry = { project: before.project, label, time: Date.now() };
+  setState({ past: [...before.past, entry].slice(-HISTORY_LIMIT) });
+  lastCommit = { entry, at: entry.time };
 }
 
 /**
@@ -406,7 +449,7 @@ export function canUndo() {
 function historyAllowed(project: Project, target: Project): boolean {
   const lock = project.codebookLock;
   if (!lock || mayEditCodebook(lock, getCoderIdentity().id) || !codebookChanged(project.codes, target.codes)) return true;
-  toast(tr("Dieser Schritt ändert das gesperrte Kategoriensystem (gesperrt von {0}) und kann nicht zurückgenommen werden.", [lock.byName || 'der Projektleitung']), 'error', {
+  toast(tr("Dieser Schritt ändert das gesperrte Kategoriensystem (gesperrt von {0}) und kann nicht zurückgenommen werden.", [lock.byName || tr('der Projektleitung')]), 'error', {
     ms: 6000,
   });
   return false;
@@ -501,8 +544,13 @@ function sanitizeUi() {
   const rx = s.retrieval.excludeCodeIds.filter((id) => p.codes[id]);
   // Bedingungen zu Variablen, die es nicht mehr gibt, würden stillschweigend nichts finden
   const rv = s.retrieval.variables.filter((v) => p.variableNames.includes(v.name));
+  // gelöschte Dokumente ebenso; war es das letzte gewählte, gelten wieder alle
+  const chosen = s.retrieval.documentIds;
+  const kept = chosen?.filter((id) => p.documents[id]) ?? null;
+  const rd = kept && !kept.length && chosen!.length ? null : kept;
+  if (rd?.length !== chosen?.length) patch.retrieval = { ...s.retrieval, documentIds: rd };
   if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length || rv.length !== s.retrieval.variables.length)
-    patch.retrieval = { ...s.retrieval, codeIds: rc, excludeCodeIds: rx, variables: rv };
+    patch.retrieval = { ...s.retrieval, documentIds: rd, codeIds: rc, excludeCodeIds: rx, variables: rv };
   if (Object.keys(patch).length) setState(patch);
 }
 
@@ -514,11 +562,12 @@ export function setView(view: ViewKind) {
   setState({ view });
 }
 
-export function select(selection: Selection, opts: { keepMulti?: boolean } = {}) {
+/** `open`: Detailbereich auch auf schmalen Bildschirmen aufklappen – wenn er das eigentliche Ziel des Klicks ist */
+export function select(selection: Selection, opts: { keepMulti?: boolean; open?: boolean } = {}) {
   setState({
     selection,
     // auf schmalen Bildschirmen (Schublade) nicht bei jeder Auswahl aufklappen
-    inspectorOpen: selection && !narrowScreen() ? true : get().inspectorOpen,
+    inspectorOpen: selection && (opts.open || !narrowScreen()) ? true : get().inspectorOpen,
     codeMulti: opts.keepMulti ? get().codeMulti : [],
     codeSelectMode: opts.keepMulti ? get().codeSelectMode : false,
   });
@@ -607,6 +656,10 @@ export function setCoderFilter(filter: ID[] | null) {
   if (p) saveUiPref(p.id, 'coderFilter', filter && filter.length ? filter : null);
 }
 
+export function setSearch(patch: Partial<SearchState>) {
+  setState({ search: { ...get().search, ...patch } });
+}
+
 export function setRetrieval(patch: Partial<RetrievalFilter>) {
   setState({ retrieval: { ...get().retrieval, ...patch } });
 }
@@ -620,22 +673,52 @@ export function openRetrieval(patch: Partial<RetrievalFilter>) {
   setState({ retrieval: { ...initialUi.retrieval, ...patch }, view: 'retrieval' });
 }
 
-/** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. */
+/** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. Ergebnis: ihre Kennung (für dismissToast). */
 export function toast(
   text: string,
   kind: Toast['kind'] = 'info',
   opts: { undo?: boolean; ms?: number; action?: Toast['action'] } = {},
-) {
+): string | null {
   let undoEntry: HistoryEntry | undefined;
   if (opts.undo) {
     // Erfolgsmeldung mit „Rückgängig“ nur, wenn die Aktion eben tatsächlich einen Schritt angelegt hat
-    if (!lastCommit || Date.now() - lastCommit.at > 2000) return;
+    if (!lastCommit || Date.now() - lastCommit.at > 2000) return null;
     undoEntry = lastCommit.entry;
   }
-  const t: Toast = { id: uid(), text, kind, undo: opts.undo, undoEntry, action: opts.action };
-  setState({ toasts: [...get().toasts.slice(-1), t] });
   const ms = opts.ms ?? (opts.undo ? 5000 : opts.action ? 10000 : 2500);
+  const t: Toast = { id: uid(), text, kind, undo: opts.undo, undoEntry, action: opts.action, sticky: ms === 0 };
+  // höchstens zwei vorübergehende Meldungen; stehen bleibende gehen dadurch nicht verloren
+  const old = get().toasts;
+  const lastPassing = old.filter((x) => !x.sticky).slice(-1)[0];
+  setState({ toasts: [...old.filter((x) => x.sticky || x === lastPassing), t] });
   if (ms > 0) setTimeout(() => dismissToast(t.id), ms);
+  return t.id;
+}
+
+/** Fortschrittsmeldung für Vorgänge, die dauern können; erscheint erst nach einem Augenblick. */
+export function showProgress(delay = 400) {
+  const id = uid();
+  let text = '';
+  let shown = false;
+  const render = () => {
+    const rest = get().toasts.filter((x) => x.id !== id);
+    setState({ toasts: [...rest, { id, text, kind: 'info', sticky: true, busy: true }] });
+  };
+  const timer = setTimeout(() => {
+    shown = true;
+    render();
+  }, delay);
+  return {
+    update(next: string) {
+      text = next;
+      if (shown) render();
+    },
+    done() {
+      clearTimeout(timer);
+      shown = false;
+      dismissToast(id);
+    },
+  };
 }
 
 export function dismissToast(id: string) {

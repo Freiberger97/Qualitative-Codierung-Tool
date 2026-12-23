@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useStore, openProject, undo, redo } from './store/store';
-import { lastProjectId, loadProject, saveProject } from './io/persistence';
+import { useStore, undo, redo } from './store/store';
+import { lastProjectId } from './io/persistence';
+import { startAutosave } from './store/autosave';
 import { ProjectStart } from './components/projects/ProjectStart';
 import { Workspace } from './components/layout/Workspace';
 import { ModalHost } from './components/common/modal';
@@ -17,49 +18,9 @@ import { handleDriveDeepLink } from './components/drive/DriveDialog';
 import { handleLaunchedFiles, startServiceWorker } from './pwa';
 import { requestPersistenceOnce } from './io/storagePersist';
 import { importProjectInteractive } from './components/projects/importProject';
+import { openStoredProject } from './components/projects/openStored';
 import { t } from './i18n';
 import { removeSegment } from './store/actions';
-
-/** Speichert das Projekt automatisch (verzögert) in IndexedDB. */
-function useAutosave() {
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let lastSaved = useStore.getState().project;
-    const flush = async () => {
-      const p = useStore.getState().project;
-      if (!p || p === lastSaved) return;
-      useStore.setState({ saveState: 'saving' });
-      try {
-        await saveProject(p);
-        lastSaved = p;
-        if (useStore.getState().project === p) useStore.setState({ saveState: 'saved' });
-      } catch (e) {
-        console.error(e);
-        useStore.setState({ saveState: 'error' });
-      }
-    };
-    const unsub = useStore.subscribe((s, prev) => {
-      if (s.project === prev.project) return;
-      if (s.project && prev.project && s.project.id !== prev.project.id) lastSaved = s.project; // frisch geöffnet
-      if (!s.project) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(flush, 600);
-    });
-    const onUnload = (e: BeforeUnloadEvent) => {
-      const st = useStore.getState().saveState;
-      if (st === 'pending' || st === 'saving') {
-        void flush();
-        e.preventDefault();
-      }
-    };
-    window.addEventListener('beforeunload', onUnload);
-    return () => {
-      unsub();
-      window.removeEventListener('beforeunload', onUnload);
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
-}
 
 function useGlobalShortcuts() {
   useEffect(() => {
@@ -113,7 +74,7 @@ function useGlobalShortcuts() {
 export function App() {
   const hasProject = useStore((s) => !!s.project);
   const [booting, setBooting] = useState(true);
-  useAutosave();
+  useEffect(() => startAutosave(), []);
   useGlobalShortcuts();
   useEffect(() => startBackupService(), []);
   // verwaiste Aufnahmen/PDFs (aus früheren Sitzungen gelöschte Dokumente) aufräumen
@@ -144,11 +105,7 @@ export function App() {
     }
     // in einem anderen Tab schon offen → nicht ein zweites Mal öffnen (Startseite zeigen)
     openElsewhere(id)
-      .then((elsewhere) => (elsewhere ? null : loadProject(id)))
-      .then((p) => {
-        if (p) openProject(p);
-      })
-      .catch(console.error)
+      .then((elsewhere) => (elsewhere ? undefined : openStoredProject(id, { quiet: true })))
       .finally(() => setBooting(false));
   }, []);
 

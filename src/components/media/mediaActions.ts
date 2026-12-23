@@ -8,14 +8,14 @@ import { largeMediaBytes, linkInPlaceSupported, pickMediaHandle, type MediaFileH
 import { pickFiles } from '../../io/download';
 import { MEDIA_ACCEPT, TEXT_ACCEPT, importDocumentFile } from '../../io/importDocs';
 import { confirmDialog } from '../common/modal';
-import { t } from '../../i18n';
+import { t, decimal } from '../../i18n';
 
 export function mediaRefOf(file: File): MediaRef | null {
   const kind = mediaKindOf(file.name, file.type);
   return kind ? { name: file.name, type: file.type, size: file.size, kind } : null;
 }
 
-const sizeLabel = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(0.1, n / 1e6).toFixed(1)} MB`);
+const sizeLabel = (n: number) => (n >= 1e9 ? `${decimal(n / 1e9, 1)} GB` : `${decimal(Math.max(0.1, n / 1e6), 1)} MB`);
 
 /**
  * Datei für dieses Gerät hinterlegen und dem Dokument die Verknüpfung eintragen.

@@ -38,6 +38,7 @@ import {
 import { useLongPress } from '../touch';
 import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { openMenuAt } from '../common/Menu';
 import { openCodeMenu, openMultiCodeMenu } from './codeMenu';
 import { openColorMenu } from './ColorMenu';
@@ -48,7 +49,7 @@ import { copyToClipboard } from '../../io/download';
 import { toOutlineText } from '../../model/outline';
 import type { CodeFrequency } from '../../model/stats';
 import { MOD_ALT } from '../keys';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 type DropPos = 'before' | 'after' | 'inside' | 'apply';
 
@@ -71,6 +72,9 @@ function NameEditor({ code }: { code: Code }) {
     done.current = true;
     return A.finishEditing(code.id, name);
   };
+
+  // Seite wird verlassen: den Namen übernehmen wie beim Verlassen des Feldes
+  usePendingInput(() => finish(value));
 
   const refocusTree = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.code-tree')?.focus());
 
@@ -247,7 +251,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
             className={`badge ${count === 0 ? 'zero' : ''} ${aggregated ? 'aggregated' : ''}`}
             title={
               freq
-                ? t("{0} Segmente direkt · {1} inkl. Subcodes · in {2} Dokument(en)", [freq.own, freq.total, freq.docsTotal])
+                ? t("{0} direkt · {1} inkl. Subcodes · in {2}", [tn("{0} Segment", "{0} Segmente", freq.own), freq.total, tn("{0} Dokument", "{0} Dokumenten", freq.docsTotal)])
                 : t("Keine Segmente")
             }
           >
@@ -263,6 +267,9 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Markierte Textstelle, die ein Klick im Codebaum codiert – nur, solange das Dokument zu sehen ist */
+const codingTarget = (s: ReturnType<typeof useStore.getState>) => (s.view === 'document' ? s.pending : null);
+
 export function CodePanel() {
   const project = useProject();
   const freqs = useFrequencies();
@@ -271,7 +278,7 @@ export function CodePanel() {
   const selection = useStore((s) => s.selection);
   const editingId = useStore((s) => s.editingCodeId);
   const showNumbers = useStore((s) => s.showNumbers);
-  const pending = useStore((s) => s.pending);
+  const pending = useStore(codingTarget);
   const lock = useStore((s) => s.project?.codebookLock);
   const lockedForMe = !!lock && lock.by !== getCoderIdentity().id;
   const codeMulti = useStore((s) => s.codeMulti);
@@ -313,7 +320,7 @@ export function CodePanel() {
 
   const onRowClick = (id: ID, mods: { toggle: boolean; range: boolean } = { toggle: false, range: false }) => {
     const st = useStore.getState();
-    if (st.pending) {
+    if (codingTarget(st)) {
       A.applyCode(id);
       select({ kind: 'code', id });
       return;
@@ -477,7 +484,7 @@ export function CodePanel() {
         break;
       case 'Enter':
         e.preventDefault();
-        if (useStore.getState().pending && cur) A.applyCode(cur.code.id);
+        if (codingTarget(useStore.getState()) && cur) A.applyCode(cur.code.id);
         else if (mod && cur) A.createChild(cur.code.id);
         else if (cur) A.createSiblingAfter(cur.code.id);
         else A.createCode();
@@ -508,7 +515,7 @@ export function CodePanel() {
         }
         break;
       case 'Escape':
-        if (useStore.getState().pending) {
+        if (codingTarget(useStore.getState())) {
           setPending(null);
           window.getSelection()?.removeAllRanges();
         } else if (multi.length || useStore.getState().codeSelectMode) {

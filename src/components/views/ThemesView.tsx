@@ -20,6 +20,7 @@ import { t, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 import { useAiConfigured } from '../ai/AiSettingsDialog';
 import { draftCaseSummary } from '../ai/DraftDialogs';
+import { asButton, onGridKeyDown } from '../keys';
 
 interface ThemePrefs {
   /** gewählte Kategorien (null = alle Hauptkategorien) */
@@ -60,9 +61,11 @@ export function ThemesView() {
   }, [prefs.codeIds, project.codes, codeRows]);
   const allColumns = prefs.withCase ? [...columns, CASE] : columns;
 
+  // eine gelöschte Dokumentgruppe gilt nicht mehr als Filter
+  const groupId = prefs.groupId && project.documentGroups[prefs.groupId] ? prefs.groupId : null;
   const docs = useMemo(
-    () => allDocumentsOrdered(project).filter((d) => !prefs.groupId || d.groupId === prefs.groupId),
-    [project, prefs.groupId],
+    () => allDocumentsOrdered(project).filter((d) => !groupId || d.groupId === groupId),
+    [project, groupId],
   );
   const docIds = useMemo(() => docs.map((d) => d.id), [docs]);
   const cells = useMemo(
@@ -157,13 +160,16 @@ export function ThemesView() {
           <div>
             <h2>{t("Themenmatrix")}</h2>
             <span className="muted small">
-              {tn('{1} Fälle × {2} Kategorien · {0} Zusammenfassung geschrieben', '{1} Fälle × {2} Kategorien · {0} Zusammenfassungen geschrieben', written, [docs.length, columns.length])}
+              {tn('{1} × {2} · {0} Zusammenfassung geschrieben', '{1} × {2} · {0} Zusammenfassungen geschrieben', written, [
+                tn('{0} Fall', '{0} Fälle', docs.length),
+                tn('{0} Kategorie', '{0} Kategorien', columns.length),
+              ])}
             </span>
           </div>
         </div>
         <div className="toolbar-group">
           {groups.length > 0 && (
-            <select value={prefs.groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label={t("Fälle")}>
+            <select value={groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label={t("Fälle")}>
               <option value="">{t("Alle Fälle")}</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -201,7 +207,7 @@ export function ThemesView() {
         <PanelGroup direction="vertical" autoSaveId="qc-themes" className="themes-split">
           <Panel id="grid" order={1} defaultSize={cell ? 52 : 100} minSize={20}>
             <div className="theme-grid-wrap" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} aria-label={t("Themenmatrix")}>
-              <table className="theme-grid">
+              <table className="theme-grid" onKeyDown={onGridKeyDown}>
                 <thead>
                   <tr>
                     <th className="corner">{t("Fall")}</th>
@@ -238,8 +244,11 @@ export function ThemesView() {
                             className={`theme-cell ${active ? 'active' : ''} ${col === CASE ? 'case-col' : ''} ${!n && !text.trim() && col !== CASE ? 'empty' : ''}`}
                             onClick={() => setCell({ doc: d.id, col })}
                           >
-                            {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">{t("Zusammenfassung schreiben …")}</div> : null}
-                            {n > 0 && <span className="cell-count">{n} {t("Segm.")}</span>}
+                            <div className="cell-open" {...asButton()}>
+                              <span className="sr-only">{`${d.name} × ${col === CASE ? t("Fall gesamt") : project.codes[col]?.name ?? ''}: `}</span>
+                              {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">{t("Zusammenfassung schreiben …")}</div> : null}
+                              {n > 0 && <span className="cell-count">{n} {t("Segm.")}</span>}
+                            </div>
                           </td>
                         );
                       })}

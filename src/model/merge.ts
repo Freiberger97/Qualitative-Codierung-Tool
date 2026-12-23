@@ -4,7 +4,7 @@ import { sanitizeProject } from './projectOps';
 import { diffHunks, mapPosition, merge3Text, type Hunk } from './textDiff';
 import { dropPresent, pruneTombstones, tombKey, unionTombstones, type TombCollection, type Tombstones } from './tombstones';
 import { fieldTime } from './fieldTimes';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 /**
  * Drei-Wege-Zusammenführung zweier Projektstände (lokal / entfernt) auf Basis
@@ -567,13 +567,13 @@ export function mergeProjects(base: Project | null, local: Project, remote: Proj
   if (resurrected)
     conflicts.push({
       kind: 'code',
-      label: t("{0} Code(s)", [resurrected]),
+      label: tn("{0} Code", "{0} Codes", resurrected),
       message: t("waren auf einer Seite gelöscht, wurden auf der anderen aber noch verwendet – bleiben erhalten"),
     });
   if (droppedForDocs)
     conflicts.push({
       kind: 'segment',
-      label: t("{0} Codierung(en)", [droppedForDocs]),
+      label: tn("{0} Codierung", "{0} Codierungen", droppedForDocs),
       message: t("gehörten zu einem auf der anderen Seite gelöschten Dokument und entfallen"),
     });
   merged.segments = segItems;

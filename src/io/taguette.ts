@@ -6,7 +6,7 @@ import { nextRootColor } from '../model/colors';
 import { segmentAdder, trimRange } from '../model/segments';
 import { nowIso, uid } from '../model/ids';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 /**
  * Kompatibilität mit Taguette (https://www.taguette.org), Schema-Version
@@ -196,7 +196,7 @@ function openDb(SQL: SqlJsStatic, bytes: Uint8Array): Database {
   for (const t of ['projects', 'documents', 'tags', 'highlights', 'highlight_tags']) {
     if (!tables.has(t)) {
       db.close();
-      throw new Error('Dies ist keine Taguette-Projektdatei (Tabelle „' + t + '“ fehlt).');
+      throw new Error(tr("Dies ist keine Taguette-Projektdatei (Tabelle „{0}“ fehlt).", [t]));
     }
   }
   return db;
@@ -262,7 +262,7 @@ export function importTaguette(
     if (!src) throw new Error(tr("Projekt nicht gefunden."));
     const pid = Number(src.id);
 
-    const project = createEmptyProject(String(src.name || 'Taguette-Projekt'));
+    const project = createEmptyProject(String(src.name || tr('Taguette-Projekt')));
     project.memo = String(src.description ?? '');
     project.createdAt = parseDate(src.created);
 
@@ -324,7 +324,7 @@ export function importTaguette(
     const docMap = new Map<number, { id: ID; html: HtmlText }>();
     for (const r of docRows) {
       const html = taguetteHtmlToText(String(r.contents ?? ''));
-      const d = addDocument(project, String(r.name || r.filename || 'Dokument'), html.text);
+      const d = addDocument(project, String(r.name || r.filename || tr('Dokument')), html.text);
       // addDocument normalisiert nur \r\n; der Text enthält keine \r
       d.memo = String(r.description ?? '');
       d.createdAt = d.updatedAt = parseDate(r.created);
@@ -363,13 +363,13 @@ export function importTaguette(
       }
       let codes = (hlTags.get(Number(r.id)) ?? []).map((tid) => tagToCode.get(tid)).filter(Boolean) as ID[];
       if (!codes.length) {
-        codes = [ensurePath(['(ohne Tag)'])];
+        codes = [ensurePath([tr('(ohne Tag)')])];
         untagged++;
       }
       for (const c of codes) add(doc.id, c, s, e);
     }
-    if (untagged) warnings.push(tr("{0} Markierung(en) ohne Tag wurden dem Code „(ohne Tag)“ zugeordnet.", [untagged]));
-    if (skipped) warnings.push(tr("{0} leere Markierung(en) wurden übersprungen.", [skipped]));
+    if (untagged) warnings.push(tn("{0} Markierung ohne Tag wurde dem Code „(ohne Tag)“ zugeordnet.", "{0} Markierungen ohne Tag wurden dem Code „(ohne Tag)“ zugeordnet.", untagged));
+    if (skipped) warnings.push(tn("{0} leere Markierung wurde übersprungen.", "{0} leere Markierungen wurden übersprungen.", skipped));
     if (projects.length > 1 && options.projectId === undefined)
       warnings.push(tr("Die Datei enthält {0} Projekte; importiert wurde „{1}“.", [projects.length, project.name]));
     return { project: sanitizeProject(project), warnings };

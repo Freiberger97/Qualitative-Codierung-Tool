@@ -80,9 +80,21 @@ test('KI-Assistenz mit eigenem Dienst: einrichten, Codes vorschlagen, Stellen pr
   await expect(items.first()).toBeVisible();
   const total = await items.count();
   expect(total).toBeGreaterThan(0);
+  // Esc verwirft ungeprüfte Vorschläge nicht ohne Rückfrage
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Vorschläge verwerfen?' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(items.first()).toBeVisible();
   await items.first().locator('input[type=checkbox]').uncheck();
+  const before = await page.locator('.stripe').count();
   await page.getByRole('button', { name: /Stellen? codieren/ }).click();
   await expect(page.locator('.toast', { hasText: /codiert/ })).toBeVisible();
+  // „Rückgängig“ nimmt die Codierungen zurück, nicht nur den Logbuch-Eintrag dazu
+  await expect.poll(() => page.locator('.stripe').count()).toBeGreaterThan(before);
+  await page.locator('.toast', { hasText: /codiert/ }).getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.locator('.stripe')).toHaveCount(before);
+  await page.keyboard.press('Control+y');
+  await expect.poll(() => page.locator('.stripe').count()).toBeGreaterThan(before);
 
   // Definition entwerfen und übernehmen
   await page.locator('.code-row', { hasText: 'Isolation' }).first().click({ button: 'right' });

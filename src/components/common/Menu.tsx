@@ -22,7 +22,14 @@ interface MenuState {
 
 const useMenu = create<MenuState>(() => ({ open: null }));
 
+/** Woher das Menü geöffnet wurde: Dorthin geht der Fokus beim Schließen zurück */
+let opener: HTMLElement | null = null;
+
 export function openMenu(pos: { x: number; y: number }, items: MenuItem[], minWidth?: number) {
+  const active = document.activeElement;
+  // ein Untermenü (z. B. Farben) ersetzt das Menü – der Auslöser bleibt derselbe
+  if (active instanceof HTMLElement && active !== document.body && !active.closest('.menu')) opener = active;
+  else if (!useMenu.getState().open && active === document.body) opener = null;
   useMenu.setState({ open: { ...pos, items, minWidth } });
 }
 
@@ -31,9 +38,19 @@ export function openMenuAt(el: HTMLElement, items: MenuItem[], align: 'left' | '
   openMenu({ x: align === 'left' ? r.left : r.right, y: r.bottom + 4 }, items, align === 'right' ? -1 : undefined);
 }
 
+let closedAt = -Infinity;
+
 export function closeMenu() {
+  if (useMenu.getState().open) {
+    closedAt = performance.now();
+    const active = document.activeElement;
+    if (opener?.isConnected && (!active || active === document.body || active.closest('.menu'))) opener.focus({ preventScroll: true });
+  }
   useMenu.setState({ open: null });
 }
+
+/** true, wenn eben erst ein Menü geschlossen wurde – derselbe Fingertipp soll dann nicht gleich das nächste öffnen */
+export const menuJustClosed = (ms = 400) => performance.now() - closedAt < ms;
 
 export function MenuHost() {
   const open = useMenu((s) => s.open);
@@ -53,8 +70,12 @@ export function MenuHost() {
     if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
     if (top + h > window.innerHeight - 8) top = Math.max(8, open.y - h - 8);
     setPos({ left: Math.max(8, left), top });
-    el.querySelector<HTMLElement>('button:not([disabled])')?.focus();
   }, [open]);
+
+  // erst wenn das Menü sichtbar ist – ausgeblendete Elemente nehmen keinen Fokus an
+  useLayoutEffect(() => {
+    if (pos) ref.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+  }, [pos]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,13 +87,26 @@ export function MenuHost() {
         e.preventDefault();
         closeMenu();
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const stops = Array.from(ref.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? []);
+      const i = stops.indexOf(document.activeElement as HTMLElement);
+      const go = (k: number) => {
         e.preventDefault();
-        const buttons = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button.menu-item:not([disabled])') ?? []);
-        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        const next = e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
-        buttons[next]?.focus();
+        stops[(k + stops.length) % stops.length]?.focus();
+      };
+      if (e.key === 'Tab') {
+        // Einfache Menüs schließt Tab; bei eigenen Inhalten (Farbwahl) wandert es darin im Kreis
+        if (stops.some((s) => !s.classList.contains('menu-item'))) go(e.shiftKey ? Math.max(i, 0) - 1 : i + 1);
+        else {
+          e.preventDefault();
+          closeMenu();
+        }
+        return;
       }
+      const inText = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text';
+      if (e.key === 'ArrowDown' || (e.key === 'ArrowRight' && !inText)) go(i + 1);
+      else if (e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && !inText)) go(Math.max(i, 0) - 1);
+      else if (e.key === 'Home' && !inText) go(0);
+      else if (e.key === 'End' && !inText) go(-1);
     };
     const onScroll = () => closeMenu();
     window.addEventListener('mousedown', onDown, true);

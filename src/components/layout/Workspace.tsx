@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { useStore, setGlobalPref } from '../../store/store';
@@ -9,6 +9,7 @@ import { Inspector } from '../inspector/Inspector';
 import { DocumentViewer } from '../viewer/DocumentViewer';
 import { MenuHost } from '../common/Menu';
 import { t } from '../../i18n';
+import { setSidebarDrawer, usePhoneLayout, useSidebarDrawer } from './phone';
 
 // Auswertungsansichten werden erst beim ersten Öffnen geladen (schnellerer Programmstart)
 const CodebookView = lazy(() => import('../views/CodebookView').then((m) => ({ default: m.CodebookView })));
@@ -65,26 +66,45 @@ const subscribeNarrow = (cb: () => void) => {
   return () => mq.removeEventListener('change', cb);
 };
 
+/** Dokumente und Codesystem übereinander – als Spalte (Tablet, Desktop) oder Schublade (Handy) */
+function Sidebar() {
+  return (
+    <PanelGroup direction="vertical" autoSaveId="qc-sidebar">
+      <Panel id="docs" order={1} defaultSize={32} minSize={8}>
+        <DocumentPanel />
+      </Panel>
+      <PanelResizeHandle className="resize-handle horizontal" />
+      <Panel id="codes" order={2} minSize={20}>
+        <CodePanel />
+      </Panel>
+    </PanelGroup>
+  );
+}
+
 export function Workspace() {
   const inspectorOpen = useStore((s) => s.inspectorOpen);
   // schmale Fenster (Tablet hochkant): Detailbereich als Schublade statt dritter Spalte
   const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+  // Handy: auch die Seitenleiste als Schublade
+  const phone = usePhoneLayout();
+  const sidebarOpen = useSidebarDrawer((s) => s.open);
+  const activeDocumentId = useStore((s) => s.activeDocumentId);
+  const view = useStore((s) => s.view);
+  // Dokument oder Ansicht gewählt: Schublade schließen, der Inhalt soll zu sehen sein
+  useEffect(() => setSidebarDrawer(false), [activeDocumentId, view, phone]);
   return (
-    <div className="app">
+    <div className={`app ${phone ? 'phone' : ''}`}>
       <TopBar />
-      <PanelGroup direction="horizontal" autoSaveId="qc-main" className="workspace">
-        <Panel id="sidebar" order={1} defaultSize={24} minSize={14}>
-          <PanelGroup direction="vertical" autoSaveId="qc-sidebar">
-            <Panel id="docs" order={1} defaultSize={32} minSize={8}>
-              <DocumentPanel />
+      <PanelGroup direction="horizontal" autoSaveId={phone ? 'qc-main-phone' : narrow ? 'qc-main-narrow' : 'qc-main'} className="workspace">
+        {!phone && (
+          <>
+            {/* Tablet hochkant: 24 % wären unter 200 px – zu schmal für Code- und Dokumentnamen */}
+            <Panel id="sidebar" order={1} defaultSize={narrow ? 34 : 24} minSize={narrow ? 28 : 14}>
+              <Sidebar />
             </Panel>
-            <PanelResizeHandle className="resize-handle horizontal" />
-            <Panel id="codes" order={2} minSize={20}>
-              <CodePanel />
-            </Panel>
-          </PanelGroup>
-        </Panel>
-        <PanelResizeHandle className="resize-handle vertical" />
+            <PanelResizeHandle className="resize-handle vertical" />
+          </>
+        )}
         <Panel id="main" order={2} minSize={30}>
           <main className="main-view">
             <MainView />
@@ -99,6 +119,14 @@ export function Workspace() {
           </>
         )}
       </PanelGroup>
+      {phone && sidebarOpen && (
+        <>
+          <div className="drawer-backdrop" onClick={() => setSidebarDrawer(false)} />
+          <div className="sidebar-drawer" role="dialog" aria-label={t("Dokumente und Codes")}>
+            <Sidebar />
+          </div>
+        </>
+      )}
       {inspectorOpen && narrow && (
         <div className="inspector-drawer" role="dialog" aria-label={t("Detailbereich")}>
           <button className="icon-btn drawer-close" aria-label={t("Detailbereich schließen")} onClick={() => setGlobalPref('inspectorOpen', false)}>
