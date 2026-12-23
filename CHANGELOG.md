@@ -2,6 +2,10 @@
 
 Versionsnummern: *Haupt.Neben.Fehler*. Projektdateien älterer Versionen lassen sich immer öffnen.
 
+## 1.0.1
+
+- Android-App: Beendet Android bei knappem Speicher den Anzeigeprozess, schließt sich die App nicht mehr. Sie baut die Oberfläche neu auf und öffnet das Projekt wieder.
+
 ## 1.0.0
 
 Erste Fassung für den produktiven Einsatz. Gegenüber 0.1.0:
