@@ -247,7 +247,8 @@ textarea.mono {
   font-family: var(--mono);
   font-size: 12.5px;
 }
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: auto;
   accent-color: var(--accent);
 }
@@ -352,6 +353,12 @@ label.check {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 32px;
+}
+/* breite Fenster: alle Einstiege in einer Reihe, keiner bleibt allein in der zweiten */
+@media (min-width: 900px) {
+  .start-actions {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
 }
 .start-card {
   flex-direction: column;
