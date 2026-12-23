@@ -182,16 +182,42 @@ function clearSystemDialogs() {
     sh('sleep 2');
   }
 }
+/**
+ * Läuft noch derselbe App-Prozess? Endet er unterwegs, startet Android die App oft unbemerkt neu – das ist ein
+ * Fehler, auch wenn danach alles wieder da ist. `appPid` ist leer, solange nichts zu überwachen ist.
+ */
+let appPid = '';
+const pidOf = () => sh(`pidof ${PKG}`);
+function checkAlive(title) {
+  if (!appPid) return;
+  const now = pidOf();
+  if (now === appPid) return;
+  check(false, `App-Prozess läuft durch („${title}“)`, now ? `beendet und neu gestartet (${appPid} → ${now})` : `beendet (${appPid})`);
+  appPid = now;
+  whyGone();
+}
+/** Warum Android die App oder den Anzeigeprozess der WebView beendet hat – fürs Protokoll */
+function whyGone() {
+  const exits = sh(`dumpsys activity exit-info ${PKG}`).split('\n').filter((l) => /reason=|description=|process=/.test(l));
+  for (const l of exits.slice(0, 12)) console.log(`    Ende: ${l.trim().slice(0, 300)}`);
+  const re = /lmkd|lowmemorykiller|Killing \d+:|has died|Force stopping|Fatal signal|FATAL|Render process|renderer|WebViewUpdate|SIGTRAP|Abort message|due to/i;
+  const about = /webview|sandboxed|chromium|libc|DEBUG|lmkd|lowmemory|qualicode/i;
+  const lines = sh('logcat -d -b main,system,crash,events -v time').split('\n').filter((l) => re.test(l) && about.test(l));
+  for (const l of lines.slice(-50)) console.log(`    Log: ${l.slice(0, 260)}`);
+  console.log(`    Speicher: ${sh('grep -E "MemTotal|MemAvailable|SwapFree" /proc/meminfo').replace(/\s+/g, ' ')}`);
+}
 async function part(title, fn, recover = async () => {}) {
   try {
     clearSystemDialogs();
     await fn();
+    checkAlive(title);
   } catch (e) {
     failed++;
     console.log(`  ✗ ${title}: ${String(e?.message ?? e).split('\n').slice(0, 3).join(' | ')}`);
     console.log(`    Fenster im Vordergrund: ${focus()}`);
     console.log(`    Auf dem Bildschirm: ${visibleTexts()}`);
     shot(`fehler-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+    checkAlive(title);
     try {
       clearSystemDialogs();
     } catch {
@@ -227,8 +253,7 @@ const devtoolsOpen = () => {
 // ---------- voller Durchlauf, ferngesteuert ----------
 async function remoteFlow(release) {
   const tag = release ? 'release-' : '';
-  const [device] = await android.devices();
-  if (!device) throw new Error('kein Gerät über adb erreichbar');
+  let device = null;
   // In der Entwicklungsfassung schreibt Capacitor jede abgelehnte Anfrage als Fehler in die Konsole – auch
   // erwartete: die Frage „gibt es die Datei schon?“ (nein) und den abgebrochenen „Teilen“-Dialog. Beim Neuladen
   // setzt es außerdem CSS-Variablen, bevor das Dokument da ist. Nichts davon ist ein Fehler der App.
@@ -236,11 +261,16 @@ async function remoteFlow(release) {
   const problems = [];
   const report = (text) => expected.some((re) => re.test(text)) || problems.push(text);
   const attach = async () => {
+    // immer frisch verbinden: Playwright merkt sich die Seite je App-Prozess, auch wenn die WebView neu entstand
+    await device?.close().catch(() => {});
+    [device] = await android.devices();
+    if (!device) throw new Error('kein Gerät über adb erreichbar');
     const webview = await device.webView({ pkg: PKG }, { timeout: 120_000 });
     const page = await webview.page();
     page.setDefaultTimeout(45_000);
     page.on('pageerror', (e) => report(`Fehler in der Seite: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && report(`Konsole: ${m.text()}`));
+    appPid = pidOf();
     return page;
   };
   let page = await attach();
@@ -273,6 +303,8 @@ async function remoteFlow(release) {
       await sleep(1000);
     }
     if (!inFront()) sh(`am start -n ${ACTIVITY}`);
+    // App oder WebView wurde beendet: neu verbinden, damit die übrigen Abschnitte noch etwas aussagen
+    if (page.isClosed()) page = await attach();
     for (let i = 0; i < 3; i++) await page.keyboard.press('Escape').catch(() => {});
   };
   /** Wartet auf eine Datei, die es vorher noch nicht gab */
@@ -619,6 +651,7 @@ async function remoteFlow(release) {
     check(csp.length === 0, 'keine Verstöße gegen die Inhaltsrichtlinie (CSP)', csp.join('; '));
 
     // App beenden und neu starten: Das Projekt kommt aus dem Speicher der App zurück
+    appPid = '';
     sh(`am force-stop ${PKG}`);
     await sleep(3000);
     sh(`am start -W -n ${ACTIVITY}`);
@@ -629,6 +662,22 @@ async function remoteFlow(release) {
     await sleep(2500); // im Emulator hinkt das Bild der Seite hinterher
     shot(`${tag}neustart`);
   }, recover);
+
+  await part('Android beendet die WebView', async () => {
+    // Bei knappem Speicher beendet Android den Anzeigeprozess der WebView. Die App muss das überstehen.
+    const cdp = await page.context().newCDPSession(page);
+    await Promise.race([cdp.send('Page.crash').catch(() => {}), sleep(3000)]);
+    await sleep(4000);
+    check(pidOf() === appPid && inFront(), 'App bleibt offen, wenn Android die WebView beendet', `Prozess ${appPid} → ${pidOf() || 'beendet'}, vorn: ${focus()}`);
+    if (pidOf() !== appPid) throw new Error('App wurde mit der WebView beendet');
+    page = await attach();
+    await page.locator('.project-name').waitFor();
+    check(((await page.locator('.project-name').textContent()) ?? '').trim() === projectName, 'danach ist das Projekt wieder offen');
+    await page.locator('.para').first().waitFor();
+    await sleep(2500);
+    shot(`${tag}webview-neu`);
+  }, recover);
+  appPid = '';
 
   check(problems.length === 0, 'keine Fehler in der Konsole der App', problems.join(' | '));
   await device.close();
