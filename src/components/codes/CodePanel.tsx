@@ -267,6 +267,9 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
+/** Markierte Textstelle, die ein Klick im Codebaum codiert – nur, solange das Dokument zu sehen ist */
+const codingTarget = (s: ReturnType<typeof useStore.getState>) => (s.view === 'document' ? s.pending : null);
+
 export function CodePanel() {
   const project = useProject();
   const freqs = useFrequencies();
@@ -275,7 +278,7 @@ export function CodePanel() {
   const selection = useStore((s) => s.selection);
   const editingId = useStore((s) => s.editingCodeId);
   const showNumbers = useStore((s) => s.showNumbers);
-  const pending = useStore((s) => s.pending);
+  const pending = useStore(codingTarget);
   const lock = useStore((s) => s.project?.codebookLock);
   const lockedForMe = !!lock && lock.by !== getCoderIdentity().id;
   const codeMulti = useStore((s) => s.codeMulti);
@@ -317,7 +320,7 @@ export function CodePanel() {
 
   const onRowClick = (id: ID, mods: { toggle: boolean; range: boolean } = { toggle: false, range: false }) => {
     const st = useStore.getState();
-    if (st.pending) {
+    if (codingTarget(st)) {
       A.applyCode(id);
       select({ kind: 'code', id });
       return;
@@ -481,7 +484,7 @@ export function CodePanel() {
         break;
       case 'Enter':
         e.preventDefault();
-        if (useStore.getState().pending && cur) A.applyCode(cur.code.id);
+        if (codingTarget(useStore.getState()) && cur) A.applyCode(cur.code.id);
         else if (mod && cur) A.createChild(cur.code.id);
         else if (cur) A.createSiblingAfter(cur.code.id);
         else A.createCode();
@@ -512,7 +515,7 @@ export function CodePanel() {
         }
         break;
       case 'Escape':
-        if (useStore.getState().pending) {
+        if (codingTarget(useStore.getState())) {
           setPending(null);
           window.getSelection()?.removeAllRanges();
         } else if (multi.length || useStore.getState().codeSelectMode) {

@@ -27,6 +27,7 @@ export function useFitHeight(ref: RefObject<HTMLTextAreaElement>, value: string)
 }
 
 interface Props {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -43,7 +44,7 @@ interface Props {
  * Mitwachsendes Textfeld. Änderungen werden lokal gehalten und verzögert
  * gespeichert, damit nicht jeder Tastendruck einen Undo-Schritt erzeugt.
  */
-export function AutoTextarea({ value, onChange, placeholder, minRows = 2, className, ariaLabel, autoFocus, readOnly, title }: Props) {
+export function AutoTextarea({ id, value, onChange, placeholder, minRows = 2, className, ariaLabel, autoFocus, readOnly, title }: Props) {
   const [local, setLocal] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -77,6 +78,7 @@ export function AutoTextarea({ value, onChange, placeholder, minRows = 2, classN
   return (
     <textarea
       ref={ref}
+      id={id}
       className={className}
       rows={minRows}
       value={local}

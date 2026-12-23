@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Network, ZoomIn, ZoomOut, Maximize, Download, ChevronsUpDown } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { useStore, select, toggleCollapsed, setCollapsedAll } from '../../store/store';
@@ -39,6 +39,19 @@ export function CodeMapView() {
   const collapsed = useStore((s) => s.collapsed);
   const selection = useStore((s) => s.selection);
   const [zoom, setZoom] = useState(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // React meldet „wheel“ passiv an – preventDefault bliebe wirkungslos, und der Browser vergrößerte die ganze Seite mit
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((z) => Math.min(2.5, Math.max(0.3, z - e.deltaY * 0.002)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
   const [showCounts, setShowCounts] = useState(true);
   const svgRef = useRef<SVGSVGElement>(null);
   const selectedId = selection?.kind === 'code' ? selection.id : null;
@@ -156,12 +169,7 @@ export function CodeMapView() {
         className="view-scroll map-scroll"
         tabIndex={0}
         aria-label={t("Code-Landkarte")}
-        onWheel={(e) => {
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            setZoom((z) => Math.min(2.5, Math.max(0.3, z - e.deltaY * 0.002)));
-          }
-        }}
+        ref={scrollRef}
       >
         {nodes.length === 0 ? (
           <div className="view-empty">

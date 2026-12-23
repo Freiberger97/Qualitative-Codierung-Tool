@@ -5,7 +5,7 @@ import { openModal, ModalHeader } from '../common/modal';
 import { getSql } from '../../io/sqlite';
 import { downloadBlob, safeFilename, dateStamp } from '../../io/download';
 import { toast, useStore } from '../../store/store';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 interface Choice {
   projectId: number;
@@ -28,8 +28,8 @@ function TaguetteDialog({ projects, close }: { projects: TaguetteProjectInfo[]; 
       <div className="modal-body">
         {projects.length > 1 ? (
           <>
-            <label className="field-label">{t("Die Datei enthält mehrere Projekte – welches importieren?")}</label>
-            <div className="choice-list compact">
+            <div className="field-label" id="tg-projects">{t("Die Datei enthält mehrere Projekte – welches importieren?")}</div>
+            <div className="choice-list compact" role="radiogroup" aria-labelledby="tg-projects">
               {projects.map((p) => (
                 <label key={p.id} className={`choice radio ${projectId === p.id ? 'active' : ''}`}>
                   <input type="radio" name="tg-project" checked={projectId === p.id} onChange={() => setProjectId(p.id)} />
@@ -37,7 +37,7 @@ function TaguetteDialog({ projects, close }: { projects: TaguetteProjectInfo[]; 
                     <strong>{p.name}</strong>
                     <span className="muted small">
                       {' '}
-                      · {p.documents} {t("Dokumente ·")}{' '} {p.tags} {t("Tags ·")}{' '} {p.highlights} {t("Markierungen")}
+                      · {tn("{0} Dokument", "{0} Dokumente", p.documents)} · {tn("{0} Tag", "{0} Tags", p.tags)} · {tn("{0} Markierung", "{0} Markierungen", p.highlights)}
                     </span>
                   </span>
                 </label>
@@ -49,12 +49,12 @@ function TaguetteDialog({ projects, close }: { projects: TaguetteProjectInfo[]; 
             <strong>{projects[0].name}</strong>
             <br />
             <span className="muted small">
-              {projects[0].documents} {t("Dokumente ·")}{' '} {projects[0].tags} {t("Tags ·")}{' '} {projects[0].highlights} {t("Markierungen")}
+              {tn("{0} Dokument", "{0} Dokumente", projects[0].documents)} · {tn("{0} Tag", "{0} Tags", projects[0].tags)} · {tn("{0} Markierung", "{0} Markierungen", projects[0].highlights)}
             </span>
           </p>
         )}
-        <label className="field-label">{t("Tag-Hierarchie erkennen")}</label>
-        <select value={sep} onChange={(e) => setSep(e.target.value)}>
+        <label className="field-label" htmlFor="tg-separator">{t("Tag-Hierarchie erkennen")}</label>
+        <select id="tg-separator" value={sep} onChange={(e) => setSep(e.target.value)}>
           {SEPARATORS.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}

@@ -52,6 +52,7 @@ export function LogbookPanel() {
         <button
           className="small primary"
           onClick={() => {
+            setQ(''); // der leere Eintrag passte zu keiner Suche und bliebe unsichtbar
             const id = A.addLogEntry(cat || 'Methode');
             setFocusId(id);
           }}
@@ -90,6 +91,7 @@ export function LogbookPanel() {
           </div>
         ) : (
           <div className="log-list">
+            {entries.length === 0 && <p className="muted pad">{t("Keine passenden Einträge.")}</p>}
             {entries.map((e) => (
               <article key={e.id} className="log-entry">
                 <div className="log-head">

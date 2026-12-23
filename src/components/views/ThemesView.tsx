@@ -59,9 +59,11 @@ export function ThemesView() {
   }, [prefs.codeIds, project.codes, codeRows]);
   const allColumns = prefs.withCase ? [...columns, CASE] : columns;
 
+  // eine gelöschte Dokumentgruppe gilt nicht mehr als Filter
+  const groupId = prefs.groupId && project.documentGroups[prefs.groupId] ? prefs.groupId : null;
   const docs = useMemo(
-    () => allDocumentsOrdered(project).filter((d) => !prefs.groupId || d.groupId === prefs.groupId),
-    [project, prefs.groupId],
+    () => allDocumentsOrdered(project).filter((d) => !groupId || d.groupId === groupId),
+    [project, groupId],
   );
   const docIds = useMemo(() => docs.map((d) => d.id), [docs]);
   const cells = useMemo(
@@ -156,13 +158,16 @@ export function ThemesView() {
           <div>
             <h2>{t("Themenmatrix")}</h2>
             <span className="muted small">
-              {tn('{1} Fälle × {2} Kategorien · {0} Zusammenfassung geschrieben', '{1} Fälle × {2} Kategorien · {0} Zusammenfassungen geschrieben', written, [docs.length, columns.length])}
+              {tn('{1} × {2} · {0} Zusammenfassung geschrieben', '{1} × {2} · {0} Zusammenfassungen geschrieben', written, [
+                tn('{0} Fall', '{0} Fälle', docs.length),
+                tn('{0} Kategorie', '{0} Kategorien', columns.length),
+              ])}
             </span>
           </div>
         </div>
         <div className="toolbar-group">
           {groups.length > 0 && (
-            <select value={prefs.groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label={t("Fälle")}>
+            <select value={groupId ?? ''} onChange={(e) => setPrefs({ groupId: e.target.value || null })} aria-label={t("Fälle")}>
               <option value="">{t("Alle Fälle")}</option>
               {groups.map((g) => (
                 <option key={g.id} value={g.id}>

@@ -113,7 +113,7 @@ export function CoderChip() {
       </span>
       {filter && (
         <span className="coder-filter-label">
-          <EyeOff size={12} /> {onlyMine ? t("nur meine") : 'gefiltert'}
+          <EyeOff size={12} /> {onlyMine ? t("nur meine") : t('gefiltert')}
         </span>
       )}
     </button>

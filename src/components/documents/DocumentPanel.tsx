@@ -251,7 +251,7 @@ export function DocumentPanel() {
         label: t("Neue Gruppe …"),
         icon: <FolderPlus size={15} />,
         onClick: async () => {
-          const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
+          const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: t('Neue Gruppe') });
           if (!n) return;
           const gid = A.addGroup(n);
           if (gid) A.moveDocument(doc.id, gid);
@@ -391,7 +391,7 @@ export function DocumentPanel() {
             className="icon-btn"
             title={t("Neue Dokumentgruppe")}
             onClick={async () => {
-              const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: 'Neue Gruppe' });
+              const n = await promptDialog({ title: t("Neue Dokumentgruppe"), initial: t('Neue Gruppe') });
               if (n) A.addGroup(n);
             }}
           >

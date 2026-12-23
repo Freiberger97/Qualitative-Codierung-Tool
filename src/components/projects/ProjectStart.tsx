@@ -14,7 +14,7 @@ import { openStoredProject } from './openStored';
 import { openFromFolderInteractive } from '../collab/FolderDialog';
 import { purgeProject } from '../../store/purgeProject';
 import { openElsewhere } from '../../io/projectLock';
-import { t, locale, getLang } from '../../i18n';
+import { t, locale, getLang, tn } from '../../i18n';
 
 function formatDate(iso: string) {
   try {
@@ -46,7 +46,7 @@ export function ProjectStart() {
   }, []);
 
   const createNew = async () => {
-    const name = await promptDialog({ title: t("Neues Projekt"), label: t("Projektname"), initial: 'Neues Projekt', confirmLabel: t("Anlegen") });
+    const name = await promptDialog({ title: t("Neues Projekt"), label: t("Projektname"), initial: t('Neues Projekt'), confirmLabel: t("Anlegen") });
     if (!name?.trim()) return;
     await start(createEmptyProject(name.trim()));
   };
@@ -159,7 +159,7 @@ export function ProjectStart() {
                   <button className="project-row" onClick={() => void openStoredProject(m.id)}>
                     <strong>{m.name}</strong>
                     <span className="muted">
-                      {m.documentCount} {t("Dokumente ·")}{' '} {m.codeCount} {t("Codes ·")}{' '} {m.segmentCount} {t("Segmente ·")}{' '} {formatDate(m.updatedAt)}
+                      {tn("{0} Dokument", "{0} Dokumente", m.documentCount)} · {tn("{0} Code", "{0} Codes", m.codeCount)} · {tn("{0} Segment", "{0} Segmente", m.segmentCount)} · {formatDate(m.updatedAt)}
                     </span>
                   </button>
                   <button className="icon-btn" title={t("Projekt löschen")} aria-label={t("Projekt löschen")} onClick={() => remove(m)}>

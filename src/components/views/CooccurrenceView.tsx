@@ -9,7 +9,7 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { LevelSelect } from './MatrixView';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { asButton, onGridKeyDown } from '../keys';
 
 /** Code-Relationen: Wie oft treten zwei Codes an derselben Stelle auf? */
@@ -20,7 +20,9 @@ export function CooccurrenceView() {
   const [includeSub, setIncludeSub] = useState(true);
   const [mode, setMode] = useState<CooccurrenceMode>('overlap');
   const [hideEmpty, setHideEmpty] = useState(false);
-  const [cell, setCell] = useState<{ a: ID; b: ID } | null>(null);
+  const [chosen, setCell] = useState<{ a: ID; b: ID } | null>(null);
+  // Wird einer der beiden Codes gelöscht, schließt sich die Liste
+  const cell = chosen && project.codes[chosen.a] && project.codes[chosen.b] ? chosen : null;
 
   const allRows = useMemo(() => codePreorder(project.codes).filter((r) => r.depth < level), [project.codes, level]);
   const docIds = useMemo(() => allDocumentsOrdered(project).map((d) => d.id), [project]);
@@ -165,7 +167,7 @@ export function CooccurrenceView() {
               <h3>
                 <span className="swatch" style={{ background: project.codes[cell.a]?.color }} /> {project.codes[cell.a]?.name} ×{' '}
                 <span className="swatch" style={{ background: project.codes[cell.b]?.color }} /> {project.codes[cell.b]?.name}
-                <span className="muted small"> · {pairs.length} {t("Stellen")}</span>
+                <span className="muted small"> · {tn("{0} Stelle", "{0} Stellen", pairs.length)}</span>
               </h3>
               <button className="link small" onClick={() => setCell(null)}>
                 {t("schließen")}

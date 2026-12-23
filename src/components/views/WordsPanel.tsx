@@ -24,7 +24,11 @@ const DEFAULTS: Prefs = { groupId: '', codeId: '', skipInterviewer: true, stopwo
 /** Worthäufigkeiten (mit Stoppwörtern, Filtern und Wortwolke); Klick auf ein Wort startet die Textsuche. */
 export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
   const project = useProject();
-  const [prefs, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'words', DEFAULTS) }));
+  const [stored, setPrefsState] = useState<Prefs>(() => ({ ...DEFAULTS, ...loadUiPref(project.id, 'words', DEFAULTS) }));
+  // gelöschte Codes und Gruppen gelten nicht mehr als Auswahl
+  const codeId = project.codes[stored.codeId] ? stored.codeId : '';
+  const groupId = project.documentGroups[stored.groupId] ? stored.groupId : '';
+  const prefs = useMemo<Prefs>(() => ({ ...stored, codeId, groupId }), [stored, codeId, groupId]);
   const setPrefs = (patch: Partial<Prefs>) => {
     const next = { ...prefs, ...patch };
     setPrefsState(next);

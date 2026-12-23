@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, useEffect } from 'react';
 import type { ID, Project } from '../../model/types';
-import { getDescendantIds } from '../../model/codeTree';
+import { getDescendantIds, getPath } from '../../model/codeTree';
 import { useStore } from '../../store/store';
 import { codePreorder, treeIndex } from '../../store/derived';
 import { openModal, ModalHeader } from './modal';
@@ -44,13 +44,15 @@ function CodePickerBody({ opts, close }: { opts: PickCodeOptions; close: (v: ID 
     const list = all
       .filter((r) => !excluded.has(r.code.id))
       .filter((r) => !q || r.code.name.toLowerCase().includes(q));
-    const items: { id: ID; name: string; depth: number; color: string }[] = list.map((r) => ({
+    const items: { id: ID; name: string; depth: number; color: string; path?: string }[] = list.map((r) => ({
       id: r.code.id,
       name: r.code.name,
       depth: q ? 0 : r.depth,
       color: r.code.color,
+      // die Trefferliste ist flach – ohne Oberkategorie wären gleichnamige Codes nicht zu unterscheiden
+      path: q && r.code.parentId ? getPath(project.codes, r.code.parentId) : undefined,
     }));
-    if (opts.allowRoot && !q) items.unshift({ id: ROOT_CHOICE, name: opts.rootLabel ?? 'Oberste Ebene', depth: 0, color: '' });
+    if (opts.allowRoot && !q) items.unshift({ id: ROOT_CHOICE, name: opts.rootLabel ?? t('Oberste Ebene'), depth: 0, color: '' });
     return items;
   }, [project.codes, query, excluded, opts.allowRoot, opts.rootLabel]);
 
@@ -97,6 +99,7 @@ function CodePickerBody({ opts, close }: { opts: PickCodeOptions; close: (v: ID 
                 <span className="swatch" style={{ background: r.color }} />
               )}
               <span className={r.id === ROOT_CHOICE ? 'em' : ''}>{r.name}</span>
+              {r.path && <span className="muted small picker-path">{r.path}</span>}
             </div>
           ))}
         </div>

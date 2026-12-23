@@ -1,7 +1,8 @@
 name: Release
 
 # Bei einem Versions-Tag (z. B. `git tag v1.0.0 && git push origin v1.0.0`)
-# entsteht ein GitHub-Release mit dem fertigen Webspace-Paket als ZIP.
+# entsteht ein GitHub-Release mit dem fertigen Webspace-Paket als ZIP. Vorher laufen alle Prüfungen,
+# auch die Browser-Tests: Eine Version, die sie nicht besteht, wird nicht veröffentlicht.
 
 on:
   push:
@@ -13,17 +14,29 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Tag und Versionsnummer müssen übereinstimmen
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $VERSION in package.json"
+            exit 1
+          fi
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser-Tests
+        run: npm run e2e
+        env:
+          CI: 'true'
       - name: Paket schnüren
         run: cd dist && zip -r "../qualicode-web-${GITHUB_REF_NAME}.zip" .
       - name: Release anlegen

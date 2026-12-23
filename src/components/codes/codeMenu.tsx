@@ -65,7 +65,7 @@ export function openMultiCodeMenu(ids: ID[], x: number, y: number) {
     },
     { label: t("Auswahl aufheben"), icon: <X size={15} />, shortcut: 'Esc', onClick: () => setCodeMulti([]) },
     { divider: true },
-    { label: t("{0} Codes löschen …", [n]), icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, disabled: !!locked, onClick: () => A.deleteCodesInteractive(ids) },
+    { label: t("{0} Codes löschen …", [n]), icon: <Trash2 size={15} />, shortcut: t('Entf'), danger: true, disabled: !!locked, onClick: () => A.deleteCodesInteractive(ids) },
   ];
   openMenu({ x, y }, items);
 }
@@ -123,7 +123,7 @@ export function openCodeMenu(id: ID, x: number, y: number) {
     },
     { label: t("Im Codebuch anzeigen"), icon: <BookOpen size={15} />, onClick: () => { select({ kind: 'code', id }); setView('codebook'); } },
     { divider: true },
-    { label: t("Löschen …"), icon: <Trash2 size={15} />, shortcut: 'Entf', danger: true, disabled: !!locked, onClick: () => A.deleteCodeInteractive(id) },
+    { label: t("Löschen …"), icon: <Trash2 size={15} />, shortcut: t('Entf'), danger: true, disabled: !!locked, onClick: () => A.deleteCodeInteractive(id) },
   ];
   openMenu({ x, y }, items);
 }

@@ -46,6 +46,8 @@ export function createCode(opts: { parentId?: ID | null; index?: number; name?: 
   if (!id) return null;
   if (edit) freshCodes.add(id);
   if (parentId) toggleCollapsed(parentId, false);
+  // Ein Filter im Codebaum würde den neuen Code verstecken – samt Eingabefeld für seinen Namen
+  if (!tree.matchesCodeFilter(code, state().codeFilter)) useStore.setState({ codeFilter: '' });
   select({ kind: 'code', id });
   if (edit) useStore.setState({ editingCodeId: id });
   return id;

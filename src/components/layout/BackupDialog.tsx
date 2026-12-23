@@ -21,7 +21,7 @@ import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
 import { isFolderLinked } from '../../store/folderService';
-import { t as tr, locale, decimal } from '../../i18n';
+import { t as tr, locale, decimal, tn } from '../../i18n';
 
 const reasonLabel = (r: BackupInfo['reason']) =>
   ({
@@ -176,7 +176,7 @@ function BackupBody({ close }: { close: () => void }) {
                   <div className="backup-item">
                     <span className="backup-time">{fmtTime(b.time)}</span>
                     <span className="muted small backup-meta">
-                      {reasonLabel(b.reason)} · {b.documents} {tr("Dok. ·")}{' '} {b.codes} {tr("Codes ·")}{' '} {b.segments} {tr("Segmente")}
+                      {reasonLabel(b.reason)} · {tr("{0} Dok.", [b.documents])} · {tn("{0} Code", "{0} Codes", b.codes)} · {tn("{0} Segment", "{0} Segmente", b.segments)}
                     </span>
                     <span className="backup-actions">
                       <button

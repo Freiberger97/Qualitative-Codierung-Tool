@@ -1164,6 +1164,13 @@ label.check {
 .picker-row.active {
   background: var(--selected);
 }
+.picker-path {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+}
 .hint {
   padding: 8px 10px;
   border-radius: var(--radius-sm);

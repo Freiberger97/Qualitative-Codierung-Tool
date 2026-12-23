@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Download, ListTree, Plus, Search, AlertCircle, Printer, Columns3 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { visibleRows } from '../../model/codeTree';
@@ -12,8 +12,10 @@ import { exportCodebook, printCodebook } from '../../store/exportActions';
 import { openOutlineImport } from '../codes/OutlineImport';
 import { openCodeMenu } from '../codes/codeMenu';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { isNativeApp } from '../../native/platform';
+import { mayEditCodebook } from '../../model/codebookLock';
+import { getCoderIdentity } from '../../io/participant';
 
 type Col = 'description' | 'anchorExamples' | 'codingRules' | 'memo';
 const COLS: { key: Col; label: string; placeholder: string }[] = [
@@ -31,7 +33,11 @@ export function CodebookView() {
   const showNumbers = useStore((s) => s.showNumbers);
   const selection = useStore((s) => s.selection);
   const [filter, setFilter] = useState('');
-  const [onlyMissing, setOnlyMissing] = useState(false);
+  /** „Ohne Definition“: gemerkte Codes – eine Zeile verschwindet nicht, während man ihre Definition schreibt */
+  const [missing, setMissing] = useState<Set<ID> | null>(null);
+  const lock = project.codebookLock;
+  const readOnly = !mayEditCodebook(lock, getCoderIdentity().id);
+  const lockTitle = readOnly ? t("Kategoriensystem gesperrt (von {0})", [lock?.byName ?? '']) : undefined;
   const [cols, setCols] = useState<Record<Col, boolean>>(() =>
     loadUiPref('global', 'codebookCols', { description: true, anchorExamples: true, codingRules: true, memo: false }),
   );
@@ -40,15 +46,21 @@ export function CodebookView() {
   const collapsedSet = useMemo(() => new Set(Object.keys(collapsed)), [collapsed]);
   const rows = useMemo(() => {
     let r = visibleRows(project.codes, collapsedSet, filter, treeIndex(project.codes));
-    if (onlyMissing) r = r.filter((x) => !x.code.description.trim());
+    if (missing) r = r.filter((x) => missing.has(x.code.id) || !x.code.description.trim());
     return r;
-  }, [project.codes, collapsedSet, filter, onlyMissing]);
+  }, [project.codes, collapsedSet, filter, missing]);
 
   const all = Object.values(project.codes);
   const defined = all.filter((c) => c.description.trim()).length;
   const withAnchor = all.filter((c) => c.anchorExamples.trim()).length;
-  const activeCols = COLS.filter((c) => cols[c.key]);
   const selectedId = selection?.kind === 'code' ? selection.id : null;
+  // Ein eben angelegter Code bliebe hinter dem Filter unsichtbar
+  const known = useRef(project.codes);
+  useEffect(() => {
+    if (selectedId && project.codes[selectedId] && !known.current[selectedId]) setFilter('');
+    known.current = project.codes;
+  }, [selectedId, project.codes]);
+  const activeCols = COLS.filter((c) => cols[c.key]);
   const gridTemplate = `minmax(240px, 1.1fr) ${activeCols.map((c) => (c.key === 'description' ? 'minmax(220px, 1.4fr)' : 'minmax(170px, 1fr)')).join(' ')} 64px`;
   const minWidth = 240 + activeCols.reduce((n, c) => n + (c.key === 'description' ? 220 : 170), 0) + 64;
 
@@ -96,7 +108,7 @@ export function CodebookView() {
           <div>
             <h2>{t("Codierleitfaden")}</h2>
             <span className="muted small">
-              {all.length} {t("Kategorien ·")}{' '} {defined} {t("mit Definition ·")}{' '} {withAnchor} {t("mit Ankerbeispiel")}
+              {tn("{0} Kategorie", "{0} Kategorien", all.length)} · {defined} {t("mit Definition ·")}{' '} {withAnchor} {t("mit Ankerbeispiel")}
             </span>
           </div>
         </div>
@@ -106,8 +118,9 @@ export function CodebookView() {
             <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("Kategorien filtern …")} />
           </div>
           <button
-            className={`small ${onlyMissing ? 'toggled-btn' : ''}`}
-            onClick={() => setOnlyMissing(!onlyMissing)}
+            className={`small ${missing ? 'toggled-btn' : ''}`}
+            aria-pressed={!!missing}
+            onClick={() => setMissing(missing ? null : new Set(all.filter((c) => !c.description.trim()).map((c) => c.id)))}
             title={t("Nur Kategorien ohne Definition anzeigen")}
           >
             <AlertCircle size={14} /> {t("Ohne Definition (")}{all.length - defined})
@@ -169,7 +182,7 @@ export function CodebookView() {
                   )}
                   <span className="swatch" style={{ background: c.color }} />
                   {showNumbers && <span className="code-number">{r.number}</span>}
-                  <CodeNameCell id={c.id} name={c.name} />
+                  <CodeNameCell id={c.id} name={c.name} readOnly={readOnly} title={lockTitle} />
                 </div>
                 {activeCols.map((col) => (
                   <div key={col.key} role="cell" className={`cb-cell ${col.key} ${col.key === 'description' && !c.description.trim() ? 'missing' : ''}`}>
@@ -179,6 +192,8 @@ export function CodebookView() {
                       onChange={(v) => A.setCodeField(c.id, col.key, v)}
                       placeholder={col.placeholder}
                       minRows={1}
+                      readOnly={readOnly && col.key !== 'memo'}
+                      title={col.key === 'memo' ? undefined : lockTitle}
                       ariaLabel={t('{0} von {1}', [col.label, c.name])}
                     />
                   </div>
@@ -201,6 +216,8 @@ export function CodebookView() {
             <Plus size={14} />
             <input
               value={newRoot}
+              disabled={readOnly}
+              title={lockTitle}
               aria-label={t("Neue Hauptkategorie")}
               placeholder={t("Neue Hauptkategorie … (Enter)")}
               onChange={(e) => setNewRoot(e.target.value)}
@@ -220,7 +237,7 @@ export function CodebookView() {
   );
 }
 
-function CodeNameCell({ id, name }: { id: ID; name: string }) {
+function CodeNameCell({ id, name, readOnly, title }: { id: ID; name: string; readOnly?: boolean; title?: string }) {
   const [local, setLocal] = useState(name);
   const [focused, setFocused] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -234,6 +251,8 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
       rows={1}
       className="cb-name-input"
       value={value}
+      readOnly={readOnly}
+      title={title}
       onFocus={() => {
         cancelled.current = false;
         setLocal(name);

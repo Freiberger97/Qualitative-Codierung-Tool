@@ -547,11 +547,12 @@ export function setView(view: ViewKind) {
   setState({ view });
 }
 
-export function select(selection: Selection, opts: { keepMulti?: boolean } = {}) {
+/** `open`: Detailbereich auch auf schmalen Bildschirmen aufklappen – wenn er das eigentliche Ziel des Klicks ist */
+export function select(selection: Selection, opts: { keepMulti?: boolean; open?: boolean } = {}) {
   setState({
     selection,
     // auf schmalen Bildschirmen (Schublade) nicht bei jeder Auswahl aufklappen
-    inspectorOpen: selection && !narrowScreen() ? true : get().inspectorOpen,
+    inspectorOpen: selection && (opts.open || !narrowScreen()) ? true : get().inspectorOpen,
     codeMulti: opts.keepMulti ? get().codeMulti : [],
     codeSelectMode: opts.keepMulti ? get().codeSelectMode : false,
   });

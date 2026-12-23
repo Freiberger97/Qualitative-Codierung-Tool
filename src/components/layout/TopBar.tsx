@@ -260,7 +260,7 @@ export function projectMenuItems(): MenuItem[] {
   const encrypted = !!useStore.getState().project?.encryption;
   const items: MenuItem[] = [
     { header: tr("Projekt") },
-    { label: tr("Projektinformationen"), icon: <Info size={15} />, onClick: () => select({ kind: 'project' }) },
+    { label: tr("Projektinformationen"), icon: <Info size={15} />, onClick: () => select({ kind: 'project' }, { open: true }) },
     {
       label: tr("Umbenennen …"),
       icon: <FileUp size={15} />,

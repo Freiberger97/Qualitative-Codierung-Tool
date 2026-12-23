@@ -20,7 +20,10 @@ function SpeakersBody({ close }: { close: () => void }) {
   const codeSpeaker = async (label: string, asNew: boolean) => {
     const ranges = speakerRanges(project, label);
     let codeId: string | null = null;
-    if (asNew) {
+    // Doppelklick oder zweiter Aufruf: denselben Code weiterverwenden statt einen gleichnamigen anzulegen
+    const existing = Object.values(useStore.getState().project!.codes).find((c) => !c.parentId && c.name === `Sprecher ${label}`);
+    if (asNew && existing) codeId = existing.id;
+    else if (asNew) {
       update(t("Code „Sprecher {0}“ angelegt", [label]), (p) => {
         codeId = addCode(p, { name: `Sprecher ${label}`, description: t("Alle Beiträge mit der Kennung „{0}:“ (automatisch codiert).", [label]) }).id;
       });

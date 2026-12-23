@@ -2,11 +2,12 @@ import { X } from 'lucide-react';
 import { t } from '../../i18n';
 
 /** Gewicht 0–100 mit Schieberegler; leer = ungewichtet. */
-export function WeightInput({ value, onChange }: { value: number | undefined; onChange: (v: number | undefined) => void }) {
+export function WeightInput({ id, value, onChange }: { id?: string; value: number | undefined; onChange: (v: number | undefined) => void }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(100, Math.round(v))));
   return (
     <div className={`weight-input ${value === undefined ? 'unset' : ''}`}>
       <input
+        id={id}
         type="range"
         min={0}
         max={100}

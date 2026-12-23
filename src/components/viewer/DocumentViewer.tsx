@@ -39,6 +39,7 @@ import { useProject, useViewProject, segmentsOfDocuments, treeIndex } from '../.
 import * as A from '../../store/actions';
 import { selectionToRange, selectRange, locateOffset, offsetLocator, rangeFor } from './selection';
 import { QuickCode } from './QuickCode';
+import { useKeptScroll } from './keptScroll';
 import { SELECTION_MIME } from '../dnd';
 import { menuJustClosed, openMenu, type MenuItem } from '../common/Menu';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
@@ -49,7 +50,7 @@ import { documentSpeakers, isInterviewer } from '../../model/speakers';
 import { usingTouch } from '../touch';
 import { segClass, segIdOfClass } from './segClass';
 import { mayEditCodebook } from '../../model/codebookLock';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, locale, tn } from '../../i18n';
 import { findTimeMarks, offsetAtTime, timeAt, formatClock, maskedText, type TimeMark } from '../../model/timecodes';
 import { MediaBar } from '../media/MediaBar';
 import { seekMedia, useMediaDerived } from '../../store/mediaService';
@@ -131,7 +132,8 @@ const ParagraphView = memo(function ParagraphView({ para, text, segs, codes, vis
       if (vis.length) {
         const shadows = vis
           .slice(0, 4)
-          .map((s, k) => `inset 0 -${2 * (k + 1)}px 0 0 ${codes[s.codeId].color}`)
+          // ab drei Codes dünnere Linien – sonst wächst der Stapel in die Schrift und sieht aus wie durchgestrichen
+          .map((s, k) => `inset 0 -${(vis.length > 2 ? 1 : 2) * (k + 1)}px 0 0 ${codes[s.codeId].color}`)
           .join(', ');
         style = { backgroundColor: withAlpha(codes[vis[0].codeId].color, vis.length > 1 ? 0.26 : 0.18), boxShadow: shadows };
         cls += ' coded';
@@ -243,6 +245,18 @@ function Stripes({
   );
 }
 
+/** Detailbereich öffnen und gleich in das Kommentarfeld springen */
+function editComment(id: ID) {
+  select({ kind: 'segment', id }, { open: true });
+  let tries = 0;
+  const focus = () => {
+    const field = document.querySelector<HTMLElement>(`[data-comment-of="${id}"] textarea`);
+    if (field) field.focus();
+    else if (tries++ < 20) requestAnimationFrame(focus);
+  };
+  requestAnimationFrame(focus);
+}
+
 function segmentMenu(id: ID, x: number, y: number) {
   const p = useStore.getState().project!;
   const s = p.segments[id];
@@ -250,8 +264,8 @@ function segmentMenu(id: ID, x: number, y: number) {
   const c = p.codes[s.codeId];
   openMenu({ x, y }, [
     { header: c?.name ?? tr("Segment") },
-    { label: tr("Segment auswählen"), icon: <MousePointerClick size={15} />, onClick: () => select({ kind: 'segment', id }) },
-    { label: tr("Kommentar bearbeiten"), icon: <MessageSquareText size={15} />, onClick: () => select({ kind: 'segment', id }) },
+    { label: tr("Segment auswählen"), icon: <MousePointerClick size={15} />, onClick: () => select({ kind: 'segment', id }, { open: true }) },
+    { label: tr("Kommentar bearbeiten"), icon: <MessageSquareText size={15} />, onClick: () => editComment(id) },
     { label: tr("Als Ankerbeispiel übernehmen"), icon: <Quote size={15} />, onClick: () => A.addAnchorExample(id) },
     { label: tr("Code ändern …"), icon: <Tags size={15} />, onClick: () => A.changeSegmentCode(id) },
     { divider: true },
@@ -279,7 +293,7 @@ function NoDocument() {
       <h2>{count ? tr("Dokument auswählen") : tr("Dokumente importieren")}</h2>
       <p className="muted">
         {count
-          ? tr("Wählen Sie links ein Dokument aus, um es zu lesen und zu codieren.")
+          ? tr("Wählen Sie ein Dokument aus, um es zu lesen und zu codieren.")
           : tr("Importieren Sie Interviews, Protokolle oder andere Texte (DOCX, PDF, RTF, TXT, Markdown, HTML) – oder fügen Sie Text direkt ein.")}
       </p>
       {!count && (
@@ -295,6 +309,9 @@ function NoDocument() {
     </div>
   );
 }
+
+/** Zuletzt angesprungene Fundstelle: Beim Wechsel zurück ins Dokument gilt die Leseposition, nicht noch einmal der alte Sprung */
+let reachedFocus = -1;
 
 function DocumentView({ doc }: { doc: QDocument }) {
   const project = useViewProject();
@@ -454,9 +471,12 @@ function DocumentView({ doc }: { doc: QDocument }) {
     return () => ro.disconnect();
   }, [showPdf]);
 
+  useKeptScroll(scrollRef, `text:${doc.id}`, !showPdf);
+
   /* ---------- Zu Fundstelle scrollen ---------- */
   useEffect(() => {
-    if (!focusTarget || focusTarget.documentId !== doc.id || !textRef.current) return;
+    if (!focusTarget || focusTarget.documentId !== doc.id || !textRef.current || focusTarget.nonce === reachedFocus) return;
+    reachedFocus = focusTarget.nonce;
     const loc = locateOffset(textRef.current, focusTarget.start);
     const el = loc?.node.nodeType === Node.TEXT_NODE ? loc.node.parentElement : (loc?.node as HTMLElement | undefined);
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -619,6 +639,13 @@ function DocumentView({ doc }: { doc: QDocument }) {
     document.querySelector(`.para[data-pstart="${target.start}"]`)?.scrollIntoView({ block: 'nearest' });
   };
 
+  // Schließt sich das Schnellcodier-Fenster, geht der Fokus zurück in den Text – sonst liefen die nächsten Tasten ins Leere
+  const hadPending = useRef(false);
+  useEffect(() => {
+    if (hadPending.current && !docPending && (!document.activeElement || document.activeElement === document.body)) scrollRef.current?.focus({ preventScroll: true });
+    hadPending.current = !!docPending;
+  }, [docPending]);
+
   /* ---------- Codierfortschritt ---------- */
   const me = getCoderIdentity().id;
   const done = useStore((s) => (s.project ? isDone(s.project, doc.id, me) : false));
@@ -673,7 +700,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
   }, [gotoNextUncoded]);
 
   const onKeyUp = (e: React.KeyboardEvent) => {
-    if (e.shiftKey) captureSelection();
+    if ((e.target as HTMLElement).closest('input, textarea, .quick-code')) return;
+    if (e.shiftKey && !e.altKey) captureSelection();
     if (e.key === 'Escape') {
       setPending(null);
       window.getSelection()?.removeAllRanges();
@@ -713,7 +741,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
       items.push({
         label: tr("{0} – auswählen", [`${c?.name}${who(id)}`]),
         icon: <span className="swatch" style={{ background: c?.color }} />,
-        onClick: () => select({ kind: 'segment', id }),
+        onClick: () => select({ kind: 'segment', id }, { open: true }),
       });
     }
     items.push({ divider: true });
@@ -871,7 +899,8 @@ function DocumentView({ doc }: { doc: QDocument }) {
           <div>
             <h2 title={doc.name}>{doc.name}</h2>
             <span className="muted small">
-              {tr('{0} Absätze · {1} Wörter · {2} Codierungen', [paras.length, words.toLocaleString(locale()), docSegs.length])}
+              {tn('{0} Absatz', '{0} Absätze', paras.length)} · {tn('{1} Wort', '{1} Wörter', words, [words.toLocaleString(locale())])} ·{' '}
+              {tn('{0} Codierung', '{0} Codierungen', docSegs.length)}
               {cov.total > 0 && (
                 <span className="doc-coverage" title={tr("{0} von {1} zu codierenden Absätzen tragen mindestens eine Codierung (Interviewer-Beiträge zählen nicht mit).", [cov.coded, cov.total])}>
                   {' · '}
@@ -1019,6 +1048,7 @@ function DocumentView({ doc }: { doc: QDocument }) {
           tabIndex={0}
           aria-label={tr('Dokumenttext – Alt+Pfeiltasten wählen Absätze zum Codieren aus')}
           onKeyDown={onViewerKey}
+          onKeyUp={onKeyUp}
         >
           <div className={`viewer-content ${dimInterviewer ? 'dim-interviewer' : ''} ${hasMedia ? 'media-doc' : ''}`} ref={contentRef} style={{ fontSize }}>
             <style>{dynamicCss}</style>
@@ -1028,7 +1058,6 @@ function DocumentView({ doc }: { doc: QDocument }) {
               ref={textRef}
               onMouseDown={onMouseDown}
               onMouseUp={onMouseUp}
-              onKeyUp={onKeyUp}
               onContextMenu={onContextMenu}
               onDragStart={onDragStart}
             >

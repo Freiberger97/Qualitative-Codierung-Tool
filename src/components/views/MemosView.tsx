@@ -8,7 +8,7 @@ import { select, showSegment } from '../../store/store';
 import { useViewProject, codePreorder } from '../../store/derived';
 import { allDocumentsOrdered } from '../../model/projectOps';
 import { downloadText, exportName } from '../../io/download';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 import { asButton } from '../keys';
 
@@ -48,7 +48,7 @@ export function MemosView() {
   const items = useMemo(() => {
     const out: MemoItem[] = [];
     if (project.memo.trim())
-      out.push({ key: 'p', kind: 'project', title: project.name, text: project.memo, onOpen: () => select({ kind: 'project' }) });
+      out.push({ key: 'p', kind: 'project', title: project.name, text: project.memo, onOpen: () => select({ kind: 'project' }, { open: true }) });
     for (const r of codePreorder(project.codes))
       if (r.code.memo.trim())
         out.push({
@@ -58,12 +58,12 @@ export function MemosView() {
           subtitle: getPath(project.codes, r.code.id),
           text: r.code.memo,
           color: r.code.color,
-          onOpen: () => select({ kind: 'code', id: r.code.id }),
+          onOpen: () => select({ kind: 'code', id: r.code.id }, { open: true }),
         });
     const docs = allDocumentsOrdered(project);
     for (const d of docs)
       if (d.memo.trim())
-        out.push({ key: `d${d.id}`, kind: 'document', title: d.name, text: d.memo, onOpen: () => select({ kind: 'document', id: d.id }) });
+        out.push({ key: `d${d.id}`, kind: 'document', title: d.name, text: d.memo, onOpen: () => select({ kind: 'document', id: d.id }, { open: true }) });
     for (const d of docs) {
       const segs = Object.values(project.segments)
         .filter((s) => s.documentId === d.id && s.comment.trim())
@@ -125,7 +125,7 @@ export function MemosView() {
             <NotebookPen size={18} className="accent" />
             <div>
               <h2>{t("Projektlogbuch")}</h2>
-              <span className="muted small">{logCount} {t("Einträge")}</span>
+              <span className="muted small">{tn("{0} Eintrag", "{0} Einträge", logCount)}</span>
             </div>
           </div>
           {switcher}
@@ -140,7 +140,7 @@ export function MemosView() {
           <StickyNote size={18} className="accent" />
           <div>
             <h2>{t("Memos & Kommentare")}</h2>
-            <span className="muted small">{items.length} {t("Einträge")}</span>
+            <span className="muted small">{tn("{0} Eintrag", "{0} Einträge", items.length)}</span>
           </div>
         </div>
         {switcher}
@@ -171,6 +171,7 @@ export function MemosView() {
           </div>
         ) : (
           <div className="memo-list">
+            {visible.length === 0 && <p className="muted pad">{t("Keine passenden Einträge.")}</p>}
             {visible.map((i) => {
               const header =
                 i.kind !== lastKind ? (
