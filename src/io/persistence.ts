@@ -1,4 +1,5 @@
 import { createStore, get, set, del, update } from 'idb-keyval';
+import { removeMedia, removeOriginal } from './mediaStore';
 import type { Project, ProjectMeta } from '../model/types';
 import { sanitizeProject } from '../model/projectOps';
 
@@ -54,7 +55,6 @@ export async function deleteProject(id: string): Promise<void> {
     if (!other) return; // nicht lesbar: es könnte dieselben Dateien nutzen – lieber behalten
     for (const d of Object.values(other.documents ?? {})) if (d.media || d.original) stillUsed.add(d.id);
   }
-  const { removeMedia, removeOriginal } = await import('./mediaStore');
   await Promise.all(
     mediaDocs.filter((d) => !stillUsed.has(d)).flatMap((d) => [removeMedia(d).catch(() => undefined), removeOriginal(d).catch(() => undefined)]),
   );

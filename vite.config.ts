@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
+
+/** Bibliotheken, die jede Ansicht braucht: eigenes Paket, das bei Updates der App im Zwischenspeicher bleibt */
+const VENDOR = /node_modules\/(?:react|react-dom|scheduler|use-sync-external-store|zustand|immer|idb-keyval|fflate|lucide-react|react-resizable-panels|@capacitor\/core)\//;
 
 /**
  * Content-Security-Policy der ausgelieferten App – rein lokal: Alles kommt von hier (bzw. aus dem
@@ -25,6 +29,7 @@ const CSP = [
 ].join('; ');
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     {
@@ -81,6 +86,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        manualChunks: (id) => (VENDOR.test(id) ? 'vendor' : id.endsWith('/i18n/en.json') ? 'en' : undefined),
         // .mjs (pdf.js-Worker) als .js ausliefern: ältere Webserver kennen den Dateityp sonst nicht
         assetFileNames: (info) =>
           (info.names?.[0] ?? info.name ?? '').endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',

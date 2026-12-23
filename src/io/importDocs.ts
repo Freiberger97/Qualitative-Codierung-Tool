@@ -1,3 +1,4 @@
+import { pdfToText } from './pdf'; // lädt pdf.js selbst erst bei Bedarf
 import { t as tr } from '../i18n';
 import { cuesToTranscript, looksLikeSubtitles, MEDIA_EXTENSIONS, parseSubtitles } from '../model/timecodes';
 /**
@@ -337,7 +338,6 @@ export async function importDocumentFile(file: File, removeEmptyLines = true): P
       text = cuesToTranscript(parseSubtitles(decodeText(buf)));
       break;
     case 'pdf': {
-      const { pdfToText } = await import('./pdf');
       let res;
       try {
         res = await pdfToText(buf.slice(0)); // pdf.js übernimmt den Puffer

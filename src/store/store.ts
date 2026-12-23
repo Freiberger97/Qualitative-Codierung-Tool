@@ -10,6 +10,7 @@ import { nowIso, uid } from '../model/ids';
 import { loadUiPref, rememberLastProject, saveUiPref } from '../io/persistence';
 import { mergeProjects } from '../model/merge';
 import { carryTombstones } from '../model/tombstones';
+import { collectMediaGarbage } from './mediaGc';
 import { stampChanges } from '../model/fieldTimes';
 import { diffHunks, mapPosition } from '../model/textDiff';
 import { t as tr } from '../i18n';
@@ -230,7 +231,7 @@ export function closeProject() {
   setState({ project: null, past: [], future: [], ...initialUi });
   rememberLastProject(null);
   // Aufnahmen/PDFs gelöschter Dokumente erst jetzt entfernen (Rückgängig ist nicht mehr möglich)
-  void import('./mediaGc').then((m) => m.collectMediaGarbage()).catch(() => undefined);
+  void collectMediaGarbage().catch(() => undefined);
 }
 
 /* ------------------------------------------------------------------ */

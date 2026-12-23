@@ -17,7 +17,7 @@ import { t as tr } from '../i18n';
  * Positionen werden in Unicode-Codepoints angegeben (nicht UTF-16).
  */
 
-const ORIGIN = 'QualiCode 0.1';
+const ORIGIN = `QualiCode ${__APP_VERSION__}`;
 
 /** Text → Bytes; als Uint8Array dieses Realms (wichtig für fflate-Typprüfungen). */
 const u8 = (s: string) => new Uint8Array(strToU8(s));
@@ -324,7 +324,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const usersEl = child(root, 'Users');
   if (usersEl) for (const u of children(usersEl, 'User')) users.set(u.getAttribute('guid') ?? '', u.getAttribute('name') ?? '');
   // eigene Dateien: Codierungen ohne Person tragen den Standardbenutzer des Projekts – beim Einlesen wieder „ohne Zuordnung“
-  const unassignedUser = root.getAttribute('origin') === ORIGIN ? root.getAttribute('creatingUserGUID') : null;
+  const unassignedUser = root.getAttribute('origin')?.startsWith('QualiCode ') ? root.getAttribute('creatingUserGUID') : null;
   const coderFor = (userGuid: string | null): string | undefined => {
     if (!userGuid || userGuid === unassignedUser) return undefined;
     const id = GUID_RE.test(userGuid) ? userGuid : uid();

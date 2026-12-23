@@ -3,6 +3,7 @@ import { saveProject } from '../io/persistence';
 import { useStore, toast, dismissToast } from './store';
 import { commitPendingInput } from './pendingInput';
 import { hasUnsavedEditor } from '../components/common/modal';
+import { exportProjectFile } from './exportActions';
 import { t } from '../i18n';
 
 /**
@@ -28,7 +29,7 @@ function reportFailure() {
   errorToast = toast(
     t("Änderungen konnten nicht gespeichert werden – vermutlich ist der Speicher voll. Bitte das Projekt jetzt als Datei sichern, bevor Sie das Fenster schließen."),
     'error',
-    { ms: 0, action: { label: t("Als Datei sichern"), run: () => void import('./exportActions').then((m) => m.exportProjectFile()) } },
+    { ms: 0, action: { label: t("Als Datei sichern"), run: () => void exportProjectFile() } },
   );
 }
 

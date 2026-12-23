@@ -215,6 +215,7 @@ export function ProjectStart() {
             </div>
           </div>
         </section>
+        <p className="muted small start-version">QualiCode {__APP_VERSION__}</p>
       </div>
     </div>
   );
