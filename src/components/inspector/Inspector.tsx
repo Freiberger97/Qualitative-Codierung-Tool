@@ -716,7 +716,7 @@ function ProjectInspector() {
         <h3>{t("So geht's")}</h3>
         <ol>
           <li>
-            <strong>{t("Dokumente importieren")}</strong> {t("– links oben (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.")}
+            <strong>{t("Dokumente importieren")}</strong> {t("– im Bereich „Dokumente“ (DOCX, PDF, RTF, TXT …) oder per Drag & Drop.")}
           </li>
           <li>
             <strong>{t("Codesystem aufbauen")}</strong> – <kbd>+</kbd> {t("klicken, Namen tippen,")}{' '} <kbd>{t("Enter")}</kbd> {t("für den nächsten Code,")}{' '}
