@@ -200,24 +200,27 @@ function checkAlive(title) {
 function whyGone() {
   const exits = sh(`dumpsys activity exit-info ${PKG}`).split('\n').filter((l) => /reason=|description=|process=/.test(l));
   for (const l of exits.slice(0, 12)) console.log(`    Ende: ${l.trim().slice(0, 300)}`);
-  const re = /lmkd|lowmemorykiller|Killing \d+:|has died|Force stopping|Fatal signal|FATAL|Render process|renderer|WebViewUpdate|SIGTRAP|Abort message|due to/i;
-  const about = /webview|sandboxed|chromium|libc|DEBUG|lmkd|lowmemory|qualicode/i;
-  const lines = sh('logcat -d -b main,system,crash,events -v time').split('\n').filter((l) => re.test(l) && about.test(l));
+  const re = /Kill '|wm_relaunch|wm_on_create|wm_on_destroy|wm_restart|Killing \d+:|has died|Force stopping|Fatal signal|FATAL|Render process|renderer|WebViewUpdate|SIGTRAP|Abort message|due to/i;
+  const about = /webview|sandboxed|chromium|libc|DEBUG|lowmemory|qualicode/i;
+  const noise = /viewroot_draw|SystemServerTiming/;
+  const lines = sh('logcat -d -b main,system,crash,events -v time').split('\n').filter((l) => re.test(l) && about.test(l) && !noise.test(l));
   for (const l of lines.slice(-50)) console.log(`    Log: ${l.slice(0, 260)}`);
   console.log(`    Speicher: ${sh('grep -E "MemTotal|MemAvailable|SwapFree" /proc/meminfo').replace(/\s+/g, ' ')}`);
 }
-async function part(title, fn, recover = async () => {}) {
+async function part(title, fn, recover = async () => {}, state = async () => '') {
   try {
     clearSystemDialogs();
     await fn();
     checkAlive(title);
   } catch (e) {
     failed++;
-    console.log(`  ✗ ${title}: ${String(e?.message ?? e).split('\n').slice(0, 3).join(' | ')}`);
+    console.log(`  ✗ ${title}: ${String(e?.message ?? e).split('\n').slice(0, 9).map((l) => l.trim()).join(' | ').slice(0, 900)}`);
+    console.log(`    Seite: ${await state()}`);
     console.log(`    Fenster im Vordergrund: ${focus()}`);
     console.log(`    Auf dem Bildschirm: ${visibleTexts()}`);
     shot(`fehler-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
-    checkAlive(title);
+    if (pidOf() === appPid) whyGone();
+    else checkAlive(title);
     try {
       clearSystemDialogs();
     } catch {
@@ -296,6 +299,15 @@ async function remoteFlow(release) {
     await page.locator('.brand').click();
     await page.locator('.menu-item', { hasText: label }).click();
   };
+  /** Zustand der Seite nach einem Fehler: noch verbunden, sichtbar, zeichnet sie noch? */
+  const state = async () => {
+    if (page.isClosed()) return 'nicht mehr verbunden (WebView beendet oder neu aufgebaut)';
+    const probe = page.evaluate(async () => {
+      const draws = await Promise.race([new Promise((r) => requestAnimationFrame(() => r(true))), new Promise((r) => setTimeout(() => r(false), 2000))]);
+      return `${location.href}, ${document.visibilityState}, zeichnet ${draws ? 'ja' : 'nein'}, ${document.querySelectorAll('.start-card').length} Startkarten`;
+    });
+    return Promise.race([probe.catch((e) => `Fehler: ${String(e.message).split('\n')[0]}`), sleep(5000).then(() => 'antwortet nicht')]);
+  };
   /** Aufräumen nach einem Fehler: Fremdes Fenster und offene Dialoge schließen */
   const recover = async () => {
     for (let i = 0; i < 3 && !inFront(); i++) {
@@ -332,7 +344,7 @@ async function remoteFlow(release) {
     check(workers === 0, 'kein Service Worker in der App');
     check((await page.locator('.start-card', { hasText: L('Gemeinsamer Ordner') }).count()) === 0, 'Startseite ohne „Gemeinsamer Ordner“');
     shot(`${tag}start`);
-  }, recover);
+  }, recover, state);
 
   await part('Beispielprojekt', async () => {
     await page.locator('.start-card', { hasText: L('Beispielprojekt') }).click();
@@ -360,7 +372,7 @@ async function remoteFlow(release) {
     } else {
       note('breiter Bildschirm: Spalten-Layout wie am Tablet');
     }
-  }, recover);
+  }, recover, state);
 
   await part('Codieren', async () => {
     const stripes = await page.locator('.stripe').count();
@@ -373,7 +385,7 @@ async function remoteFlow(release) {
     await page.locator('.quick-code .qc-item').first().click();
     await until(async () => (await page.locator('.stripe').count()) > stripes, 'neue Codierung erscheint');
     ok('Absatz markiert und codiert');
-  }, recover);
+  }, recover, state);
 
   await part('Markieren mit dem Finger', async () => {
     // echte Berührung: langes Drücken markiert ein Wort, das Schnellfenster erscheint, ein Code wird angetippt
@@ -421,7 +433,7 @@ async function remoteFlow(release) {
     ok('Code per Fingertipp vergeben');
     await sleep(800);
     shot(`${tag}finger-codiert`);
-  }, recover);
+  }, recover, state);
 
   await part('Antippen einer codierten Stelle', async () => {
     // Touch kennt keinen Rechtsklick: Antippen zeigt, was an der Stelle codiert ist
@@ -444,7 +456,7 @@ async function remoteFlow(release) {
     back();
     await page.locator('.menu').waitFor({ state: 'detached', timeout: 10_000 });
     check(await inFront(), 'Zurück-Taste schließt das Menü, die App bleibt offen');
-  }, recover);
+  }, recover, state);
 
   await part('Bildschirmtastatur', async () => {
     sh('settings put secure show_ime_with_hard_keyboard 1');
@@ -481,7 +493,7 @@ async function remoteFlow(release) {
     back(); // jetzt die Schublade
     await page.locator('.sidebar-drawer').waitFor({ state: 'detached', timeout: 10_000 });
     ok('danach schließt die Zurück-Taste die Schublade');
-  }, recover);
+  }, recover, state);
 
   await part('Speichern', async () => {
     const before = files();
@@ -512,7 +524,7 @@ async function remoteFlow(release) {
       /* unten gemeldet */
     }
     check(!!parsed && text.includes(projectName), `Projektdatei ist vollständig lesbar (${text.length} Zeichen)`);
-  }, recover);
+  }, recover, state);
 
   await part('Zweite Datei und Binärformat', async () => {
     // gleicher Name: nichts überschreiben, sondern eine weitere Datei
@@ -529,7 +541,7 @@ async function remoteFlow(release) {
     await sleep(1500); // letzte Stücke abwarten
     const entries = Object.keys(unzipSync(new Uint8Array(pull(qdpx))));
     check(entries.some((e) => e.endsWith('.qde')), `REFI-QDA-Export ist ein unbeschädigtes ZIP (${entries.length} Einträge)`, entries.join(', '));
-  }, recover);
+  }, recover, state);
 
   await part('Sicherungsdatei', async () => {
     const before = files();
@@ -568,7 +580,7 @@ async function remoteFlow(release) {
     check(!!parsed, 'aktualisierte Sicherungsdatei ist vollständig lesbar');
     back();
     await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
-  }, recover);
+  }, recover, state);
 
   if (Object.keys(foreign).length) {
     const changed = Object.keys(foreign).filter((f) => md5(f) !== foreign[f]);
@@ -630,7 +642,7 @@ async function remoteFlow(release) {
       back();
       await page.locator('.sidebar-drawer').waitFor({ state: 'detached' });
     }
-  }, recover);
+  }, recover, state);
 
   await part('Zurück-Taste und Neustart', async () => {
     projectName = ((await page.locator('.project-name').textContent()) ?? '').trim();
@@ -661,7 +673,7 @@ async function remoteFlow(release) {
     await page.locator('.para').first().waitFor();
     await sleep(2500); // im Emulator hinkt das Bild der Seite hinterher
     shot(`${tag}neustart`);
-  }, recover);
+  }, recover, state);
 
   await part('Android beendet die WebView', async () => {
     // Bei knappem Speicher beendet Android den Anzeigeprozess der WebView. Die App muss das überstehen.
@@ -676,7 +688,7 @@ async function remoteFlow(release) {
     await page.locator('.para').first().waitFor();
     await sleep(2500);
     shot(`${tag}webview-neu`);
-  }, recover);
+  }, recover, state);
   appPid = '';
 
   check(problems.length === 0, 'keine Fehler in der Konsole der App', problems.join(' | '));
@@ -740,7 +752,26 @@ async function run(apk, release) {
   }
 }
 
+/**
+ * Der Emulator gilt als gestartet, während Android noch hochfährt (Nutzer gesperrt, Startbildschirm lädt).
+ * In dieser Zeit hängen Programme, und Eingaben gehen verloren – erst danach sagt der Probelauf etwas aus.
+ */
+async function waitForBoot() {
+  const start = Date.now();
+  const cores = Number(sh('nproc')) || 2;
+  const load = () => Number(sh('cat /proc/loadavg').split(' ')[0]);
+  try {
+    await until(() => sh('getprop sys.boot_completed') === '1' && /RUNNING_UNLOCKED/.test(sh('dumpsys user')), 'Android entsperrt', 120_000);
+    await until(() => /launcher/i.test(focus()), 'Startbildschirm erscheint', 60_000);
+    await until(() => load() < cores * 1.5, 'Android kommt zur Ruhe', 180_000);
+  } catch (e) {
+    note(`${e.message} – der Probelauf beginnt trotzdem`);
+  }
+  note(`Emulator bereit nach ${Math.round((Date.now() - start) / 1000)} s (${cores} Kerne, Last ${load()})`);
+}
+
 fs.mkdirSync(OUT, { recursive: true });
+await waitForBoot();
 for (const [apk, release] of [[debugApk, false], [releaseApk, true]]) {
   if (!apk) continue;
   try {
