@@ -1,8 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 export function fitHeight(el: HTMLTextAreaElement) {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight + 2}px`;
+}
+
+/** Höhe an den Inhalt anpassen – auch, wenn sich die Breite ändert (Spalten oder Panels verändert) */
+export function useFitHeight(ref: RefObject<HTMLTextAreaElement>, value: string) {
+  useLayoutEffect(() => {
+    if (ref.current) fitHeight(ref.current);
+  }, [ref, value]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        fitHeight(el);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
 }
 
 interface Props {
@@ -34,25 +54,7 @@ export function AutoTextarea({ value, onChange, placeholder, minRows = 2, classN
     if (!focused.current) setLocal(value);
   }, [value]);
 
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el) fitHeight(el);
-  }, [local]);
-
-  // Höhe neu berechnen, wenn sich die Breite ändert (z. B. Spalten oder Panels verändert)
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    let w = el.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== w) {
-        w = el.clientWidth;
-        fitHeight(el);
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useFitHeight(ref, local);
 
   const flush = (v: string) => {
     if (timer.current) clearTimeout(timer.current);

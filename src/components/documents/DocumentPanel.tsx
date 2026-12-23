@@ -40,6 +40,7 @@ import { getCoderIdentity } from '../../io/participant';
 import { linkOriginalInteractive, unlinkOriginalInteractive } from '../viewer/pdfActions';
 import { DOC_MIME } from '../dnd';
 import { t } from '../../i18n';
+import { asButton } from '../keys';
 
 export async function importDocumentsInteractive(files?: File[], groupId: ID | null = null, handles?: Map<File, MediaFileHandle>) {
   const list = files ?? (await pickFiles(DOCUMENT_ACCEPT, true));
@@ -314,7 +315,9 @@ export function DocumentPanel() {
         ) : (
           <FileText size={15} className="doc-icon" />
         )}
-        <span className="doc-name">{d.name}</span>
+        <span className="doc-name" {...asButton()} aria-current={isActive ? 'true' : undefined}>
+          {d.name}
+        </span>
         {finished.length > 0 && (
           <span
             className={`doc-done ${mine ? 'mine' : ''}`}
@@ -405,7 +408,9 @@ export function DocumentPanel() {
               >
                 {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 <Folder size={15} />
-                <span className="doc-name">{g.name}</span>
+                <span className="doc-name" {...asButton()} aria-expanded={open}>
+                  {g.name}
+                </span>
                 <span className="count">{docs.length}</span>
                 <button
                   className="icon-btn small row-action"

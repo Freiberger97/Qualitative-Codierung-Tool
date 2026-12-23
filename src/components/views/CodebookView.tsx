@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Download, ListTree, Plus, Search, AlertCircle, Printer, Columns3 } from 'lucide-react';
 import type { ID } from '../../model/types';
 import { visibleRows } from '../../model/codeTree';
 import { useStore, select, toggleCollapsed } from '../../store/store';
 import { useProject, useFrequencies, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
-import { AutoTextarea, fitHeight } from '../common/AutoTextarea';
+import { AutoTextarea, useFitHeight } from '../common/AutoTextarea';
 import { openMenuAt } from '../common/Menu';
 import { exportCodebook, printCodebook } from '../../store/exportActions';
 import { openOutlineImport } from '../codes/OutlineImport';
@@ -145,6 +145,7 @@ export function CodebookView() {
                 className={`cb-row depth-${Math.min(r.depth, 4)} ${selectedId === c.id ? 'selected' : ''}`}
                 role="row"
                 onClick={() => select({ kind: 'code', id: c.id })}
+                onFocus={() => selectedId !== c.id && select({ kind: 'code', id: c.id })}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   openCodeMenu(c.id, e.clientX, e.clientY);
@@ -224,22 +225,7 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const cancelled = useRef(false);
   const value = focused ? local : name;
-  useLayoutEffect(() => {
-    if (ref.current) fitHeight(ref.current);
-  }, [value]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let w = el.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== w) {
-        w = el.clientWidth;
-        fitHeight(el);
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useFitHeight(ref, value);
   return (
     <textarea
       ref={ref}

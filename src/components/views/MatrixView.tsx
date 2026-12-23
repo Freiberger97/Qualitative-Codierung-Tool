@@ -9,6 +9,7 @@ import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { withAlpha } from '../../model/colors';
 import { t as tr } from '../../i18n';
+import { asButton, onGridKeyDown } from '../keys';
 
 type ColMode = 'document' | 'group' | `var:${string}`;
 type ValueMode = 'count' | 'rowPct' | 'colPct' | 'binary';
@@ -156,7 +157,7 @@ export function MatrixView() {
             <p className="muted">{tr("Für die Matrix werden Codes und Dokumente benötigt.")}</p>
           </div>
         ) : (
-          <table className="matrix">
+          <table className="matrix" onKeyDown={onGridKeyDown}>
             <thead>
               <tr>
                 <th className="corner">{tr("Codesystem")}</th>
@@ -176,7 +177,9 @@ export function MatrixView() {
                   <th className="row-head" style={{ paddingLeft: 8 + r.depth * 16 }} onClick={() => select({ kind: 'code', id: r.code.id })}>
                     <span className="swatch" style={{ background: r.code.color }} />
                     {showNumbers && <span className="code-number">{r.number}</span>}
-                    <span>{r.code.name}</span>
+                    <span className="row-name" {...asButton()}>
+                      {r.code.name}
+                    </span>
                   </th>
                   {columns.map((c, j) => {
                     const v = value(i, j);
@@ -188,7 +191,10 @@ export function MatrixView() {
                         title={tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]])}
                         onClick={() => raw[i][j] && openCell(r.code.id, c.docIds)}
                       >
-                        <span className="cell">
+                        <span
+                          className="cell"
+                          {...(raw[i][j] ? { ...asButton(-1), 'aria-label': tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]]) } : {})}
+                        >
                           <span className="square" style={{ width: size, height: size, background: withAlpha(r.code.color, 0.85) }} />
                           <span className="cell-num">{v ? fmt(v) : ''}</span>
                         </span>

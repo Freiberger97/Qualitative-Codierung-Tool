@@ -10,6 +10,7 @@ import { allDocumentsOrdered } from '../../model/projectOps';
 import { downloadText, exportName } from '../../io/download';
 import { t } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton } from '../keys';
 
 interface MemoItem {
   key: string;
@@ -181,14 +182,14 @@ export function MemosView() {
               return (
                 <div key={i.key}>
                   {header}
-                  <article className="memo-card" style={{ borderLeftColor: i.color ?? 'var(--accent)' }} onClick={i.onOpen}>
+                  <div className="memo-card" {...asButton()} style={{ borderLeftColor: i.color ?? 'var(--accent)' }} onClick={i.onOpen}>
                     <div className="memo-title">
                       {i.color && <span className="swatch" style={{ background: i.color }} />}
                       <strong>{i.title}</strong>
                     </div>
                     {i.subtitle && <div className="memo-sub muted small">{i.subtitle}</div>}
                     <div className="memo-text">{i.text}</div>
-                  </article>
+                  </div>
                 </div>
               );
             })}

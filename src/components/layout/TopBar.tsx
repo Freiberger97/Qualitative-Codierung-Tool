@@ -43,7 +43,7 @@ import {
 } from 'lucide-react';
 import { CoderChip } from '../collab/CoderMenu';
 import { canInstall, installApp } from '../../pwa';
-import { setSidebarDrawer, usePhoneLayout, useSidebarDrawer } from './phone';
+import { isPhone, setSidebarDrawer, usePhoneLayout, useSidebarDrawer } from './phone';
 import { isNativeApp } from '../../native/platform';
 import { showEncryptionDialog, useKeyState } from '../security/EncryptionDialog';
 import { showAnonymizeDialog } from '../tools/AnonymizeDialog';
@@ -152,8 +152,10 @@ function FolderIndicator() {
 /** Zusammenarbeit: zeigt den Stand des gemeinsamen Ordners oder bietet ihn an. */
 function CollabIndicator() {
   const folderLinked = useFolder((s) => s.linked);
+  const phone = usePhoneLayout();
   if (folderLinked) return <FolderIndicator />;
-  if (isNativeApp()) return null;
+  // Handy: Der Platz gehört dem Projektnamen – der Ordner lässt sich über das Projektmenü verbinden
+  if (isNativeApp() || phone) return null;
   return (
     <button className="icon-btn muted" title={tr("Zusammenarbeiten über einen gemeinsamen Ordner")} aria-label={tr("Zusammenarbeiten")} onClick={showFolderDialog}>
       <Users size={16} />
@@ -211,36 +213,45 @@ function SaveIndicator() {
 }
 
 /**
- * Misst, ob die Register in die Kopfzeile passen, und blendet sonst stufenweise
- * Beschriftungen aus (unabhängig von Schriftart und Fensterbreite).
+ * Beschriftung der Ansichten: 0 = Symbol und Name nebeneinander, 1 = Name unter dem Symbol,
+ * 2 = ebenso, aber in einer eigenen Zeile über die ganze Breite. Gemessen statt geschätzt,
+ * damit die Namen unabhängig von Schriftart, Sprache und Fensterbreite lesbar bleiben.
+ * Handy: immer eigene Zeile, seitlich wischbar.
  */
-function useCompactTabs(deps: unknown[]) {
+function useTabLayout(deps: unknown[]) {
+  const barRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(0);
+  const [level, setLevel] = useState(0);
   const measure = useCallback(() => {
+    const bar = barRef.current;
     const nav = navRef.current;
-    if (!nav) return;
-    for (const level of [0, 1, 2]) {
-      nav.classList.remove('compact-1', 'compact-2');
-      if (level) nav.classList.add(`compact-${level}`);
-      if (nav.scrollWidth <= nav.clientWidth + 1 || level === 2) {
-        setCompact(level);
+    if (!bar || !nav) return;
+    const levels = isPhone() ? [2] : [0, 1, 2];
+    for (const l of levels) {
+      bar.classList.remove('tabs-0', 'tabs-1', 'tabs-2');
+      bar.classList.add(`tabs-${l}`);
+      if (nav.scrollWidth <= nav.clientWidth + 1 || l === 2) {
+        setLevel(l);
         return;
       }
     }
   }, []);
   useLayoutEffect(measure, [measure, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const nav = navRef.current;
-    if (!nav || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(nav.parentElement ?? nav);
-    // Register selbst beobachten: Schriftwechsel oder andere Beschriftungen ändern ihre Breite
-    nav.querySelectorAll('.view-tab').forEach((el) => ro.observe(el));
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    // Nur auf Breitenänderungen reagieren: Die Höhe der Leiste hängt selbst von der Stufe ab
+    let width = 0;
+    const ro = new ResizeObserver(() => {
+      if (bar.clientWidth === width) return;
+      width = bar.clientWidth;
+      measure();
+    });
+    ro.observe(bar);
     void document.fonts?.ready.then(measure);
     return () => ro.disconnect();
   }, [measure]);
-  return { navRef, compact };
+  return { barRef, navRef, level };
 }
 
 /** Einträge des Projektmenüs – auch für den Schnellzugriff (Befehlspalette) */
@@ -308,12 +319,16 @@ export function TopBar() {
   const coderFilter = useStore((s) => s.coderFilter);
   const phone = usePhoneLayout();
   const sidebarOpen = useSidebarDrawer((st) => st.open);
-  const { navRef, compact } = useCompactTabs([view, coderFilter, name, phone]);
+  const { barRef, navRef, level } = useTabLayout([coderFilter, name, phone]);
+  // wischbare Leiste (Handy): die aktive Ansicht soll zu sehen sein
+  useEffect(() => {
+    navRef.current?.querySelector('.view-tab.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [navRef, view, level]);
 
   const projectMenu = (el: HTMLElement) => openMenuAt(el, projectMenuItems());
 
   return (
-    <header className="topbar">
+    <header className={`topbar tabs-${level}`} ref={barRef}>
       <div className="topbar-left">
         {phone && (
           <button
@@ -326,7 +341,7 @@ export function TopBar() {
             <PanelLeft size={18} />
           </button>
         )}
-        <button className="brand" onClick={(e) => projectMenu(e.currentTarget)} title={tr("Projektmenü")}>
+        <button className="brand" onClick={(e) => projectMenu(e.currentTarget)} title={`${name} – ${tr("Projektmenü")}`}>
           <img src="./favicon.svg" alt="" width={22} height={22} />
           <span className="project-name">{name}</span>
           <ChevronDown size={14} />
@@ -335,9 +350,9 @@ export function TopBar() {
         <SaveIndicator />
         <CollabIndicator />
       </div>
-      <nav className={`view-tabs ${compact ? `compact-${compact}` : ''}`} aria-label={tr("Ansichten")} ref={navRef}>
+      <nav className="view-tabs" aria-label={tr("Ansichten")} ref={navRef}>
         {VIEWS.map((v) => (
-          <button key={v.id} className={`view-tab ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} title={v.title}>
+          <button key={v.id} className={`view-tab ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} aria-current={view === v.id ? 'page' : undefined} title={v.title}>
             {v.icon}
             <span>{v.label}</span>
           </button>

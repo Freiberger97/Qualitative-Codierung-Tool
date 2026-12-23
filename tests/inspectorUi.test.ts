@@ -39,7 +39,7 @@ describe('Esc im Namensfeld bricht ab (statt zu speichern)', () => {
     select({ kind: 'code', id: code.id });
     const { Inspector } = await import('../src/components/inspector/Inspector');
     const { host, root } = await mount(createElement(Inspector));
-    const input = host.querySelector<HTMLInputElement>('input.name-field')!;
+    const input = host.querySelector<HTMLTextAreaElement>('.name-field')!;
     expect(input.value).toBe(code.name);
     await act(async () => {
       input.focus();
@@ -87,7 +87,7 @@ describe('gesperrtes Kategoriensystem – Detailbereich', () => {
     select({ kind: 'code', id: code.id });
     const { Inspector } = await import('../src/components/inspector/Inspector');
     const { host, root } = await mount(createElement(Inspector));
-    const ta = host.querySelector<HTMLTextAreaElement>('.inspector-body textarea')!; // Definition
+    const ta = host.querySelector<HTMLTextAreaElement>('.inspector-body textarea:not(.name-field)')!; // Definition
     expect(ta.value).toBe(code.description);
     await act(async () => {
       ta.focus();

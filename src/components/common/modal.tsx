@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { ErrorBoundary } from './ErrorBoundary';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../i18n';
 
@@ -229,14 +229,22 @@ export function promptDialog(opts: PromptOptions): Promise<string | null> {
 
 function PromptBody({ opts, close }: { opts: PromptOptions; close: (v: string | null) => void }) {
   const [value, setValue] = useState(opts.initial ?? '');
+  const id = useId();
+  // ohne eigene Beschriftung benennt der Titel des Dialogs das Feld
+  const name = opts.label ? { id } : { 'aria-label': opts.title };
   const submit = () => close(value);
   return (
     <>
       <ModalHeader title={opts.title} onClose={() => close(null)} />
       <div className="modal-body">
-        {opts.label && <label className="field-label">{opts.label}</label>}
+        {opts.label && (
+          <label className="field-label" htmlFor={id}>
+            {opts.label}
+          </label>
+        )}
         {opts.multiline ? (
           <textarea
+            {...name}
             data-autofocus
             rows={10}
             value={value}
@@ -248,6 +256,7 @@ function PromptBody({ opts, close }: { opts: PromptOptions; close: (v: string | 
           />
         ) : (
           <input
+            {...name}
             data-autofocus
             value={value}
             placeholder={opts.placeholder}

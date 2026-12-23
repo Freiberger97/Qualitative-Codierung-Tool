@@ -34,7 +34,7 @@ import { wordCount } from '../../model/stats';
 import { useStore, select, showSegment, openDocument, setView, toast } from '../../store/store';
 import { useProject, useViewProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
 import * as A from '../../store/actions';
-import { AutoTextarea } from '../common/AutoTextarea';
+import { AutoTextarea, useFitHeight } from '../common/AutoTextarea';
 import { openColorMenu } from '../codes/ColorMenu';
 import { editDocumentText } from '../documents/DocumentPanel';
 import { promptDialog } from '../common/modal';
@@ -84,8 +84,13 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
   // Esc verwirft: blur() läuft sofort und sähe sonst noch den bearbeiteten Text
   const cancelled = useRef(false);
   const shown = focused ? local : value;
+  // lange Namen umbrechen statt abschneiden
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useFitHeight(ref, shown);
   return (
-    <input
+    <textarea
+      ref={ref}
+      rows={1}
       className={`name-field ${className ?? ''}`}
       aria-label={label}
       value={shown}
@@ -94,19 +99,22 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
         setLocal(value);
         setFocused(true);
       }}
-      onChange={(e) => setLocal(e.target.value)}
+      onChange={(e) => setLocal(e.target.value.replace(/\s*\n\s*/g, ' '))}
       onBlur={() => {
         setFocused(false);
         if (cancelled.current) return;
         if (local.trim() && local !== value) onCommit(local);
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
         if (e.key === 'Escape') {
           e.stopPropagation();
           cancelled.current = true;
           setLocal(value);
-          (e.target as HTMLInputElement).blur();
+          e.currentTarget.blur();
         }
       }}
     />

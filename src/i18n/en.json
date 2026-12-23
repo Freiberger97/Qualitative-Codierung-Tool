@@ -1490,5 +1490,8 @@
  "„{0}“ wieder als offen markiert": "“{0}” marked as open again",
  "„{0}“ wird jetzt in einem anderen Tab bearbeitet und wurde hier geschlossen.": "“{0}” is now being edited in another tab and has been closed here.",
  "„{0}“ zusammenführen mit …": "Merge “{0}” with …",
- "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)"
+ "„{0}“ → „{1}“ ({2} Segmente)": "“{0}” → “{1}” ({2} segments)",
+ "Im Detailbereich zeigen": "Show in details panel",
+ "Pfeiltasten (in Matrix, Überschneidungen und Themen)": "Arrow keys (in Matrix, Code co-occurrence and Themes)",
+ "Zur nächsten Zelle; Enter öffnet sie": "Go to the next cell; Enter opens it"
 }

@@ -95,10 +95,11 @@ export function Workspace() {
   return (
     <div className={`app ${phone ? 'phone' : ''}`}>
       <TopBar />
-      <PanelGroup direction="horizontal" autoSaveId={phone ? 'qc-main-phone' : 'qc-main'} className="workspace">
+      <PanelGroup direction="horizontal" autoSaveId={phone ? 'qc-main-phone' : narrow ? 'qc-main-narrow' : 'qc-main'} className="workspace">
         {!phone && (
           <>
-            <Panel id="sidebar" order={1} defaultSize={24} minSize={14}>
+            {/* Tablet hochkant: 24 % wären unter 200 px – zu schmal für Code- und Dokumentnamen */}
+            <Panel id="sidebar" order={1} defaultSize={narrow ? 34 : 24} minSize={narrow ? 28 : 14}>
               <Sidebar />
             </Panel>
             <PanelResizeHandle className="resize-handle vertical" />

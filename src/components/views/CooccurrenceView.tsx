@@ -10,6 +10,7 @@ import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { LevelSelect } from './MatrixView';
 import { t } from '../../i18n';
+import { asButton, onGridKeyDown } from '../keys';
 
 /** Code-Relationen: Wie oft treten zwei Codes an derselben Stelle auf? */
 export function CooccurrenceView() {
@@ -98,14 +99,14 @@ export function CooccurrenceView() {
             <p className="muted">{t("Mindestens zwei Codes werden benötigt.")}</p>
           </div>
         ) : (
-          <table className="matrix cooc">
+          <table className="matrix cooc" onKeyDown={onGridKeyDown}>
             <thead>
               <tr>
                 <th className="corner" />
                 {rows.map((r) => (
                   <th key={r.code.id} className="col-head" title={r.code.name}>
                     <span>
-                      <i className="swatch" style={{ background: r.code.color }} /> {r.code.name}
+                      <i className="swatch" style={{ background: r.code.color }} /> <b>{r.code.name}</b>
                     </span>
                   </th>
                 ))}
@@ -117,7 +118,9 @@ export function CooccurrenceView() {
                   <th className="row-head" style={{ paddingLeft: 8 + r.depth * 16 }} onClick={() => select({ kind: 'code', id: r.code.id })}>
                     <span className="swatch" style={{ background: r.code.color }} />
                     {showNumbers && <span className="code-number">{r.number}</span>}
-                    <span>{r.code.name}</span>
+                    <span className="row-name" {...asButton()}>
+                      {r.code.name}
+                    </span>
                   </th>
                   {rows.map((c, j) => {
                     const v = m[i][j];
@@ -132,7 +135,13 @@ export function CooccurrenceView() {
                         title={diag ? t("{0}: {1} Segmente", [r.code.name, v]) : `${r.code.name} × ${c.code.name}: ${v}`}
                         onClick={() => !diag && v && setCell({ a: r.code.id, b: c.code.id })}
                       >
-                        {v || ''}
+                        {v && !diag ? (
+                          <span className="cell" {...asButton(-1)} aria-label={`${r.code.name} × ${c.code.name}: ${v}`}>
+                            {v}
+                          </span>
+                        ) : (
+                          v || ''
+                        )}
                       </td>
                     );
                   })}
@@ -159,7 +168,7 @@ export function CooccurrenceView() {
                 const start = Math.min(a.start, b.start);
                 const end = Math.max(a.end, b.end);
                 return (
-                  <article key={`${a.id}-${b.id}`} className="seg-card" onClick={() => showSegment(a.id)}>
+                  <div key={`${a.id}-${b.id}`} className="seg-card" {...asButton()} onClick={() => showSegment(a.id)}>
                     <div className="seg-meta">
                       <span className="muted">
                         {d.name}, {paragraphLabel(splitParagraphs(d.text), start, end)}
@@ -171,7 +180,7 @@ export function CooccurrenceView() {
                     <div className="seg-text">
                       {d.text.slice(start, end).length > 600 ? `${d.text.slice(start, start + 600)}…` : d.text.slice(start, end)}
                     </div>
-                  </article>
+                  </div>
                 );
               })}
             </div>

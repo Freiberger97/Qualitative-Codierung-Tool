@@ -22,6 +22,7 @@ import { getCoderIdentity } from '../../io/participant';
 import { CoderBadge, askMyName } from '../collab/CoderMenu';
 import { t as tr } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton } from '../keys';
 
 const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
 const kap = (v: number | null) => (v === null ? '–' : v.toFixed(2).replace('.', ','));
@@ -313,7 +314,10 @@ export function AgreementView() {
                       title={tr("Klicken: Abweichungen dieser Kategorie anzeigen")}
                     >
                       <th style={{ paddingLeft: 8 + (level === 'all' ? r.depth * 14 : 0) }}>
-                        <span className="swatch" style={{ background: c.color }} /> {showNumbers && <span className="code-number">{numbers.get(r.codeId)}</span>} {c.name}
+                        <span className="swatch" style={{ background: c.color }} /> {showNumbers && <span className="code-number">{numbers.get(r.codeId)}</span>}{' '}
+                        <span {...asButton()} aria-pressed={focusRow === r.codeId}>
+                          {c.name}
+                        </span>
                       </th>
                       <td className="num">
                         {r.segments.matchedA}/{r.segments.totalA}

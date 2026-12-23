@@ -18,6 +18,7 @@ import { WeightBadge } from '../common/WeightInput';
 import { playSegment, segmentTimes } from '../media/mediaActions';
 import { t as tr } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton } from '../keys';
 
 type GroupBy = 'code' | 'document' | 'weight';
 
@@ -570,7 +571,7 @@ export function RetrievalView() {
                             <span className="swatch" style={{ background: c.color }} /> {c.name}
                           </span>
                         )}
-                        <span className="muted">
+                        <span className="muted" {...asButton()} aria-pressed={isSel} title={tr("Im Detailbereich zeigen")}>
                           {d.name}, {paragraphLabel(parasOf(d.id), s.start, s.end)}
                         </span>
                         {multiCoder && <CoderBadge project={project} id={s.coderId} withName />}

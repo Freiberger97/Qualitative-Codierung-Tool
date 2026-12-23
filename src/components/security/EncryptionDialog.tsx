@@ -142,7 +142,10 @@ function EncryptionBody({ close }: { close: () => void }) {
         {!enc ? (
           <>
             <p className="enc-status off">
-              <LockOpen size={16} /> {t("Die Projektdateien außerhalb dieses Browsers sind")}{' '} <strong>{t("nicht verschlüsselt")}</strong>.
+              <LockOpen size={16} />
+              <span>
+                {t("Die Projektdateien außerhalb dieses Browsers sind")} <strong>{t("nicht verschlüsselt")}</strong>.
+              </span>
             </p>
             <p className="small">
               {t("Mit einem Passwort werden alle Dateien verschlüsselt, die den Browser verlassen: die Dateien im gemeinsamen Ordner, die Sicherungsdatei auf dem Gerät und exportierte Projektdateien (")}<code>{t(".qcproj")}</code>{t("). Verfahren: AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort abgeleitet. Alle Beteiligten brauchen dasselbe Passwort – geben Sie es auf einem anderen Weg weiter (nicht per E-Mail neben der Datei).")}

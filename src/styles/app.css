@@ -513,15 +513,6 @@ label.check {
 .view-tabs::-webkit-scrollbar {
   display: none;
 }
-/* Stufen werden in der Kopfzeile gemessen: 1 = nur aktives Register beschriftet, 2 = nur Symbole */
-.view-tabs.compact-1 .view-tab,
-.view-tabs.compact-2 .view-tab {
-  padding: 6px 8px;
-}
-.view-tabs.compact-1 .view-tab:not(.active) span,
-.view-tabs.compact-2 .view-tab span {
-  display: none;
-}
 .view-tab {
   border: none;
   background: transparent;
@@ -542,10 +533,35 @@ label.check {
   align-items: center;
   gap: 2px;
 }
+/* Beschriftung der Ansichten (Stufen misst die Kopfzeile, siehe TopBar.tsx) */
+.tabs-1 .view-tab,
+.tabs-2 .view-tab {
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 1.15;
+}
+.tabs-2.topbar {
+  flex-wrap: wrap;
+  height: auto;
+  gap: 0 12px;
+}
+.tabs-2 .topbar-left,
+.tabs-2 .topbar-right {
+  height: 46px;
+}
+.tabs-2 .topbar-left {
+  flex: 1 1 0;
+}
+.tabs-2 .view-tabs {
+  order: 3;
+  flex: 0 0 calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--border);
+}
 @media (max-width: 1440px) {
-  .view-tab {
-    padding: 6px 8px;
-  }
   .save-state span {
     display: none;
   }
@@ -616,6 +632,11 @@ label.check {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Tastenhinweise: lieber zwei Zeilen als mitten im Hinweis abgeschnitten */
+.panel-footer.tree-hint {
+  white-space: normal;
+  line-height: 1.6;
 }
 .panel-footer kbd {
   font-size: 10px;
@@ -699,7 +720,9 @@ label.check {
   opacity: 0;
 }
 .doc-row:hover .row-action,
-.group-row:hover .row-action {
+.doc-row:focus-within .row-action,
+.group-row:hover .row-action,
+.group-row:focus-within .row-action {
   opacity: 1;
 }
 .drop-before {
@@ -941,7 +964,7 @@ label.check {
   position: fixed;
   z-index: 1000;
   min-width: 220px;
-  max-width: 340px;
+  max-width: min(420px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow: auto;
   padding: 5px;
@@ -984,9 +1007,7 @@ label.check {
 }
 .menu-label {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .menu-divider {
   height: 1px;
@@ -1624,6 +1645,12 @@ label.check {
   margin: 2px 0 10px;
 }
 .name-field {
+  display: block;
+  width: calc(100% + 6px);
+  resize: none;
+  overflow: hidden;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
   font-size: 17px;
   font-weight: 650;
   border-color: transparent;
@@ -2139,7 +2166,8 @@ label.check {
   color: var(--muted);
   opacity: 0;
 }
-.seg-card:hover .seg-actions {
+.seg-card:hover .seg-actions,
+.seg-card:focus-within .seg-actions {
   opacity: 1;
 }
 .seg-text {
@@ -2204,7 +2232,7 @@ table.matrix {
   top: 0;
   z-index: 2;
   background: var(--panel-3);
-  height: 130px;
+  height: 120px;
   min-width: 46px;
   vertical-align: bottom;
   padding: 6px 4px;
@@ -2215,12 +2243,21 @@ table.matrix {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   white-space: nowrap;
-  max-height: 120px;
+  max-height: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.matrix.cooc .col-head span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+/* der Name kürzt mit „…“, das Farbfeld bleibt */
+.matrix .col-head b {
+  font-weight: inherit;
+  min-height: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .matrix .row-head {
   position: sticky;
@@ -2265,8 +2302,13 @@ table.matrix {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  width: 100%;
+  height: 32px;
   gap: 1px;
+}
+.matrix [role='button']:focus-visible {
+  outline-offset: -2px;
+  border-radius: 4px;
 }
 .matrix .square {
   display: block;
@@ -3023,13 +3065,21 @@ button.save-state:hover {
   margin-right: 2px;
 }
 .theme-cell {
-  position: relative;
-  padding: 7px 10px 20px;
+  padding: 0;
   min-width: 180px;
   max-width: 260px;
   height: 64px;
   cursor: pointer;
   background: var(--panel);
+}
+.cell-open {
+  position: relative;
+  min-height: 64px;
+  height: 100%;
+  padding: 7px 10px 20px;
+}
+.cell-open:focus-visible {
+  outline-offset: -2px;
 }
 .theme-cell:hover {
   background: var(--hover);
@@ -3242,8 +3292,11 @@ button.save-state:hover {
 }
 
 /* ---------------- Anonymisieren ---------------- */
-.anon-dialog {
-  width: min(760px, 92vw);
+/* Breite gehört an den Dialog, nicht an seinen Inhalt – der ragt sonst über den Rahmen hinaus */
+.modal:has(.anon-dialog),
+.modal:has(.changelog),
+.modal:has(.speakers) {
+  width: min(760px, 100%);
 }
 .anon-table {
   width: 100%;
@@ -3345,6 +3398,13 @@ button.save-state:hover {
 }
 .dim-interviewer .para.interviewer:hover .ptext {
   color: inherit;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.speaker-table button,
+.speaker-table th {
+  white-space: nowrap;
 }
 .speaker-table {
   width: 100%;
@@ -3649,12 +3709,23 @@ button.save-state:hover {
   .view-tab {
     padding: 8px 10px;
   }
+  .tabs-1 .view-tab,
+  .tabs-2 .view-tab {
+    padding: 5px 7px;
+  }
   .code-row {
     min-height: 40px;
   }
   /* kein Hover auf Touch: Aktionen am Code immer zeigen */
   .row-tools {
     display: inline-flex;
+  }
+  .row-action,
+  .seg-actions {
+    opacity: 1;
+  }
+  .tree-hint {
+    display: none;
   }
   .doc-row {
     min-height: 40px;
@@ -4307,6 +4378,20 @@ button.seg-time-badge {
   color: var(--danger);
 }
 
+/* Systemeinstellung „Bewegung reduzieren“: Einblendungen ohne Bewegung (Ladekringel drehen langsam weiter) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spin {
+    animation-duration: 2.5s !important;
+  }
+}
+
 /* ---------------- Handy (schmale Bildschirme) ---------------- */
 /* Seitenleiste als Schublade (siehe components/layout/phone.ts), Kopfleiste zweizeilig */
 .drawer-backdrop {
@@ -4329,33 +4414,28 @@ button.seg-time-badge {
 }
 @media (max-width: 700px) {
   /* Zeile 1: Projekt und Werkzeuge, Zeile 2: Ansichten (seitlich wischbar) */
-  .topbar {
-    flex-wrap: wrap;
-    height: auto;
+  .tabs-2.topbar {
     gap: 0 4px;
     padding: 0 4px;
   }
   .topbar-left {
-    flex: 1 1 0;
     gap: 2px;
-    height: 46px;
-  }
-  .topbar-right {
-    height: 46px;
   }
   .brand {
     padding: 5px 4px;
   }
+  .brand img {
+    display: none;
+  }
   .project-name {
     max-width: none;
   }
-  .view-tabs {
-    order: 3;
-    flex: 0 0 100%;
+  .tabs-2 .view-tabs {
+    flex-basis: calc(100% + 8px);
+    margin: 0 -4px;
+    padding: 3px 6px;
     justify-content: flex-start;
-    padding: 0 2px 4px;
-    border-top: 1px solid var(--border);
-    padding-top: 4px;
+    scroll-padding: 0 40px;
   }
   .inspector-drawer {
     top: 0;
@@ -4395,6 +4475,31 @@ button.seg-time-badge {
   .modal-body,
   .toast span {
     overflow-wrap: anywhere;
+  }
+  /* „anywhere“ lässt Schaltflächen und Tabellen sonst auf Buchstabenbreite schrumpfen */
+  .modal-body :is(button, label, th, td, strong, kbd) {
+    overflow-wrap: break-word;
+  }
+  .shortcuts,
+  .outline-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shortcuts td:first-child {
+    white-space: normal;
+    width: 42%;
+  }
+  .shortcuts kbd {
+    white-space: normal;
+  }
+  .speaker-table select {
+    min-width: 130px;
+  }
+  .changelog-filters .search-box.inline {
+    flex: 1;
+    min-width: 0;
+  }
+  .anon-table :is(th, td):nth-child(4) {
+    display: none;
   }
   .backup-row {
     flex-wrap: wrap;

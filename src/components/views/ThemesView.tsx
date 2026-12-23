@@ -18,6 +18,7 @@ import { WeightBadge } from '../common/WeightInput';
 import { CoderBadge } from '../collab/CoderMenu';
 import { t, tn } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
+import { asButton, onGridKeyDown } from '../keys';
 
 interface ThemePrefs {
   /** gewählte Kategorien (null = alle Hauptkategorien) */
@@ -199,7 +200,7 @@ export function ThemesView() {
         <PanelGroup direction="vertical" autoSaveId="qc-themes" className="themes-split">
           <Panel id="grid" order={1} defaultSize={cell ? 52 : 100} minSize={20}>
             <div className="theme-grid-wrap" ref={gridRef} tabIndex={0} onKeyDown={onGridKey} aria-label={t("Themenmatrix")}>
-              <table className="theme-grid">
+              <table className="theme-grid" onKeyDown={onGridKeyDown}>
                 <thead>
                   <tr>
                     <th className="corner">{t("Fall")}</th>
@@ -236,8 +237,11 @@ export function ThemesView() {
                             className={`theme-cell ${active ? 'active' : ''} ${col === CASE ? 'case-col' : ''} ${!n && !text.trim() && col !== CASE ? 'empty' : ''}`}
                             onClick={() => setCell({ doc: d.id, col })}
                           >
-                            {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">{t("Zusammenfassung schreiben …")}</div> : null}
-                            {n > 0 && <span className="cell-count">{n} {t("Segm.")}</span>}
+                            <div className="cell-open" {...asButton()}>
+                              <span className="sr-only">{`${d.name} × ${col === CASE ? t("Fall gesamt") : project.codes[col]?.name ?? ''}: `}</span>
+                              {text.trim() ? <div className="cell-summary">{text}</div> : n > 0 ? <div className="cell-todo">{t("Zusammenfassung schreiben …")}</div> : null}
+                              {n > 0 && <span className="cell-count">{n} {t("Segm.")}</span>}
+                            </div>
                           </td>
                         );
                       })}
