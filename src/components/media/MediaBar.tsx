@@ -6,7 +6,7 @@ import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { linkMediaInteractive } from './mediaActions';
 import { mediaKindOf } from '../../model/timecodes';
 import type { MediaFileHandle } from '../../io/mediaHandles';
-import { t } from '../../i18n';
+import { t, locale } from '../../i18n';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -151,7 +151,7 @@ export function MediaBar({ doc, extra, onElement }: { doc: QDocument; extra?: Re
         >
           {SPEEDS.map((s) => (
             <option key={s} value={s}>
-              {s.toLocaleString()}×
+              {s.toLocaleString(locale())}×
             </option>
           ))}
         </select>

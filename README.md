@@ -402,7 +402,7 @@ Die Browser-Tests (`e2e/`) prüfen die wichtigsten Abläufe in Chromium:
 
 Zeitabhängige Abläufe laufen mit der Uhr-Simulation von Playwright in Sekunden. GitHub Actions führt bei jedem Push Typprüfung, Unit-Tests, Build und Browser-Tests aus (`.github/workflows/ci.yml`).
 
-Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), mammoth (DOCX), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), lucide-react (Icons).
+Technik: React 18, TypeScript, Vite (mit vite-plugin-pwa/Workbox), Zustand und Immer (Zustand und Undo/Redo), idb-keyval (Speicherung), pdf.js (PDF, bei Bedarf geladen), fflate (ZIP für QDPX), sql.js (SQLite/WebAssembly für Taguette, wird erst bei Bedarf geladen), lucide-react (Icons).
 
 Die Taguette-Kompatibilität lässt sich gegen echtes Taguette prüfen:
 

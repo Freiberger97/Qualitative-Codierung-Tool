@@ -11,6 +11,7 @@ import { withUnlock } from '../components/security/unlock';
 import { update } from './store';
 import * as tree from '../model/codeTree';
 import { getChildren } from '../model/codeTree';
+import { composeCodeDescription } from '../model/codeText';
 import type { Code, ID } from '../model/types';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
 import { choiceDialog, hasUnsavedEditor } from '../components/common/modal';
@@ -67,7 +68,8 @@ export async function exportProjectQdpx() {
 export type CodebookFormat = 'word' | 'html' | 'md' | 'csv' | 'qdc' | 'txt';
 
 export async function exportCodebook(format: CodebookFormat) {
-  const p = project();
+  // wie im Codebuch angezeigt: Häufigkeiten und Beispiele nach dem eingestellten Filter der Codierenden
+  const p = viewProjectNow() ?? project();
   const name = exportName('Codierleitfaden', p.name);
   switch (format) {
     case 'word':
@@ -83,7 +85,9 @@ export async function exportCodebook(format: CodebookFormat) {
       downloadText(codebookCsv(p), `${name}.csv`, 'text/csv;charset=utf-8');
       break;
     case 'qdc':
-      downloadText((await refi()).exportQdc(p), `${name}.qdc`, 'application/xml');
+      // ein Codebuch ohne Codes lässt das Schema nicht zu
+      if (!Object.keys(p.codes).length) toast(t("Das Projekt enthält noch keine Codes."), 'info', { ms: 5000 });
+      else downloadText((await refi()).exportQdc(p), `${name}.qdc`, 'application/xml');
       break;
     case 'txt':
       downloadText(codebookOutline(p, true), `${name}.txt`);
@@ -104,7 +108,7 @@ export function printCodebook() {
     return;
   }
   // codebookHtml enthält EXPORT_CSP: im Druckfenster (gleicher Ursprung wie die App) läuft kein Skript
-  w.document.write(codebookHtml(project()));
+  w.document.write(codebookHtml(viewProjectNow() ?? project()));
   w.document.close();
   setTimeout(() => w.print(), 300);
 }
@@ -130,6 +134,8 @@ export async function importCodebookQdc() {
   if (!target) return;
   const parentId = target === ROOT_CHOICE ? null : target;
   let created = 0;
+  let completed = 0;
+  const differing: string[] = [];
   update(t("Codebuch „{0}“ importiert", [file.name]), (p) => {
     const src = imported.project.codes;
     const walk = (srcParent: ID | null, dstParent: ID | null) => {
@@ -139,13 +145,25 @@ export async function importCodebookQdc() {
           dst = { ...c, id: uid(), parentId: dstParent };
           tree.placeCode(p.codes, dst, dstParent);
           created++;
+        } else {
+          // vorhandener Code: Definition aus dem Codebuch übernehmen, wenn noch keine da ist – Eigenes nie überschreiben
+          const [own, theirs] = [composeCodeDescription(dst), composeCodeDescription(c)];
+          if (!own.trim() && theirs.trim()) {
+            const { description, anchorExamples, codingRules } = c;
+            Object.assign(dst, { description, anchorExamples, codingRules });
+            completed++;
+          } else if (theirs.trim() && theirs !== own) differing.push(c.name);
         }
         walk(c.id, dst.id);
       }
     };
     walk(null, parentId);
   });
-  toast(t("{0} Codes importiert", [created]), 'success', { undo: true });
+  if (created || completed)
+    toast(completed ? t("{0} Codes importiert, {1} Definitionen ergänzt", [created, completed]) : t("{0} Codes importiert", [created]), 'success', { undo: true });
+  else toast(t("Alle Codes der Datei sind bereits vorhanden."), 'info', { ms: 5000 });
+  if (differing.length)
+    toast(t("Abweichende Definitionen wurden nicht übernommen (Ihre bleiben): {0}", [differing.slice(0, 8).join(', ') + (differing.length > 8 ? ' …' : '')]), 'info', { ms: 12000 });
 }
 
 /**

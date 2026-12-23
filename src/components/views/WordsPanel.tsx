@@ -8,7 +8,7 @@ import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, exportName } from '../../io/download';
 import { PALETTE } from '../../model/colors';
-import { t, locale } from '../../i18n';
+import { t, locale, decimal } from '../../i18n';
 
 interface Prefs {
   groupId: ID | '';
@@ -148,7 +148,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
                     </button>
                   </td>
                   <td className="num">{w.count}</td>
-                  <td className="num muted">{((w.count / total) * 1000).toFixed(1)}</td>
+                  <td className="num muted">{decimal((w.count / total) * 1000, 1)}</td>
                   <td className="num">{w.documents}</td>
                   <td className="bar-cell">
                     <span className="bar" style={{ width: `${(w.count / max) * 100}%` }} />

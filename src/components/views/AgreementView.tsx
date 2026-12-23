@@ -20,12 +20,12 @@ import { saveProject } from '../../io/persistence';
 import { createSampleProject } from '../../model/sample';
 import { getCoderIdentity } from '../../io/participant';
 import { CoderBadge, askMyName } from '../collab/CoderMenu';
-import { t as tr } from '../../i18n';
+import { t as tr, decimal } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 import { asButton } from '../keys';
 
 const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)} %`);
-const kap = (v: number | null) => (v === null ? '–' : v.toFixed(2).replace('.', ','));
+const kap = (v: number | null) => (v === null ? '–' : decimal(v, 2));
 
 function KappaCell({ m }: { m: Measured }) {
   return (
@@ -134,7 +134,7 @@ export function AgreementView() {
       [tr('Intercoder-Übereinstimmung: {0} (A) und {1} (B); Mindestüberlappung {2} %; {3} Dokumente', [nameA, nameB, Math.round(minOverlap * 100), result.documentIds.length])],
       ['Nr', 'Kategorie', 'Segmente A übereinst.', 'Segmente A', 'Segmente B übereinst.', 'Segmente B', 'Segmente %', 'Absätze %', 'Absätze Kappa', 'Dokumente %', 'Dokumente Kappa'].map((h) => tr(h)),
     ];
-    const f = (v: number | null, digits = 3) => (v === null ? '' : v.toFixed(digits).replace('.', ','));
+    const f = (v: number | null, digits = 3) => (v === null ? '' : decimal(v, digits));
     for (const r of result.rows)
       out.push([
         numbers.get(r.codeId) ?? '',

@@ -88,7 +88,7 @@ export default defineConfig({
     },
   },
   // sql.js und pdf.js werden erst bei Bedarf geladen; vorab bündeln vermeidet Neuladen im Dev-Server
-  optimizeDeps: { include: ['sql.js', 'pdfjs-dist/legacy/build/pdf.mjs'] },
+  optimizeDeps: { include: ['sql.js', 'pdfjs-dist/legacy/build/pdf.mjs', 'dingbat-to-unicode'] },
   test: {
     globals: true,
     environment: 'jsdom',

@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
-import { exportQdc, exportQdpx, importQdc, importQdpx, utf16ToCodePoint, codePointToUtf16 } from '../src/io/refi';
+import { exportQdc, exportQdpx, importQdc, importQdpx, codePointIndex } from '../src/io/refi';
 import { rtfToText, htmlToText, normalizeText } from '../src/io/importDocs';
 import { parseProjectFile, serializeProject } from '../src/io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../src/io/exportCodebook';
@@ -12,9 +12,10 @@ import { parseOutline } from '../src/model/outline';
 describe('REFI-QDA', () => {
   it('rechnet UTF-16 ↔ Codepoints um', () => {
     const t = 'a😀b€c';
-    expect(utf16ToCodePoint(t, 3)).toBe(2); // nach dem Emoji
-    expect(codePointToUtf16(t, 2)).toBe(3);
-    expect(codePointToUtf16(t, utf16ToCodePoint(t, t.length))).toBe(t.length);
+    const pos = codePointIndex(t);
+    expect(pos.toCodePoint(3)).toBe(2); // nach dem Emoji
+    expect(pos.toUtf16(2)).toBe(3);
+    expect(pos.toUtf16(pos.toCodePoint(t.length))).toBe(t.length);
   });
 
   it('exportiert und importiert ein Codebuch (.qdc) verlustfrei', () => {

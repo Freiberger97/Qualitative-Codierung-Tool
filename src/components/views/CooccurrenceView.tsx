@@ -49,7 +49,16 @@ export function CooccurrenceView() {
         mode === 'paragraph' ? { start: paragraphAt(paras, s.start), end: paragraphAt(paras, Math.max(s.start, s.end - 1)) + 1 } : s;
       const as = segs.filter((s) => sa.has(s.codeId));
       const bs = segs.filter((s) => sb.has(s.codeId));
-      for (const a of as) for (const b of bs) if (a.id !== b.id && overlaps(rng(a), rng(b))) out.push({ a, b });
+      // dasselbe Segmentpaar nur einmal: Bei Ober × Unter stehen Segmente in beiden Listen
+      const seen = new Set<string>();
+      for (const a of as)
+        for (const b of bs) {
+          if (a.id === b.id || !overlaps(rng(a), rng(b))) continue;
+          const id = a.id < b.id ? `${a.id} ${b.id}` : `${b.id} ${a.id}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push({ a, b });
+        }
     }
     return out;
   }, [cell, project, includeSub, mode]);

@@ -1,42 +1,32 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, Tags, FileText } from 'lucide-react';
 import type { ID } from '../../model/types';
-import { searchDocuments, expandHit, contextOf, type HitScope, type SearchHit } from '../../model/search';
+import { buildSearchRegExp, searchDocuments, expandHit, contextOf, type HitScope, type SearchHit } from '../../model/search';
 import { interviewerTester } from '../../model/speakers';
 import { WordsPanel } from './WordsPanel';
 import { paragraphLabel, splitParagraphs } from '../../model/segments';
 import { allDocumentsOrdered } from '../../model/projectOps';
-import { openDocument, setPending, toast } from '../../store/store';
+import { openDocument, setPending, setSearch, toast, useStore } from '../../store/store';
 import { useProject } from '../../store/derived';
 import * as A from '../../store/actions';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
-import { t as tr } from '../../i18n';
+import { t as tr, locale } from '../../i18n';
+
+/** Alle Treffer zählen und lassen sich autocodieren; angezeigt werden sie schrittweise */
+const HITS_PER_PAGE = 500;
 
 const hitKey = (h: SearchHit) => `${h.documentId}:${h.start}`;
 
 /** Lexikalische Suche über alle Dokumente mit optionaler Autocodierung der Treffer. */
 export function SearchView() {
   const project = useProject();
-  const [query, setQuery] = useState('');
-  const [submitted, setSubmitted] = useState('');
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [wholeWord, setWholeWord] = useState(false);
-  const [regex, setRegex] = useState(false);
-  const [scope, setScope] = useState<HitScope>('sentence');
-  const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const [skipInterviewer, setSkipInterviewer] = useState(false);
-  const [mode, setMode] = useState<'search' | 'words'>('search');
-  const [kwic, setKwic] = useState(false);
+  const { mode, query, submitted, caseSensitive, wholeWord, regex, scope, skipInterviewer, kwic, excluded: excludedKeys } = useStore((s) => s.search);
+  const excluded = useMemo(() => new Set(excludedKeys), [excludedKeys]);
+  const [limit, setLimit] = useState(HITS_PER_PAGE);
+  // neue Suche: wieder von vorn anzeigen
+  useEffect(() => setLimit(HITS_PER_PAGE), [submitted, caseSensitive, wholeWord, regex, skipInterviewer]);
 
-  const searchWord = (word: string) => {
-    setQuery(word);
-    setSubmitted(word);
-    setWholeWord(true);
-    setRegex(false);
-    setExcluded(new Set());
-    setKwic(true);
-    setMode('search');
-  };
+  const searchWord = (word: string) => setSearch({ query: word, submitted: word, wholeWord: true, regex: false, excluded: [], kwic: true, mode: 'search' });
 
   const docs = useMemo(() => allDocumentsOrdered(project), [project]);
   const hits = useMemo(() => {
@@ -50,6 +40,7 @@ export function SearchView() {
       return !t(h.start);
     });
   }, [docs, submitted, caseSensitive, wholeWord, regex, skipInterviewer, project]);
+  const invalid = regex && !!submitted.trim() && !buildSearchRegExp(submitted, { caseSensitive, wholeWord, regex });
   const paraCache = useMemo(() => new Map<ID, ReturnType<typeof splitParagraphs>>(), [project.documents]);
   const paras = (id: ID) => {
     let p = paraCache.get(id);
@@ -62,7 +53,7 @@ export function SearchView() {
   const autocode = async () => {
     const codeId = await pickCode({
       title: tr("{0} Treffer codieren mit …", [selectedHits.length]),
-      hint: tr("Codiert wird jeweils {0}. Überlappende Stellen desselben Codes werden zusammengefasst.", [scope === 'hit' ? 'das Suchwort' : scope === 'sentence' ? 'der ganze Satz' : 'der ganze Absatz']),
+      hint: tr("Codiert wird jeweils {0}. Überlappende Stellen desselben Codes werden zusammengefasst.", [scope === 'hit' ? tr('das Suchwort') : scope === 'sentence' ? tr('der ganze Satz') : tr('der ganze Absatz')]),
       confirmLabel: tr("Codieren"),
     });
     if (!codeId || codeId === ROOT_CHOICE) return;
@@ -80,10 +71,10 @@ export function SearchView() {
     <div className="view">
       <div className="view-toolbar mode-bar">
         <div className="segmented">
-          <button className={mode === 'search' ? 'active' : ''} onClick={() => setMode('search')}>
+          <button className={mode === 'search' ? 'active' : ''} onClick={() => setSearch({ mode: 'search' })}>
             {tr("Textsuche")}
           </button>
-          <button className={mode === 'words' ? 'active' : ''} onClick={() => setMode('words')}>
+          <button className={mode === 'words' ? 'active' : ''} onClick={() => setSearch({ mode: 'words' })}>
             {tr("Wortliste")}
           </button>
         </div>
@@ -97,8 +88,7 @@ export function SearchView() {
           className="search-form"
           onSubmit={(e) => {
             e.preventDefault();
-            setSubmitted(query);
-            setExcluded(new Set());
+            setSearch({ submitted: query, excluded: [] });
           }}
         >
           <div className="search-box inline big">
@@ -106,7 +96,7 @@ export function SearchView() {
             <input
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => setSearch({ query: e.target.value })}
               placeholder={tr("Suchbegriff(e) – z. B. Kolleg* OR Team")}
               aria-label={tr("Suchbegriff")}
             />
@@ -115,19 +105,19 @@ export function SearchView() {
             {tr("Suchen")}
           </button>
           <label className="check small">
-            <input type="checkbox" checked={caseSensitive} onChange={(e) => setCaseSensitive(e.target.checked)} />
+            <input type="checkbox" checked={caseSensitive} onChange={(e) => setSearch({ caseSensitive: e.target.checked })} />
             <span>{tr("Groß-/Kleinschreibung")}</span>
           </label>
           <label className="check small">
-            <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
+            <input type="checkbox" checked={wholeWord} onChange={(e) => setSearch({ wholeWord: e.target.checked })} />
             <span>{tr("Ganzes Wort")}</span>
           </label>
           <label className="check small">
-            <input type="checkbox" checked={regex} onChange={(e) => setRegex(e.target.checked)} />
+            <input type="checkbox" checked={regex} onChange={(e) => setSearch({ regex: e.target.checked })} />
             <span>{tr("Regulärer Ausdruck")}</span>
           </label>
           <label className="check small" title={tr("Treffer in Beiträgen mit Interviewer-Kennung (I:, Interviewer:, …) auslassen – Rollen unter Projektmenü → Sprecher")}>
-            <input type="checkbox" checked={skipInterviewer} onChange={(e) => setSkipInterviewer(e.target.checked)} />
+            <input type="checkbox" checked={skipInterviewer} onChange={(e) => setSearch({ skipInterviewer: e.target.checked })} />
             <span>{tr("ohne Interviewer-Beiträge")}</span>
           </label>
         </form>
@@ -135,21 +125,21 @@ export function SearchView() {
       {submitted && (
         <div className="view-toolbar sub">
           <span className="small">
-            <strong>{hits.length}</strong> {tr("Treffer in")}{' '} {docCount} {tr("Dokument(en)")}
+            <strong>{hits.length.toLocaleString(locale())}</strong> {tr("Treffer in")}{' '} {docCount} {tr("Dokument(en)")}
             {hits.length > 0 && tr(" · {0} ausgewählt", [selectedHits.length])}
           </span>
           <div className="toolbar-group">
             <div className="segmented" title={tr("Darstellung der Treffer")}>
-              <button className={kwic ? '' : 'active'} onClick={() => setKwic(false)}>
+              <button className={kwic ? '' : 'active'} onClick={() => setSearch({ kwic: false })}>
                 {tr("Liste")}
               </button>
-              <button className={kwic ? 'active' : ''} onClick={() => setKwic(true)} title={tr("Stichwort im Kontext: Suchwort mittig, Kontext links und rechts")}>
+              <button className={kwic ? 'active' : ''} onClick={() => setSearch({ kwic: true })} title={tr("Stichwort im Kontext: Suchwort mittig, Kontext links und rechts")}>
                 {tr("KWIC")}
               </button>
             </div>
             <label className="inline-field">
               {tr("Umfang")}
-              <select value={scope} onChange={(e) => setScope(e.target.value as HitScope)}>
+              <select value={scope} onChange={(e) => setSearch({ scope: e.target.value as HitScope })}>
                 <option value="hit">{tr("nur Suchbegriff")}</option>
                 <option value="sentence">{tr("ganzer Satz")}</option>
                 <option value="paragraph">{tr("ganzer Absatz")}</option>
@@ -171,13 +161,19 @@ export function SearchView() {
               <code>|</code> {tr("verknüpfen. Treffer lassen sich anklicken (öffnet die Stelle markiert zum Codieren) oder gesammelt autocodieren.")}
             </p>
           </div>
+        ) : invalid ? (
+          <div className="view-empty">
+            <p className="form-error" role="alert">
+              {tr('„{0}“ ist kein gültiger regulärer Ausdruck. Häufig fehlt eine schließende Klammer; Sonderzeichen brauchen einen \\ davor.', [submitted])}
+            </p>
+          </div>
         ) : hits.length === 0 ? (
           <div className="view-empty">
             <p className="muted">{tr('Keine Treffer für „{0}“.', [submitted])}</p>
           </div>
         ) : (
           <div className="hit-list">
-            {hits.map((h) => {
+            {hits.slice(0, limit).map((h) => {
               const d = project.documents[h.documentId];
               const ctx = contextOf(d.text, h.start, h.end, 70);
               const header =
@@ -200,7 +196,7 @@ export function SearchView() {
                         const next = new Set(excluded);
                         if (on) next.add(key);
                         else next.delete(key);
-                        setExcluded(next);
+                        setSearch({ excluded: [...next] });
                       }}
                       aria-label={tr("Treffer auswählen")}
                     />
@@ -234,6 +230,11 @@ export function SearchView() {
                 </div>
               );
             })}
+            {hits.length > limit && (
+              <button className="link small pad" onClick={() => setLimit(limit + HITS_PER_PAGE)}>
+                {tr('weitere {0} anzeigen …', [Math.min(HITS_PER_PAGE, hits.length - limit)])}
+              </button>
+            )}
           </div>
         )}
       </div>

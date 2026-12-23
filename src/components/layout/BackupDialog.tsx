@@ -21,7 +21,7 @@ import { sealForProject } from '../../io/secure';
 import { withUnlock } from '../security/unlock';
 import { downloadText, safeFilename } from '../../io/download';
 import { isFolderLinked } from '../../store/folderService';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, locale, decimal } from '../../i18n';
 
 const reasonLabel = (r: BackupInfo['reason']) =>
   ({
@@ -48,8 +48,8 @@ function dayLabel(t: number) {
 }
 
 function fmtBytes(n: number) {
-  if (n > 1e9) return tr("{0} GB", [(n / 1e9).toFixed(1)]);
-  if (n > 1e6) return tr("{0} MB", [(n / 1e6).toFixed(1)]);
+  if (n > 1e9) return tr("{0} GB", [decimal(n / 1e9, 1)]);
+  if (n > 1e6) return tr("{0} MB", [decimal(n / 1e6, 1)]);
   return tr("{0} kB", [Math.round(n / 1e3)]);
 }
 

@@ -56,7 +56,7 @@ export function MatrixView() {
     const varName = colMode.slice(4);
     const byValue = new Map<string, ID[]>();
     for (const d of allDocumentsOrdered(project)) {
-      const v = d.variables[varName]?.trim() || '(leer)';
+      const v = d.variables[varName]?.trim() || tr('(leer)');
       if (!byValue.has(v)) byValue.set(v, []);
       byValue.get(v)!.push(d.id);
     }

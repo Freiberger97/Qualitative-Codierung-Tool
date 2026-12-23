@@ -26,7 +26,8 @@ export function normalizeText(text: string, removeEmptyLines = true): string {
   return t.replace(/^\n+|\n+$/g, '');
 }
 
-export function decodeText(buffer: ArrayBuffer): string {
+/** `fallback`: Kodierung, falls der Text kein UTF-8 ist (Standard: westeuropäisches Windows) */
+export function decodeText(buffer: ArrayBuffer, fallback = 'windows-1252'): string {
   const b = new Uint8Array(buffer, 0, Math.min(3, buffer.byteLength));
   // UTF-16 mit Kennung am Dateianfang (Word/Excel „Unicode-Text“)
   if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer).replace(/^\uFEFF/, '');
@@ -36,7 +37,7 @@ export function decodeText(buffer: ArrayBuffer): string {
     return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\uFEFF/, '');
   } catch {
     try {
-      return new TextDecoder('windows-1252').decode(buffer);
+      return new TextDecoder(fallback).decode(buffer);
     } catch {
       return new TextDecoder('utf-8').decode(buffer).replace(/^\uFEFF/, '');
     }
@@ -47,11 +48,20 @@ export function decodeText(buffer: ArrayBuffer): string {
 /* RTF                                                                 */
 /* ------------------------------------------------------------------ */
 
-const CP1252: Record<number, string> = {
-  0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8a: 'Š',
-  0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—',
-  0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›', 0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ',
+/** Windows-Zeichensatz einer Schrift (\\fcharset) → Kodierung */
+const RTF_CHARSETS: Record<number, string> = {
+  0: 'windows-1252', 77: 'macintosh', 128: 'shift_jis', 129: 'euc-kr', 134: 'gbk', 136: 'big5', 161: 'windows-1253', 162: 'windows-1254',
+  163: 'windows-1258', 177: 'windows-1255', 178: 'windows-1256', 186: 'windows-1257', 204: 'windows-1251', 222: 'windows-874', 238: 'windows-1250',
 };
+/** Kodierung des Dokuments (\\ansicpg) */
+const RTF_CODEPAGES: Record<number, string> = { 874: 'windows-874', 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5', 10000: 'macintosh', 65001: 'utf-8' };
+
+const decoders = new Map<string, TextDecoder>();
+function decodeBytes(bytes: number[], encoding: string): string {
+  let d = decoders.get(encoding);
+  if (!d) decoders.set(encoding, (d = new TextDecoder(encoding)));
+  return d.decode(Uint8Array.from(bytes));
+}
 
 const RTF_SKIP_DESTINATIONS = new Set([
   'fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'headerl', 'headerr', 'footerl', 'footerr',
@@ -63,12 +73,21 @@ const RTF_SKIP_DESTINATIONS = new Set([
 export function rtfToText(rtf: string): string {
   let out = '';
   let i = 0;
-  const stack: { skip: boolean; uc: number }[] = [];
-  let skip = false;
-  let uc = 1;
+  type State = { skip: boolean; deleted: boolean; uc: number; font: number; fontTable: boolean };
+  const stack: State[] = [];
+  let st: State = { skip: false, deleted: false, uc: 1, font: -1, fontTable: false };
   let pendingSkip = 0; // nach \u zu überspringende Ersatzzeichen
+  // Zeichen als Bytes (\'xx): Welche Buchstaben gemeint sind, hängt von der Kodierung der Schrift bzw. des Dokuments ab
+  let codepage = 'windows-1252';
+  const fonts = new Map<number, string>();
+  let bytes: number[] = [];
+  const flushBytes = () => {
+    if (!bytes.length) return;
+    out += decodeBytes(bytes, fonts.get(st.font) ?? codepage);
+    bytes = [];
+  };
   const emit = (s: string) => {
-    if (skip) return;
+    if (st.skip || st.deleted) return;
     if (pendingSkip > 0) {
       pendingSkip--;
       return;
@@ -77,18 +96,15 @@ export function rtfToText(rtf: string): string {
   };
   while (i < rtf.length) {
     const ch = rtf[i];
+    if (!(ch === '\\' && rtf[i + 1] === "'") && ch !== '\r' && ch !== '\n') flushBytes();
     if (ch === '{') {
-      stack.push({ skip, uc });
+      stack.push({ ...st });
       i++;
-      if (rtf.startsWith('\\*', i)) skip = true;
+      if (rtf.startsWith('\\*', i)) st.skip = true;
       continue;
     }
     if (ch === '}') {
-      const s = stack.pop();
-      if (s) {
-        skip = s.skip;
-        uc = s.uc;
-      }
+      st = stack.pop() ?? st;
       i++;
       continue;
     }
@@ -100,8 +116,9 @@ export function rtfToText(rtf: string): string {
         continue;
       }
       if (next === "'") {
-        const code = parseInt(rtf.substr(i + 2, 2), 16);
-        emit(CP1252[code] ?? String.fromCharCode(code));
+        const code = parseInt(rtf.slice(i + 2, i + 4), 16);
+        if (pendingSkip > 0) pendingSkip--;
+        else if (!st.skip && !st.deleted && !Number.isNaN(code)) bytes.push(code);
         i += 4;
         continue;
       }
@@ -128,7 +145,8 @@ export function rtfToText(rtf: string): string {
       const param = m[2] !== undefined ? parseInt(m[2], 10) : undefined;
       i += m[0].length;
       if (RTF_SKIP_DESTINATIONS.has(word)) {
-        skip = true;
+        st.skip = true;
+        if (word === 'fonttbl') st.fontTable = true;
         continue;
       }
       switch (word) {
@@ -168,14 +186,29 @@ export function rtfToText(rtf: string): string {
         case 'bullet':
           emit('•');
           break;
+        case 'ansicpg':
+          codepage = RTF_CODEPAGES[param ?? 0] ?? (param && param >= 1250 && param <= 1258 ? `windows-${param}` : 'windows-1252');
+          break;
+        case 'mac':
+          codepage = 'macintosh';
+          break;
+        case 'f':
+          st.font = param ?? 0;
+          break;
+        case 'fcharset':
+          if (st.fontTable && RTF_CHARSETS[param ?? 0]) fonts.set(st.font, RTF_CHARSETS[param ?? 0]);
+          break;
+        case 'deleted': // nachverfolgte Löschung
+          st.deleted = param !== 0;
+          break;
         case 'uc':
-          uc = param ?? 1;
+          st.uc = param ?? 1;
           break;
         case 'u': {
           let code = param ?? 0;
           if (code < 0) code += 65536;
           emit(String.fromCharCode(code));
-          pendingSkip = skip ? 0 : uc;
+          pendingSkip = st.skip || st.deleted ? 0 : st.uc;
           break;
         }
         default:
@@ -190,6 +223,7 @@ export function rtfToText(rtf: string): string {
     emit(ch);
     i++;
   }
+  flushBytes();
   return out;
 }
 
@@ -205,11 +239,13 @@ export function htmlToText(html: string): string {
   );
   let out = '';
   let inPre = 0;
+  let cellStart = -1; // Anfang der laufenden Tabellenzelle, solange noch nichts darin steht
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
       const data = node.textContent ?? '';
       // <pre>: Zeilen und Leerraum bleiben, wie sie sind (Transkripte aus Textdateien)
-      out += inPre ? data.replace(/\r\n?/g, '\n') : data.replace(/\s+/g, ' ');
+      if (inPre) out += data.replace(/\r\n?/g, '\n');
+      else out += out.length === cellStart ? data.replace(/\s+/g, ' ').trimStart() : data.replace(/\s+/g, ' ');
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -221,13 +257,16 @@ export function htmlToText(html: string): string {
     const isBlock = blocks.has(el.tagName);
     // Tabellenzellen: Inhalt nicht zusammenkleben („I:“ | „Wie geht es?“ → „I: Wie geht es?“)
     const isCell = el.tagName === 'TD' || el.tagName === 'TH';
-    if (isBlock) out += '\n';
     if (isCell && out && !/\s$/.test(out)) out += ' ';
+    if (isCell) cellStart = out.length;
+    // Word und LibreOffice setzen <p> in jede Zelle: der erste Absatz beginnt keine neue Zeile
+    if (isBlock && out.length !== cellStart) out += '\n';
+    const start = out.length;
     if (el.tagName === 'PRE') inPre++;
     el.childNodes.forEach(walk);
     if (el.tagName === 'PRE') inPre--;
-    if (isCell && !/\s$/.test(out)) out += ' ';
-    if (isBlock) out += '\n';
+    if (isCell) out = `${out.slice(0, start)}${out.slice(start).replace(/\s+$/, '')} `;
+    else if (isBlock) out += '\n';
   };
   walk(doc.body);
   return out.replace(/[ \t]*\n[ \t]*/g, '\n');
@@ -252,50 +291,72 @@ function binaryKind(bytes: Uint8Array): 'zip' | 'ole' | 'binary' | null {
   return null;
 }
 
+/** Wie die Datei zu lesen ist. Der Inhalt zählt mehr als die Endung: „.doc“ ist oft HTML oder RTF. */
+async function readerFor(ext: string, buf: ArrayBuffer): Promise<'docx' | 'rtf' | 'html' | 'pdf' | 'subtitles' | 'text'> {
+  const unsupported = () => new Error(tr("Dieses Format wird nicht unterstützt. Bitte in Word oder LibreOffice als DOCX (oder als PDF/RTF) speichern und dann importieren."));
+  const bytes = new Uint8Array(buf);
+  if (!bytes.length) throw new Error(tr("Die Datei ist leer."));
+  const start = String.fromCharCode(...bytes.slice(0, 1024)).replace(/^\u00ef\u00bb\u00bf/, '').trimStart();
+  if (/%PDF-\d/.test(start)) return 'pdf';
+  if (start.startsWith('{\\rtf')) return 'rtf';
+  const kind = binaryKind(bytes);
+  if (kind === 'zip') {
+    if ((await import('./docx')).isDocx(bytes)) return 'docx';
+    throw ext === 'docx' ? new Error(tr("Die Word-Datei ist beschädigt oder keine gültige DOCX-Datei.")) : unsupported();
+  }
+  if (kind === 'ole')
+    throw ext === 'docx' ? new Error(tr("Die Word-Datei ist mit einem Kennwort geschützt. Bitte in Word ohne Kennwort speichern und dann importieren.")) : unsupported();
+  if (kind) throw new Error(tr("Keine Textdatei – kann nicht importiert werden. Unterstützt werden DOCX, PDF, RTF, TXT, Markdown, HTML sowie VTT/SRT."));
+  if (ext === 'docx') throw new Error(tr("Die Word-Datei ist beschädigt oder keine gültige DOCX-Datei."));
+  if (ext === 'pdf') throw new Error(tr("Die PDF-Datei ist beschädigt und kann nicht gelesen werden."));
+  if (/^mime-version:/i.test(start)) throw unsupported(); // „Einzelnes Webarchiv“
+  if (ext === 'html' || ext === 'htm' || /^(?:<\?xml[^>]*\?>\s*)?(?:<!doctype html|<html[\s>])/i.test(start)) return 'html';
+  if (ext === 'vtt' || ext === 'srt' || looksLikeSubtitles(decodeText(buf))) return 'subtitles';
+  return 'text';
+}
+
 export async function importDocumentFile(file: File, removeEmptyLines = true): Promise<ImportedDocument> {
   const ext = file.name.toLowerCase().split('.').pop() ?? '';
   const name = baseName(file.name);
   const buf = await file.arrayBuffer();
   let text: string;
   let pages: number | undefined;
-  switch (ext) {
-    case 'docx': {
-      const mammoth = await import('mammoth');
-      const res = await mammoth.extractRawText({ arrayBuffer: buf });
-      text = res.value;
+  switch (await readerFor(ext, buf)) {
+    case 'docx':
+      text = (await import('./docx')).docxToText(new Uint8Array(buf));
       break;
-    }
     case 'rtf':
       text = rtfToText(decodeText(buf));
       break;
-    case 'html':
-    case 'htm':
-      text = htmlToText(decodeText(buf));
+    case 'html': {
+      const charset = /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(String.fromCharCode(...new Uint8Array(buf.slice(0, 2048))))?.[1];
+      text = htmlToText(decodeText(buf, charset));
       break;
-    case 'vtt':
-    case 'srt':
+    }
+    case 'subtitles':
       text = cuesToTranscript(parseSubtitles(decodeText(buf)));
       break;
     case 'pdf': {
       const { pdfToText } = await import('./pdf');
-      const res = await pdfToText(buf);
+      let res;
+      try {
+        res = await pdfToText(buf.slice(0)); // pdf.js übernimmt den Puffer
+      } catch (e) {
+        console.warn(e);
+        throw new Error(
+          (e as Error).name === 'PasswordException'
+            ? tr("Die PDF-Datei ist mit einem Kennwort geschützt. Bitte ohne Kennwort speichern und dann importieren.")
+            : tr("Die PDF-Datei ist beschädigt und kann nicht gelesen werden."),
+        );
+      }
       text = res.text;
       pages = res.pages;
       if (!text.trim())
         throw new Error(tr("Die PDF-Datei enthält keinen auslesbaren Text (vermutlich ein Scan). Bitte zuerst mit Texterkennung (OCR) umwandeln."));
       break;
     }
-    default: {
-      const kind = binaryKind(new Uint8Array(buf));
-      if (kind)
-        throw new Error(
-          kind === 'binary'
-            ? tr("Keine Textdatei – kann nicht importiert werden. Unterstützt werden DOCX, PDF, RTF, TXT, Markdown, HTML sowie VTT/SRT.")
-            : tr("Dieses Format wird nicht unterstützt. Bitte in Word oder LibreOffice als DOCX (oder als PDF/RTF) speichern und dann importieren."),
-        );
+    default:
       text = decodeText(buf);
-      if (looksLikeSubtitles(text)) text = cuesToTranscript(parseSubtitles(text));
-    }
   }
   // NFC: „ü“ als ein Zeichen – macOS-Dateinamen und manche PDFs liefern „u“ + Trema, was Suche und Anonymisierung verfehlen würden
   return { name: name.normalize('NFC'), text: normalizeText(text, removeEmptyLines).normalize('NFC'), ...(pages ? { pages } : {}) };

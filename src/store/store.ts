@@ -68,6 +68,22 @@ export interface RetrievalFilter {
   variables: VarCondition[];
 }
 
+export interface SearchState {
+  mode: 'search' | 'words';
+  /** Eingabefeld; gesucht wird nach `submitted` */
+  query: string;
+  submitted: string;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+  /** Was beim Autocodieren codiert wird */
+  scope: 'hit' | 'sentence' | 'paragraph';
+  skipInterviewer: boolean;
+  kwic: boolean;
+  /** abgewählte Treffer („Dokument:Position“) */
+  excluded: string[];
+}
+
 export type HighlightMode = 'all' | 'selected' | 'none';
 
 export interface HistoryEntry {
@@ -128,6 +144,8 @@ export interface AppState {
   coderFilter: ID[] | null;
   /** Mehrfachauswahl im Codebaum (mindestens zwei Codes; im Auswahlmodus auch einer) */
   codeMulti: ID[];
+  /** Textsuche: bleibt beim Wechsel der Ansicht erhalten (Treffer ansehen und zurück) */
+  search: SearchState;
   /** Auswahlmodus: Antippen wählt Codes aus bzw. ab (Tablet) */
   codeSelectMode: boolean;
   inspectorOpen: boolean;
@@ -153,6 +171,7 @@ const initialUi = {
   coderFilter: null as ID[] | null,
   codeMulti: [] as ID[],
   codeSelectMode: false,
+  search: { mode: 'search', query: '', submitted: '', caseSensitive: false, wholeWord: false, regex: false, scope: 'sentence', skipInterviewer: false, kwic: false, excluded: [] } as SearchState,
 };
 
 export const useStore = create<AppState>()(() => ({
@@ -510,8 +529,13 @@ function sanitizeUi() {
   const rx = s.retrieval.excludeCodeIds.filter((id) => p.codes[id]);
   // Bedingungen zu Variablen, die es nicht mehr gibt, würden stillschweigend nichts finden
   const rv = s.retrieval.variables.filter((v) => p.variableNames.includes(v.name));
+  // gelöschte Dokumente ebenso; war es das letzte gewählte, gelten wieder alle
+  const chosen = s.retrieval.documentIds;
+  const kept = chosen?.filter((id) => p.documents[id]) ?? null;
+  const rd = kept && !kept.length && chosen!.length ? null : kept;
+  if (rd?.length !== chosen?.length) patch.retrieval = { ...s.retrieval, documentIds: rd };
   if (rc.length !== s.retrieval.codeIds.length || rx.length !== s.retrieval.excludeCodeIds.length || rv.length !== s.retrieval.variables.length)
-    patch.retrieval = { ...s.retrieval, codeIds: rc, excludeCodeIds: rx, variables: rv };
+    patch.retrieval = { ...s.retrieval, documentIds: rd, codeIds: rc, excludeCodeIds: rx, variables: rv };
   if (Object.keys(patch).length) setState(patch);
 }
 
@@ -614,6 +638,10 @@ export function setCoderFilter(filter: ID[] | null) {
   setState({ coderFilter: filter && filter.length ? filter : null });
   const p = get().project;
   if (p) saveUiPref(p.id, 'coderFilter', filter && filter.length ? filter : null);
+}
+
+export function setSearch(patch: Partial<SearchState>) {
+  setState({ search: { ...get().search, ...patch } });
 }
 
 export function setRetrieval(patch: Partial<RetrievalFilter>) {

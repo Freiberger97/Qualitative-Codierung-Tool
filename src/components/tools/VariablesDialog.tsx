@@ -26,7 +26,7 @@ async function importCsv() {
   if (!file) return;
   const project = useStore.getState().project!;
   const plan = planVariableImport(project, parseCsv(decodeText(await file.arrayBuffer())));
-  if (!plan.matchedDocuments) {
+  if (!plan.matchedDocuments && !plan.ambiguous.length) {
     toast(t("Kein Dokument der Datei passt zu einem Dokument im Projekt. Die erste Spalte muss die Dokumentnamen enthalten, die erste Zeile die Namen der Variablen."), 'error', { ms: 9000 });
     return;
   }
@@ -41,6 +41,11 @@ async function importCsv() {
         {plan.unmatched.length > 0 && (
           <p className="small form-error">
             {t("Nicht gefunden ({0}): {1}", [plan.unmatched.length, plan.unmatched.slice(0, 8).join(', ') + (plan.unmatched.length > 8 ? ' …' : '')])}
+          </p>
+        )}
+        {plan.ambiguous.length > 0 && (
+          <p className="small form-error">
+            {t("Nicht eindeutig, weil mehrere Dokumente so heißen: {0}", [plan.ambiguous.slice(0, 8).join(', ') + (plan.ambiguous.length > 8 ? ' …' : '')])}
           </p>
         )}
         <p className="small muted">{t("Leere Zellen der Datei lassen vorhandene Werte unverändert. Der Import lässt sich rückgängig machen.")}</p>

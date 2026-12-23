@@ -28,19 +28,19 @@ export function buildSearchRegExp(query: string, opts: SearchOptions = {}): RegE
       .split(/\s+OR\s+|\s*\|\s*/)
       .map((t) => t.trim())
       .filter(Boolean)
-      .map((t) => escapeRegExp(t).replace(/\\\*/g, '[\\p{L}\\p{N}]*'));
+      .map((t) => escapeRegExp(t).replace(/\\\*/g, '[\\p{L}\\p{N}\\p{M}]*'));
     if (!terms.length) return null;
     source = terms.join('|');
   }
-  if (opts.wholeWord) source = `(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`;
+  if (opts.wholeWord) source = `(?<![\\p{L}\\p{N}\\p{M}])(?:${source})(?![\\p{L}\\p{N}\\p{M}])`;
   try {
     return new RegExp(source, `gu${opts.caseSensitive ? '' : 'i'}`);
   } catch {
-    return null;
+    return null; // nur bei eigenen regulären Ausdrücken möglich
   }
 }
 
-export function searchDocuments(docs: QDocument[], query: string, opts: SearchOptions = {}, limit = 5000): SearchHit[] {
+export function searchDocuments(docs: QDocument[], query: string, opts: SearchOptions = {}): SearchHit[] {
   const re = buildSearchRegExp(query, opts);
   if (!re) return [];
   const hits: SearchHit[] = [];
@@ -53,7 +53,6 @@ export function searchDocuments(docs: QDocument[], query: string, opts: SearchOp
         continue;
       }
       hits.push({ documentId: d.id, start: m.index, end: m.index + m[0].length });
-      if (hits.length >= limit) return hits;
     }
   }
   return hits;
