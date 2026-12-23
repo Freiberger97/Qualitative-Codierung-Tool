@@ -20,7 +20,7 @@ import { saveProject } from '../../io/persistence';
 import { createSampleProject } from '../../model/sample';
 import { getCoderIdentity } from '../../io/participant';
 import { CoderBadge, askMyName } from '../collab/CoderMenu';
-import { t as tr, decimal } from '../../i18n';
+import { t as tr, tn, decimal } from '../../i18n';
 import { readableRange } from '../../model/timecodes';
 import { asButton } from '../keys';
 
@@ -162,7 +162,7 @@ export function AgreementView() {
           <Scale size={18} className="accent" />
           <div>
             <h2>{tr("Intercoder-Übereinstimmung")}</h2>
-            <span className="muted small">{result ? tr("{0} Dokument(e) ausgewertet", [result.documentIds.length]) : tr("Bitte zwei verschiedene Personen wählen")}</span>
+            <span className="muted small">{result ? tn("{0} Dokument ausgewertet", "{0} Dokumente ausgewertet", result.documentIds.length) : tr("Bitte zwei verschiedene Personen wählen")}</span>
           </div>
         </div>
         <div className="toolbar-group">

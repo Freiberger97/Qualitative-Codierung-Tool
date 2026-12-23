@@ -55,7 +55,7 @@ export function reductionToCodes(
       code = addCode(p, {
         name: cat.label,
         parentId,
-        description: cat.generalizations.length ? `Aus der Reduktion (Mayring). Generalisierungen: ${cat.generalizations.join('; ')}` : 'Aus der Reduktion (Mayring).',
+        description: cat.generalizations.length ? t('Aus der Reduktion (Mayring). Generalisierungen: {0}', [cat.generalizations.join('; ')]) : t('Aus der Reduktion (Mayring).'),
       });
       created++;
     }

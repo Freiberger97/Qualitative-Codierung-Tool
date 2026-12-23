@@ -10,7 +10,7 @@ import { openDocument, setPending, setSearch, toast, useStore } from '../../stor
 import { useProject } from '../../store/derived';
 import * as A from '../../store/actions';
 import { pickCode, ROOT_CHOICE } from '../common/CodePicker';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, tn, locale } from '../../i18n';
 
 /** Alle Treffer zählen und lassen sich autocodieren; angezeigt werden sie schrittweise */
 const HITS_PER_PAGE = 500;
@@ -125,7 +125,7 @@ export function SearchView() {
       {submitted && (
         <div className="view-toolbar sub">
           <span className="small">
-            <strong>{hits.length.toLocaleString(locale())}</strong> {tr("Treffer in")}{' '} {docCount} {tr("Dokument(en)")}
+            <strong>{hits.length.toLocaleString(locale())}</strong> {tr("Treffer in")}{' '} {tn("{0} Dokument", "{0} Dokumenten", docCount)}
             {hits.length > 0 && tr(" · {0} ausgewählt", [selectedHits.length])}
           </span>
           <div className="toolbar-group">

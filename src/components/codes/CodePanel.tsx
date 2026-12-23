@@ -49,7 +49,7 @@ import { copyToClipboard } from '../../io/download';
 import { toOutlineText } from '../../model/outline';
 import type { CodeFrequency } from '../../model/stats';
 import { MOD_ALT } from '../keys';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 type DropPos = 'before' | 'after' | 'inside' | 'apply';
 
@@ -251,7 +251,7 @@ const CodeRow = memo(function CodeRow(props: RowProps) {
             className={`badge ${count === 0 ? 'zero' : ''} ${aggregated ? 'aggregated' : ''}`}
             title={
               freq
-                ? t("{0} Segmente direkt · {1} inkl. Subcodes · in {2} Dokument(en)", [freq.own, freq.total, freq.docsTotal])
+                ? t("{0} direkt · {1} inkl. Subcodes · in {2}", [tn("{0} Segment", "{0} Segmente", freq.own), freq.total, tn("{0} Dokument", "{0} Dokumenten", freq.docsTotal)])
                 : t("Keine Segmente")
             }
           >

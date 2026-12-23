@@ -8,7 +8,7 @@ import { useProject } from '../../store/derived';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
 import { downloadText, exportName } from '../../io/download';
 import { PALETTE } from '../../model/colors';
-import { t, locale, decimal } from '../../i18n';
+import { t, tn, locale, decimal } from '../../i18n';
 
 interface Prefs {
   groupId: ID | '';
@@ -123,7 +123,7 @@ export function WordsPanel({ onSearch }: { onSearch: (word: string) => void }) {
                 key={w.word}
                 className="cloud-word"
                 style={{ fontSize: `${12 + 30 * Math.sqrt(w.count / max)}px`, color: PALETTE[i % PALETTE.length] }}
-                title={t("{0}× in {1} Dokument(en)", [w.count, w.documents])}
+                title={tn("{1}× in {0} Dokument", "{1}× in {0} Dokumenten", w.documents, [w.count])}
                 onClick={() => onSearch(w.word)}
               >
                 {w.word}

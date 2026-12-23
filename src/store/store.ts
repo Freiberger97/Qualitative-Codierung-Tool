@@ -257,7 +257,7 @@ export function update(label: string, recipe: (draft: Project) => void, opts: Up
   // gesperrtes Kategoriensystem: Änderungen an Codes nur durch die sperrende Person
   const lock = project.codebookLock;
   if (lock && !mayEditCodebook(lock, getCoderIdentity().id) && codebookChanged(project.codes, next.codes)) {
-    toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || 'der Projektleitung']), 'error', { ms: 5000 });
+    toast(tr("Das Kategoriensystem ist gesperrt (von {0}). Codieren ist weiterhin möglich.", [lock.byName || tr('der Projektleitung')]), 'error', { ms: 5000 });
     return false;
   }
   const iso = nowIso();
@@ -435,7 +435,7 @@ export function canUndo() {
 function historyAllowed(project: Project, target: Project): boolean {
   const lock = project.codebookLock;
   if (!lock || mayEditCodebook(lock, getCoderIdentity().id) || !codebookChanged(project.codes, target.codes)) return true;
-  toast(tr("Dieser Schritt ändert das gesperrte Kategoriensystem (gesperrt von {0}) und kann nicht zurückgenommen werden.", [lock.byName || 'der Projektleitung']), 'error', {
+  toast(tr("Dieser Schritt ändert das gesperrte Kategoriensystem (gesperrt von {0}) und kann nicht zurückgenommen werden.", [lock.byName || tr('der Projektleitung')]), 'error', {
     ms: 6000,
   });
   return false;

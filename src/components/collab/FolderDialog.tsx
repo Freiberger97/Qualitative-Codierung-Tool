@@ -15,7 +15,7 @@ import { getParticipant } from '../../io/participant';
 import { setMyName } from '../../store/actions';
 import type { DirLike, FolderProject } from '../../io/folderSync';
 import { relativeTime } from '../layout/BackupDialog';
-import { t as tr, locale } from '../../i18n';
+import { t as tr, tn, locale } from '../../i18n';
 
 function NameField({ onSaved }: { onSaved?: () => void }) {
   const [name, setName] = useState(getParticipant()?.name ?? '');
@@ -239,7 +239,7 @@ function FolderBody({ close }: { close: () => void }) {
                     {st.conflicts.length > 0 && (
                       <details className="conflicts">
                         <summary>
-                          <AlertTriangle size={13} /> {st.conflicts.length} {tr("Konflikt(e) bei der letzten Zusammenführung")}
+                          <AlertTriangle size={13} /> {tn("{0} Konflikt bei der letzten Zusammenführung", "{0} Konflikte bei der letzten Zusammenführung", st.conflicts.length)}
                         </summary>
                         <ul>
                           {st.conflicts.map((c, i) => (

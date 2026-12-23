@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { createStore, get, set, del, getMany, setMany, delMany, keys, type UseStore } from 'idb-keyval';
 import type { ID, Project } from '../model/types';
 import { sanitizeProject } from '../model/projectOps';
@@ -161,7 +162,7 @@ async function writeBackup(project: Project, reason: BackupReason, now: number):
 /** Zu einem Sicherungspunkt fehlen gespeicherte Dokumenttexte. */
 export class IncompleteBackupError extends Error {
   constructor(public documents: string[]) {
-    super(`Sicherung unvollständig: ${documents.join(', ')}`);
+    super(t('Sicherung unvollständig: {0}', [documents.join(', ')]));
     this.name = 'IncompleteBackupError';
   }
 }

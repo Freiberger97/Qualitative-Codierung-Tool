@@ -221,20 +221,20 @@ export async function deleteCodeInteractive(id: ID) {
     mode = await choiceDialog<'all' | 'lift'>(
       t("„{0}“ löschen", [code.name]),
       total
-        ? t('Der Code hat {0} Subcode(s) und insgesamt {1} codierte Segmente.', [desc.length, total])
-        : t('Der Code hat {0} Subcode(s).', [desc.length]),
+        ? t('Der Code hat {0} und insgesamt {1}.', [tn('{0} Subcode', '{0} Subcodes', desc.length), tn('{0} codiertes Segment', '{0} codierte Segmente', total)])
+        : t('Der Code hat {0}.', [tn('{0} Subcode', '{0} Subcodes', desc.length)]),
       [
         {
           value: 'lift',
           label: t("Nur diesen Code löschen"),
           description: own
-            ? t('Subcodes rücken eine Ebene nach oben. {0} Segment(e) dieses Codes werden entfernt.', [own])
+            ? tn('Subcodes rücken eine Ebene nach oben. {0} Segment dieses Codes wird entfernt.', 'Subcodes rücken eine Ebene nach oben. {0} Segmente dieses Codes werden entfernt.', own)
             : t('Subcodes rücken eine Ebene nach oben.'),
         },
         {
           value: 'all',
           label: t("Code mit allen Subcodes löschen"),
-          description: t("{0} Codes und {1} Segment(e) werden entfernt.", [desc.length + 1, total]),
+          description: t("{0} und {1} werden entfernt.", [tn("{0} Code", "{0} Codes", desc.length + 1), tn("{0} Segment", "{0} Segmente", total)]),
           danger: true,
         },
       ],
@@ -242,7 +242,7 @@ export async function deleteCodeInteractive(id: ID) {
   } else if (own > 0) {
     const ok = await confirmDialog({
       title: t("„{0}“ löschen?", [code.name]),
-      message: t("Mit diesem Code sind {0} Segment(e) codiert. Die Codierungen werden ebenfalls entfernt.", [own]),
+      message: tn("Mit diesem Code ist {0} Segment codiert. Die Codierung wird ebenfalls entfernt.", "Mit diesem Code sind {0} Segmente codiert. Die Codierungen werden ebenfalls entfernt.", own),
       confirmLabel: t("Löschen"),
       danger: true,
     });
@@ -678,7 +678,7 @@ export function setDocumentText(id: ID, text: string) {
     p.documents[id].text = clean;
     p.documents[id].updatedAt = nowIso();
   });
-  toast(removed ? t("Text gespeichert – {0} Segment(e) entfielen", [removed]) : t("Text gespeichert"), removed ? 'info' : 'success', {
+  toast(removed ? tn("Text gespeichert – {0} Segment entfiel", "Text gespeichert – {0} Segmente entfielen", removed) : t("Text gespeichert"), removed ? 'info' : 'success', {
     undo: true,
   });
 }
@@ -730,7 +730,7 @@ export async function deleteGroupInteractive(id: ID) {
   const docs = Object.values(p.documents).filter((d) => d.groupId === id);
   let withDocs = false;
   if (docs.length) {
-    const choice = await choiceDialog<'keep' | 'all'>(t("Gruppe „{0}“ löschen", [g.name]), t("Die Gruppe enthält {0} Dokument(e).", [docs.length]), [
+    const choice = await choiceDialog<'keep' | 'all'>(t("Gruppe „{0}“ löschen", [g.name]), tn("Die Gruppe enthält {0} Dokument.", "Die Gruppe enthält {0} Dokumente.", docs.length), [
       { value: 'keep', label: t("Nur Gruppe löschen"), description: t("Die Dokumente bleiben ungruppiert erhalten.") },
       { value: 'all', label: t("Gruppe mit allen Dokumenten löschen"), description: t("Inklusive aller Codierungen."), danger: true },
     ]);
@@ -789,7 +789,7 @@ export function reassignCodings(fromCoder: ID, toCoder: ID) {
     }
     normalizeSegments(p.segments);
   });
-  toast(t("{0} Codierung(en) neu zugeordnet", [n]), 'success', { undo: true });
+  toast(tn("{0} Codierung neu zugeordnet", "{0} Codierungen neu zugeordnet", n), 'success', { undo: true });
 }
 
 /**
@@ -861,7 +861,7 @@ export async function deleteCodesInteractive(ids: ID[]) {
     // Gesamtzahl einschließlich Subcodes – sonst klingt „2 Codes löschen?“ harmloser, als es ist
     title: t("{0} Codes löschen?", [all.size]),
     message: segs
-      ? t('Gelöscht werden {0} Codes (inklusive Subcodes) und {1} Codierung(en).', [all.size, segs])
+      ? t('Gelöscht werden {0} (inklusive Subcodes) und {1}.', [tn('{0} Code', '{0} Codes', all.size), tn('{0} Codierung', '{0} Codierungen', segs)])
       : t('Gelöscht werden {0} Codes (inklusive Subcodes).', [all.size]),
     confirmLabel: t("Löschen"),
     danger: true,
@@ -962,7 +962,7 @@ export async function reductionToCodesInteractive(segmentIds: ID[]) {
     res = reductionToCodes(p, segmentIds, parentId, ensureCoder(p, getCoderIdentity()).id);
   });
   if (parentId) toggleCollapsed(parentId, false);
-  toast(t("{0} Kategorie(n) angelegt, {1} Stellen codiert", [res.created, res.coded]), 'success', { undo: true });
+  toast(t("{0} angelegt, {1} codiert", [tn("{0} Kategorie", "{0} Kategorien", res.created), tn("{0} Stelle", "{0} Stellen", res.coded)]), 'success', { undo: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1038,7 +1038,7 @@ export async function unlockCodebookInteractive() {
   if (lock.by !== me.id) {
     const ok = await confirmDialog({
       title: t("Sperre einer anderen Person aufheben?"),
-      message: t("Das Kategoriensystem wurde von {0} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.", [lock.byName || 'einer anderen Person']),
+      message: t("Das Kategoriensystem wurde von {0} gesperrt. Heben Sie die Sperre nur nach Absprache auf – der Vorgang wird im Logbuch vermerkt.", [lock.byName || t('einer anderen Person')]),
       confirmLabel: t("Trotzdem aufheben"),
       danger: true,
     });

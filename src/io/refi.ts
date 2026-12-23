@@ -7,7 +7,7 @@ import { nowIso, uid } from '../model/ids';
 import { segmentAdder } from '../model/segments';
 import { composeCodeDescription, splitCodeDescription } from '../model/codeText';
 import { ensureCoder } from '../model/coders';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 /**
  * REFI-QDA-Austauschformate (https://www.qdasoftware.org):
@@ -290,7 +290,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
   const root = doc.documentElement;
   if (root.localName !== 'Project') throw new Error(tr("Unbekanntes Format (kein <Project>)."));
   const warnings: string[] = [];
-  const project = createEmptyProject(root.getAttribute('name') || 'Importiertes Projekt');
+  const project = createEmptyProject(root.getAttribute('name') || tr('Importiertes Projekt'));
 
   const fileByPath = (path: string): Uint8Array | undefined => {
     const rel = path.replace(/^internal:\/\//, '');
@@ -366,7 +366,7 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       }
       // Positionen beziehen sich auf den Originaltext → Zeilenumbrüche erst nach Umrechnung normalisieren
       const original = text;
-      const d = addDocument(project, src.getAttribute('name') || 'Dokument', '');
+      const d = addDocument(project, src.getAttribute('name') || tr('Dokument'), '');
       docByGuid.set(src.getAttribute('guid') ?? '', d.id);
       d.memo = [textOf(child(src, 'Description')), ...notesOf(src)].filter(Boolean).join('\n\n');
       wholeDocument += children(src, 'Coding').length;
@@ -396,9 +396,9 @@ export function importQdpx(data: Uint8Array): { project: Project; warnings: stri
       }
     }
   }
-  if (wholeDocument) warnings.push(tr("{0} Codierung(en) ganzer Dokumente wurden nicht übernommen – QualiCode codiert Textstellen.", [wholeDocument]));
-  if (emptyNotes) warnings.push(tr("{0} Notiz(en) ohne lesbaren Text wurden übersprungen.", [emptyNotes]));
-  if (skipped) warnings.push(tr("{0} Nicht-Text-Quelle(n) (z. B. PDF, Bild, Audio) wurden übersprungen.", [skipped]));
+  if (wholeDocument) warnings.push(tn("{0} Codierung eines ganzen Dokuments wurde nicht übernommen – QualiCode codiert Textstellen.", "{0} Codierungen ganzer Dokumente wurden nicht übernommen – QualiCode codiert Textstellen.", wholeDocument));
+  if (emptyNotes) warnings.push(tn("{0} Notiz ohne lesbaren Text wurde übersprungen.", "{0} Notizen ohne lesbaren Text wurden übersprungen.", emptyNotes));
+  if (skipped) warnings.push(tn("{0} Quelle ohne Text (z. B. PDF, Bild, Audio) wurde übersprungen.", "{0} Quellen ohne Text (z. B. PDF, Bild, Audio) wurden übersprungen.", skipped));
   // Quellen-Sets → Dokumentgruppen (ein Dokument gehört zur ersten Gruppe, in der es vorkommt)
   const setsEl = child(root, 'Sets');
   for (const set of setsEl ? children(setsEl, 'Set') : []) {

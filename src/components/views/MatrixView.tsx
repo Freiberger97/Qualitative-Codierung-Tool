@@ -8,7 +8,7 @@ import { useViewProject, codePreorder } from '../../store/derived';
 import { toCsv } from '../../io/exportCodebook';
 import { downloadText, exportName } from '../../io/download';
 import { withAlpha } from '../../model/colors';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 import { asButton, onGridKeyDown } from '../keys';
 
 type ColMode = 'document' | 'group' | `var:${string}`;
@@ -188,12 +188,12 @@ export function MatrixView() {
                       <td
                         key={c.key}
                         className={v ? 'has' : ''}
-                        title={tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]])}
+                        title={tn("{1} × {2}: {0} Segment", "{1} × {2}: {0} Segmente", raw[i][j], [r.code.name, c.label])}
                         onClick={() => raw[i][j] && openCell(r.code.id, c.docIds)}
                       >
                         <span
                           className="cell"
-                          {...(raw[i][j] ? { ...asButton(-1), 'aria-label': tr("{0} × {1}: {2} Segment(e)", [r.code.name, c.label, raw[i][j]]) } : {})}
+                          {...(raw[i][j] ? { ...asButton(-1), 'aria-label': tn("{1} × {2}: {0} Segment", "{1} × {2}: {0} Segmente", raw[i][j], [r.code.name, c.label]) } : {})}
                         >
                           <span className="square" style={{ width: size, height: size, background: withAlpha(r.code.color, 0.85) }} />
                           <span className="cell-num">{v ? fmt(v) : ''}</span>

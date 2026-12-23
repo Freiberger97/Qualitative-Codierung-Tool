@@ -8,7 +8,7 @@ import * as A from '../../store/actions';
 import { getCoderIdentity } from '../../io/participant';
 import { openMenuAt, type MenuItem } from '../common/Menu';
 import { promptDialog } from '../common/modal';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 /** Farbiges Kürzel einer Person. */
 export function CoderBadge({ project, id, withName = false }: { project: Project; id: ID | undefined; withName?: boolean }) {
@@ -85,7 +85,7 @@ export function CoderChip() {
     const unassigned = coders.find((c) => c.id === UNASSIGNED);
     if (unassigned)
       items.push({
-        label: t("{0} Codierung(en) ohne Zuordnung mir zuweisen", [unassigned.count]),
+        label: tn("{0} Codierung ohne Zuordnung mir zuweisen", "{0} Codierungen ohne Zuordnung mir zuweisen", unassigned.count),
         icon: <ArrowRightLeft size={15} />,
         onClick: async () => {
           if (!me.name && !(await askMyName())) return;

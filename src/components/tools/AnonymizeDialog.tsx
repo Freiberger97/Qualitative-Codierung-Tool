@@ -67,7 +67,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
     // die Dateien selbst sofort aus dem Browser löschen – sie enthalten die echten Namen
     await Promise.all([...pdfIds.map((id) => removeOriginal(id).catch(() => undefined)), ...mediaIds.map((id) => removeMedia(id).catch(() => undefined))]);
     const n = res.counts.reduce((a, b) => a + b, 0);
-    toast(t("{0} Stellen in {1} Dokument(en) ersetzt", [n, res.documents]), 'success', { undo: true });
+    toast(t("{0} in {1} ersetzt", [tn("{0} Stelle", "{0} Stellen", n), tn("{0} Dokument", "{0} Dokumenten", res.documents)]), 'success', { undo: true });
     if (pdfIds.length || mediaIds.length)
       toast(t("Original-PDFs: {0} entfernt, Aufnahmen: {1} entfernt (nicht rückgängig zu machen).", [pdfIds.length, mediaIds.length]), 'info', { ms: 7000 });
     close();
@@ -222,7 +222,7 @@ function AnonymizeBody({ close, initialFind }: { close: () => void; initialFind?
       </div>
       <div className="modal-footer">
         <span className="muted small">
-          {total} {t("Stellen in")}{' '} {documents} {t("Dokument(en)")}
+          {t("{0} in {1}", [tn("{0} Stelle", "{0} Stellen", total), tn("{0} Dokument", "{0} Dokumenten", documents)])}
         </span>
         <button onClick={close}>{t("Abbrechen")}</button>
         <button className="primary danger" disabled={!total || missingPseudonym} onClick={() => void apply()}>

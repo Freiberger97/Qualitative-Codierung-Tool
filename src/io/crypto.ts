@@ -44,13 +44,13 @@ export class LockedError extends Error {
     public keyId: string,
     public kdf: KdfParams,
   ) {
-    super('Für dieses verschlüsselte Projekt ist auf diesem Gerät kein Passwort hinterlegt.');
+    super(t('Für dieses verschlüsselte Projekt ist auf diesem Gerät kein Passwort hinterlegt.'));
     this.name = 'LockedError';
   }
 }
 
 export class DecryptError extends Error {
-  constructor(message = 'Die Datei konnte nicht entschlüsselt werden (falscher Schlüssel, beschädigt oder unvollständig übertragen).') {
+  constructor(message = t('Die Datei konnte nicht entschlüsselt werden (falscher Schlüssel, beschädigt oder unvollständig übertragen).')) {
     super(message);
     this.name = 'DecryptError';
   }
