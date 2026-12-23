@@ -25,7 +25,7 @@ export interface BackupInfo {
   hashes: string[];
 }
 
-export type BackupReason = 'auto' | 'manual' | 'before-restore' | 'before-sync' | 'close';
+export type BackupReason = 'auto' | 'manual' | 'before-restore' | 'before-sync' | 'before-import' | 'close';
 
 interface BackupRecord {
   skeleton: Project;
@@ -41,6 +41,19 @@ function db() {
       meta: createStore('qualicode-backup-meta', 'meta'),
     };
   return stores;
+}
+
+/**
+ * Anlegen und Aufräumen immer nacheinander – auch über mehrere Tabs hinweg: Sonst räumte ein Tab
+ * Texte weg, die der andere gerade für einen neuen Sicherungspunkt abgelegt hat.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks?.request) return locks.request('qualicode-backups', run) as Promise<T>;
+  const next = queue.then(run, run);
+  queue = next.catch(() => undefined);
+  return next;
 }
 
 const indexKey = (projectId: ID) => `index:${projectId}`;
@@ -99,7 +112,11 @@ export function backupsToKeep(list: Pick<BackupInfo, 'key' | 'time' | 'reason'>[
 /* Anlegen, Laden, Aufräumen                                           */
 /* ------------------------------------------------------------------ */
 
-export async function createBackup(project: Project, reason: BackupReason = 'auto', now = Date.now()): Promise<BackupInfo> {
+export function createBackup(project: Project, reason: BackupReason = 'auto', now = Date.now()): Promise<BackupInfo> {
+  return exclusive(() => writeBackup(project, reason, now));
+}
+
+async function writeBackup(project: Project, reason: BackupReason, now: number): Promise<BackupInfo> {
   const { snapshots, texts, meta } = db();
   const textRefs: Record<ID, string> = {};
   const newTexts: [string, string][] = [];
@@ -137,7 +154,7 @@ export async function createBackup(project: Project, reason: BackupReason = 'aut
   await set(indexKey(project.id), list, meta);
   const projects = (await get<ID[]>(PROJECTS_KEY, meta)) ?? [];
   if (!projects.includes(project.id)) await set(PROJECTS_KEY, [...projects, project.id], meta);
-  await pruneBackups(project.id, now);
+  await prune(project.id, now, DEFAULT_RETENTION);
   return info;
 }
 
@@ -166,26 +183,32 @@ export async function loadBackup(key: string): Promise<Project | null> {
   return sanitizeProject(p);
 }
 
-export async function deleteBackup(projectId: ID, key: string): Promise<void> {
-  const { snapshots, meta } = db();
-  await del(key, snapshots);
-  const list = ((await get<BackupInfo[]>(indexKey(projectId), meta)) ?? []).filter((b) => b.key !== key);
-  await set(indexKey(projectId), list, meta);
-  await collectGarbage();
+export function deleteBackup(projectId: ID, key: string): Promise<void> {
+  return exclusive(async () => {
+    const { snapshots, meta } = db();
+    await del(key, snapshots);
+    const list = ((await get<BackupInfo[]>(indexKey(projectId), meta)) ?? []).filter((b) => b.key !== key);
+    await set(indexKey(projectId), list, meta);
+    await sweepTexts();
+  });
 }
 
 /** Entfernt alle Sicherungen eines Projekts (z. B. wenn das Projekt gelöscht wird). */
-export async function deleteAllBackups(projectId: ID): Promise<void> {
-  const { snapshots, meta } = db();
-  const list = (await get<BackupInfo[]>(indexKey(projectId), meta)) ?? [];
-  if (list.length) await delMany(list.map((b) => b.key), snapshots);
-  await del(indexKey(projectId), meta);
-  const projects = ((await get<ID[]>(PROJECTS_KEY, meta)) ?? []).filter((id) => id !== projectId);
-  await set(PROJECTS_KEY, projects, meta);
-  await collectGarbage();
+export function deleteAllBackups(projectId: ID): Promise<void> {
+  return exclusive(async () => {
+    const { snapshots, meta } = db();
+    const list = (await get<BackupInfo[]>(indexKey(projectId), meta)) ?? [];
+    if (list.length) await delMany(list.map((b) => b.key), snapshots);
+    await del(indexKey(projectId), meta);
+    const projects = ((await get<ID[]>(PROJECTS_KEY, meta)) ?? []).filter((id) => id !== projectId);
+    await set(PROJECTS_KEY, projects, meta);
+    await sweepTexts();
+  });
 }
 
-export async function pruneBackups(projectId: ID, now = Date.now(), policy = DEFAULT_RETENTION): Promise<number> {
+export const pruneBackups = (projectId: ID, now = Date.now(), policy = DEFAULT_RETENTION) => exclusive(() => prune(projectId, now, policy));
+
+async function prune(projectId: ID, now: number, policy: RetentionPolicy): Promise<number> {
   const { snapshots, meta } = db();
   const list = (await get<BackupInfo[]>(indexKey(projectId), meta)) ?? [];
   const keep = backupsToKeep(list, now, policy);
@@ -197,12 +220,14 @@ export async function pruneBackups(projectId: ID, now = Date.now(), policy = DEF
     list.filter((b) => keep.has(b.key)),
     meta,
   );
-  await collectGarbage();
+  await sweepTexts();
   return drop.length;
 }
 
 /** Löscht Texte, auf die kein Sicherungspunkt mehr verweist. */
-export async function collectGarbage(): Promise<number> {
+export const collectGarbage = () => exclusive(sweepTexts);
+
+async function sweepTexts(): Promise<number> {
   const { texts, meta } = db();
   const projects = (await get<ID[]>(PROJECTS_KEY, meta)) ?? [];
   const used = new Set<string>();

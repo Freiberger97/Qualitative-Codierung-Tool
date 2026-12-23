@@ -13,8 +13,10 @@ import {
   type LinkedFile,
 } from '../io/fileBackup';
 import { loadUiPref, saveUiPref, saveProject } from '../io/persistence';
+import { saveEverythingNow } from './autosave';
 import { uid } from '../model/ids';
 import { restoreKeepingNewer } from '../model/merge';
+import { confirmDialog } from '../components/common/modal';
 import { t, locale } from '../i18n';
 
 /**
@@ -32,6 +34,8 @@ interface BackupState {
   fileName: string | null;
   fileStatus: FileStatus;
   fileError: string | null;
+  /** Warum der letzte Sicherungspunkt nicht angelegt werden konnte */
+  error: string | null;
   /** Wird nach jeder neuen Sicherung erhöht (für Listen-Aktualisierung) */
   revision: number;
 }
@@ -43,13 +47,14 @@ export const useBackup = create<BackupState>(() => ({
   fileName: null,
   fileStatus: fileBackupSupported() ? 'none' : 'unsupported',
   fileError: null,
+  error: null,
   revision: 0,
 }));
 
 let lastBackedUp: Project | null = null;
 let lastWrittenToFile: Project | null = null;
 let linked: LinkedFile | null = null;
-let running = false;
+let running: Promise<BackupInfo | null> | null = null;
 
 const currentProject = () => useStore.getState().project;
 
@@ -58,9 +63,14 @@ async function refreshFileState(projectId: string) {
     useBackup.setState({ fileStatus: 'unsupported', fileName: null });
     return;
   }
+  // inzwischen kann ein anderes Projekt offen sein: dessen Sicherungsdatei nicht verwechseln
+  const current = () => currentProject()?.id === projectId;
   try {
-    linked = await getLinkedFile(projectId);
+    const file = await getLinkedFile(projectId);
+    if (!current()) return;
+    linked = file;
   } catch (e) {
+    if (!current()) return;
     linked = null;
     useBackup.setState({ fileStatus: 'none', fileName: null, fileError: (e as Error).message });
     toast((e as Error).message, 'error', { ms: 8000 });
@@ -70,47 +80,76 @@ async function refreshFileState(projectId: string) {
     useBackup.setState({ fileStatus: 'none', fileName: null, lastFileWriteAt: null });
     return;
   }
-  const perm = await filePermission(linked.handle);
-  useBackup.setState({ fileName: linked.name, fileStatus: perm === 'granted' ? 'ok' : 'needs-permission', fileError: null });
+  const { handle, name } = linked;
+  const perm = await filePermission(handle);
+  if (current()) useBackup.setState({ fileName: name, fileStatus: perm === 'granted' ? 'ok' : 'needs-permission', fileError: null });
 }
 
 /** Führt eine Sicherung durch, wenn sich das Projekt seit der letzten geändert hat. */
 export async function runBackup(reason: BackupReason = 'auto', force = false): Promise<BackupInfo | null> {
+  // Ausdrücklich verlangte Sicherungen (z. B. vor dem Wiederherstellen) warten auf eine laufende, statt auszufallen
+  while (running) {
+    if (reason === 'auto' && !force) return null;
+    await running;
+  }
   const project = currentProject();
-  if (!project || running) return null;
-  running = true;
+  if (!project) return null;
+  const job = backup(project, linked, reason, force);
+  running = job.finally(() => (running = null));
+  return running;
+}
+
+async function backup(project: Project, file: LinkedFile | null, reason: BackupReason, force: boolean): Promise<BackupInfo | null> {
   let info: BackupInfo | null = null;
-  try {
-    if (force || project !== lastBackedUp) {
+  // Anzeige nur ändern, solange dieses Projekt noch offen ist
+  const show = (patch: Partial<BackupState>) => {
+    if (currentProject()?.id === project.id) useBackup.setState(patch);
+  };
+  if (force || project !== lastBackedUp) {
+    try {
       info = await createBackup(project, reason);
-      lastBackedUp = project;
-      useBackup.setState((s) => ({ lastBackupAt: info!.time, revision: s.revision + 1 }));
+      if (currentProject()?.id === project.id) lastBackedUp = project;
+      show({ lastBackupAt: info.time, revision: useBackup.getState().revision + 1, error: null });
+    } catch (e) {
+      // Der volle Browserspeicher darf die Datei auf dem Gerät nicht verhindern: unten geht es weiter
+      console.error('Sicherung fehlgeschlagen', e);
+      const first = !useBackup.getState().error;
+      show({ error: (e as Error).message || String(e) });
+      if (first && reason === 'auto') toast(backupFailed(), 'error', { ms: 12000 });
     }
-    const st = useBackup.getState();
-    if (linked && st.fileStatus === 'ok' && (force || project !== lastWrittenToFile)) {
-      try {
-        await writeProjectToFile(linked.handle, project);
-        lastWrittenToFile = project;
-        useBackup.setState({ lastFileWriteAt: Date.now(), fileError: null });
-      } catch (e) {
-        if (e instanceof LockedError) {
-          // verschlüsseltes Projekt ohne Passwort auf diesem Gerät: nichts (unverschlüsselt) schreiben
-          useBackup.setState({ fileError: t('Projekt ist verschlüsselt – Passwort eingeben, damit die Sicherungsdatei geschrieben wird.') });
-        } else {
-          const perm = await filePermission(linked.handle);
-          useBackup.setState({
-            fileStatus: perm === 'granted' ? 'error' : 'needs-permission',
-            fileError: (e as Error).message,
-          });
-        }
+  }
+  const status = useBackup.getState().fileStatus;
+  // auch nach einem Fehler wieder versuchen: Oft ist er vorübergehend (Virenscanner, Cloud-Ordner, Netzlaufwerk)
+  if (file && (status === 'ok' || status === 'error') && (force || project !== lastWrittenToFile)) {
+    try {
+      await writeProjectToFile(file.handle, project);
+      if (currentProject()?.id === project.id) lastWrittenToFile = project;
+      show({ lastFileWriteAt: Date.now(), fileStatus: 'ok', fileError: null });
+    } catch (e) {
+      if (e instanceof LockedError) {
+        // verschlüsseltes Projekt ohne Passwort auf diesem Gerät: nichts (unverschlüsselt) schreiben
+        show({ fileError: t('Projekt ist verschlüsselt – Passwort eingeben, damit die Sicherungsdatei geschrieben wird.') });
+      } else {
+        const perm = await filePermission(file.handle);
+        show({ fileStatus: perm === 'granted' ? 'error' : 'needs-permission', fileError: (e as Error).message });
       }
     }
-  } catch (e) {
-    console.error('Sicherung fehlgeschlagen', e);
-  } finally {
-    running = false;
   }
   return info;
+}
+
+const backupFailed = () =>
+  t("Der Sicherungspunkt konnte nicht angelegt werden: {0} Bitte das Projekt als Projektdatei sichern.", [`${(useBackup.getState().error ?? t("unbekannter Fehler")).replace(/[.\s]*$/, '')}.`]);
+
+/** Sicherheitskopie vor einem Schritt, der viel ersetzt. Gelingt sie nicht, entscheidet die Person. */
+async function safeToReplace(backedUp: Promise<BackupInfo | null>): Promise<boolean> {
+  if (await backedUp.catch(() => null)) return true;
+  return confirmDialog({
+    title: t("Ohne Sicherheitskopie fortfahren?"),
+    message: t("Der aktuelle Stand konnte vorher nicht gesichert werden – vermutlich ist der Speicher voll. Wenn Sie fortfahren, lässt er sich nur mit „Rückgängig“ zurückholen, solange das Projekt geöffnet bleibt."),
+    confirmLabel: t("Trotzdem fortfahren"),
+    danger: true,
+  });
 }
 
 /** Startet den Sicherungsdienst. Gibt eine Aufräumfunktion zurück. */
@@ -132,10 +171,12 @@ export function startBackupService(): () => void {
     lastBackedUp = p;
     lastWrittenToFile = null;
     linked = null;
-    useBackup.setState({ lastBackupAt: null, lastFileWriteAt: null, fileName: null, fileError: null });
+    useBackup.setState({ lastBackupAt: null, lastFileWriteAt: null, fileName: null, fileStatus: fileBackupSupported() ? 'none' : 'unsupported', fileError: null, error: null });
     if (p) {
       void refreshFileState(p.id);
-      void listBackups(p.id).then((list) => useBackup.setState({ lastBackupAt: list[0]?.time ?? null }));
+      void listBackups(p.id)
+        .then((list) => currentProject()?.id === p.id && useBackup.setState({ lastBackupAt: list[0]?.time ?? null }))
+        .catch((e) => console.error(e));
     }
   };
 
@@ -171,6 +212,7 @@ export function setBackupInterval(min: number) {
 export async function backupNow() {
   const info = await runBackup('manual', true);
   if (info) toast(t("Sicherungspunkt angelegt"), 'success');
+  else toast(backupFailed(), 'error', { ms: 12000 });
 }
 
 /**
@@ -197,7 +239,7 @@ export async function restoreBackup(key: string, opts: { keepNewer?: boolean } =
   const backup = await loadBackupChecked(key);
   if (!backup) return;
   // aktuellen Stand vorher sichern
-  await runBackup('before-restore', true);
+  if (!(await safeToReplace(runBackup('before-restore', true)))) return;
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   const current = currentProject();
   replaceProject(t("Sicherung vom {0} wiederhergestellt", [time]), opts.keepNewer && current ? restoreKeepingNewer(current, backup) : backup);
@@ -207,9 +249,11 @@ export async function restoreBackup(key: string, opts: { keepNewer?: boolean } =
 export async function openBackupAsCopy(key: string) {
   const backup = await loadBackupChecked(key);
   if (!backup) return;
+  // das geöffnete Projekt wird gleich verlassen: nur mit gespeichertem Stand (ein Fehlschlag wird gemeldet)
+  if (!(await saveEverythingNow())) return;
   const time = new Date(Number(key.split(':').pop())).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
   backup.id = uid();
-  backup.name = `${backup.name} (Sicherung ${time})`;
+  backup.name = t("{0} (Sicherung {1})", [backup.name, time]);
   // die Kopie erbt die heutige Verschlüsselung (eine Sicherung von vor dem Einschalten wäre sonst offen)
   const current = currentProject();
   if (current) {

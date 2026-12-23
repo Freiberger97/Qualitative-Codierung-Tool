@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ID } from '../../model/types';
 import { parseOutline, countOutline, type OutlineNode } from '../../model/outline';
-import { openModal, ModalHeader } from '../common/modal';
+import { ModalHeader, openEditor, type EditGuard } from '../common/modal';
 import { useStore } from '../../store/store';
 import { importOutline } from '../../store/actions';
 import { getPath } from '../../model/codeTree';
@@ -45,17 +45,18 @@ function Preview({ nodes, depth = 0 }: { nodes: OutlineNode[]; depth?: number })
   );
 }
 
-function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v: boolean | null) => void }) {
+function OutlineImportBody({ parentId, close, guard, cancel }: { parentId: ID | null; close: (v: boolean) => void; guard: EditGuard; cancel: () => void }) {
   const codes = useStore((s) => s.project!.codes);
   const [text, setText] = useState('');
   const [colon, setColon] = useState(false);
   const [target, setTarget] = useState<ID | null>(parentId);
   const nodes = useMemo(() => parseOutline(text, { colonAsDescription: colon }), [text, colon]);
   const count = countOutline(nodes);
+  guard.dirty = !!text.trim();
 
   return (
     <>
-      <ModalHeader title={t("Codes aus Gliederung anlegen")} onClose={() => close(null)} />
+      <ModalHeader title={t("Codes aus Gliederung anlegen")} onClose={cancel} />
       <div className="modal-body outline-import">
         <p className="muted">
           {t("Fügen Sie eine eingerückte Liste ein – z. B. aus Word, einem Theorie-Kapitel oder einem bestehenden Kategoriensystem. Einrückung (Leerzeichen/Tab), Aufzählungszeichen (–, •, *), Nummerierungen (1.2.3) und Markdown-Überschriften (#, ##) bestimmen die Ebene. Text nach")}{' '} <code>::</code> {t("wird als Definition übernommen.")}
@@ -107,7 +108,7 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
         <p className="muted small">{t("Gleichnamige Codes auf derselben Ebene werden nicht doppelt angelegt, sondern ergänzt.")}</p>
       </div>
       <div className="modal-footer">
-        <button onClick={() => close(null)}>{t("Abbrechen")}</button>
+        <button onClick={cancel}>{t("Abbrechen")}</button>
         <button
           className="primary"
           disabled={!count}
@@ -124,5 +125,5 @@ function OutlineImportBody({ parentId, close }: { parentId: ID | null; close: (v
 }
 
 export function openOutlineImport(parentId: ID | null) {
-  void openModal<boolean>((close) => <OutlineImportBody parentId={parentId} close={close} />);
+  void openEditor<boolean>((close, guard, cancel) => <OutlineImportBody parentId={parentId} close={close} guard={guard} cancel={cancel} />);
 }

@@ -34,6 +34,7 @@ import { wordCount } from '../../model/stats';
 import { useStore, select, showSegment, openDocument, setView, toast } from '../../store/store';
 import { useProject, useViewProject, useFrequencies, segmentsOfDocuments } from '../../store/derived';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { AutoTextarea, useFitHeight } from '../common/AutoTextarea';
 import { openColorMenu } from '../codes/ColorMenu';
 import { editDocumentText } from '../documents/DocumentPanel';
@@ -87,6 +88,7 @@ function NameInput({ value, onCommit, className, label = t('Name') }: { value: s
   // lange Namen umbrechen statt abschneiden
   const ref = useRef<HTMLTextAreaElement>(null);
   useFitHeight(ref, shown);
+  usePendingInput(() => focused && !cancelled.current && local.trim() && local !== value && onCommit(local));
   return (
     <textarea
       ref={ref}
@@ -622,6 +624,7 @@ function DocumentInspector({ id }: { id: ID }) {
 function VariableInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
   const [local, setLocal] = useState(value);
   const [focused, setFocused] = useState(false);
+  usePendingInput(() => focused && local !== value && onCommit(local));
   return (
     <input
       value={focused ? local : value}

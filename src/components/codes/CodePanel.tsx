@@ -38,6 +38,7 @@ import {
 import { useLongPress } from '../touch';
 import { useProject, useFrequencies, treeIndex, codePreorder } from '../../store/derived';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { openMenuAt } from '../common/Menu';
 import { openCodeMenu, openMultiCodeMenu } from './codeMenu';
 import { openColorMenu } from './ColorMenu';
@@ -71,6 +72,9 @@ function NameEditor({ code }: { code: Code }) {
     done.current = true;
     return A.finishEditing(code.id, name);
   };
+
+  // Seite wird verlassen: den Namen übernehmen wie beim Verlassen des Feldes
+  usePendingInput(() => finish(value));
 
   const refocusTree = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('.code-tree')?.focus());
 

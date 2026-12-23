@@ -171,7 +171,7 @@ function SaveIndicator() {
     const t = setInterval(() => tick((x) => x + 1), 20_000);
     return () => clearInterval(t);
   }, []);
-  const fileWarn = backup.fileStatus === 'needs-permission' || backup.fileStatus === 'error';
+  const fileWarn = backup.fileStatus === 'needs-permission' || backup.fileStatus === 'error' || !!backup.fileError;
   const title = [
     state === 'error' ? tr('Speichern im Browser fehlgeschlagen – bitte Projekt als Datei sichern') : tr('Änderungen werden sofort im Browser gespeichert'),
     tr('Letzter Sicherungspunkt: {0} (automatisch alle {1} min bei Änderungen)', [relativeTime(backup.lastBackupAt), backup.intervalMin]),

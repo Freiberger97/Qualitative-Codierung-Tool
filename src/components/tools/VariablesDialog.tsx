@@ -6,6 +6,7 @@ import { parseCsv, toCsv } from '../../model/csv';
 import { planPaste, planVariableImport, variablesRows } from '../../model/variables';
 import { useStore, openDocument, toast } from '../../store/store';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { downloadText, exportName, pickFiles } from '../../io/download';
 import { decodeText } from '../../io/importDocs';
 import { openModal, ModalHeader, confirmDialog, promptDialog } from '../common/modal';
@@ -62,6 +63,7 @@ function Cell({ doc, name, row, col, listId }: { doc: QDocument; name: string; r
   const [local, setLocal] = useState(value);
   useEffect(() => setLocal(value), [value]);
   const commit = () => local.trim() !== value && A.setDocumentVariable(doc.id, name, local.trim());
+  usePendingInput(commit);
   const move = (el: HTMLElement, dr: number) => {
     const next = el.closest('table')?.querySelector<HTMLInputElement>(`input[data-row="${row + dr}"][data-col="${col}"]`);
     if (next) {

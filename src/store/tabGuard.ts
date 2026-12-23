@@ -1,7 +1,8 @@
 import { useStore, openProject, closeProject, toast } from './store';
-import { loadProject, saveProject } from '../io/persistence';
+import { loadProject } from '../io/persistence';
+import { saveEverythingNow } from './autosave';
 import { claimProject, holdsProject, markClosing, onTakeoverRequest, releaseProject, requestTakeover, unmarkClosing } from '../io/projectLock';
-import { confirmDialog } from '../components/common/modal';
+import { closeAllModals, confirmDialog, hasUnsavedEditor } from '../components/common/modal';
 import { folderSyncIdle } from './folderService';
 import { t } from '../i18n';
 
@@ -59,6 +60,11 @@ export function startTabGuard(): () => void {
   const off = onTakeoverRequest((id) => {
     const s = useStore.getState();
     if (s.project?.id !== id) return;
+    if (hasUnsavedEditor()) {
+      // der halbfertige Text ginge verloren: hier geöffnet lassen, der andere Tab meldet das
+      toast(t("Ein anderer Tab möchte dieses Projekt übernehmen. Bitte zuerst den offenen Text speichern oder verwerfen."), 'info', { ms: 12000 });
+      return;
+    }
     void (async () => {
       const name = s.project!.name;
       // keine neuen Abgleiche mehr beginnen, während übergeben wird
@@ -67,8 +73,7 @@ export function startTabGuard(): () => void {
         // Einen laufenden Abgleich erst zu Ende führen: Sein Ergebnis muss in dem Stand stecken,
         // den der andere Tab gleich lädt.
         await Promise.allSettled([folderSyncIdle()]);
-        const now = useStore.getState();
-        if (now.project?.id === id && now.saveState !== 'saved') await saveProject(now.project);
+        if (useStore.getState().project?.id === id && !(await saveEverythingNow())) throw new Error('Speichern fehlgeschlagen');
       } catch (e) {
         // nicht übergeben: der andere Tab bekäme einen älteren Stand, die letzten Änderungen hier gingen verloren
         console.error(e);
@@ -77,6 +82,7 @@ export function startTabGuard(): () => void {
         return;
       }
       if (useStore.getState().project?.id !== id) return;
+      closeAllModals(); // sie beziehen sich auf das Projekt
       closeProject(); // gibt über onProject(null) die Sperre frei
       toast(t("„{0}“ wird jetzt in einem anderen Tab bearbeitet und wurde hier geschlossen.", [name]), 'info', { ms: 8000 });
     })();

@@ -5,6 +5,7 @@ import { visibleRows } from '../../model/codeTree';
 import { useStore, select, toggleCollapsed } from '../../store/store';
 import { useProject, useFrequencies, treeIndex } from '../../store/derived';
 import * as A from '../../store/actions';
+import { usePendingInput } from '../../store/pendingInput';
 import { AutoTextarea, useFitHeight } from '../common/AutoTextarea';
 import { openMenuAt } from '../common/Menu';
 import { exportCodebook, printCodebook } from '../../store/exportActions';
@@ -226,6 +227,7 @@ function CodeNameCell({ id, name }: { id: ID; name: string }) {
   const cancelled = useRef(false);
   const value = focused ? local : name;
   useFitHeight(ref, value);
+  usePendingInput(() => focused && !cancelled.current && local.trim() && local !== name && A.renameCode(id, local));
   return (
     <textarea
       ref={ref}

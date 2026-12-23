@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { usePendingInput } from '../../store/pendingInput';
 
 export function fitHeight(el: HTMLTextAreaElement) {
   el.style.height = 'auto';
@@ -61,6 +62,8 @@ export function AutoTextarea({ value, onChange, placeholder, minRows = 2, classN
     pendingSave.current = null;
     if (v !== value) onChange(v);
   };
+
+  usePendingInput(() => pendingSave.current && flush(local));
 
   // Beim Entfernen der Komponente ausstehende Eingaben noch speichern
   useEffect(

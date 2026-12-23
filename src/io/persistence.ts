@@ -1,4 +1,4 @@
-import { createStore, get, set, del } from 'idb-keyval';
+import { createStore, get, set, del, update } from 'idb-keyval';
 import type { Project, ProjectMeta } from '../model/types';
 import { sanitizeProject } from '../model/projectOps';
 
@@ -34,16 +34,15 @@ export async function loadProject(id: string): Promise<Project | null> {
 
 export async function saveProject(p: Project): Promise<void> {
   await set(projectKey(p.id), p, store);
-  const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== p.id);
-  list.push(metaOf(p));
-  await set(META_KEY, list, store);
+  // in einem Zug lesen und schreiben: Zwei Tabs, die zugleich speichern, verdrängten sich sonst aus der Liste
+  await update<ProjectMeta[]>(META_KEY, (list) => [...(list ?? []).filter((m) => m.id !== p.id), metaOf(p)], store);
 }
 
 export async function deleteProject(id: string): Promise<void> {
   const doomed = await get<Project>(projectKey(id), store).catch(() => undefined);
   await del(projectKey(id), store);
-  const list = ((await get<ProjectMeta[]>(META_KEY, store)) ?? []).filter((m) => m.id !== id);
-  await set(META_KEY, list, store);
+  let list: ProjectMeta[] = [];
+  await update<ProjectMeta[]>(META_KEY, (old) => (list = (old ?? []).filter((m) => m.id !== id)), store);
   // Aufnahmen und Original-PDFs dieses Projekts aus dem Browser löschen, sofern kein anderes Projekt sie nutzt
   const mediaDocs = Object.values(doomed?.documents ?? {})
     .filter((d) => d.media || d.original)
@@ -52,7 +51,8 @@ export async function deleteProject(id: string): Promise<void> {
   const stillUsed = new Set<string>();
   for (const m of list) {
     const other = await get<Project>(projectKey(m.id), store).catch(() => undefined);
-    for (const d of Object.values(other?.documents ?? {})) if (d.media || d.original) stillUsed.add(d.id);
+    if (!other) return; // nicht lesbar: es könnte dieselben Dateien nutzen – lieber behalten
+    for (const d of Object.values(other.documents ?? {})) if (d.media || d.original) stillUsed.add(d.id);
   }
   const { removeMedia, removeOriginal } = await import('./mediaStore');
   await Promise.all(
@@ -60,13 +60,17 @@ export async function deleteProject(id: string): Promise<void> {
   );
 }
 
-/** Dokument-IDs aller im Browser gespeicherten Projekte */
+/**
+ * Dokument-IDs aller im Browser gespeicherten Projekte. Lässt sich eines nicht lesen, schlägt der
+ * Aufruf fehl: Eine unvollständige Liste ließe Aufnahmen dieses Projekts als verwaist erscheinen.
+ */
 export async function storedDocumentIds(): Promise<Set<string>> {
   const ids = new Set<string>();
   const list = (await get<ProjectMeta[]>(META_KEY, store)) ?? [];
   for (const m of list) {
-    const p = await get<Project>(projectKey(m.id), store).catch(() => undefined);
-    for (const id of Object.keys(p?.documents ?? {})) ids.add(id);
+    const p = await get<Project>(projectKey(m.id), store);
+    if (!p) throw new Error(`Projekt ${m.id} nicht lesbar`);
+    for (const id of Object.keys(p.documents ?? {})) ids.add(id);
   }
   return ids;
 }

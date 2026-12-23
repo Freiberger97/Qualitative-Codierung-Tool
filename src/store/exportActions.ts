@@ -4,7 +4,8 @@ import { serializeProject, PROJECT_FILE_EXT } from '../io/projectFile';
 import { codebookCsv, codebookHtml, codebookMarkdown, codebookOutline } from '../io/exportCodebook';
 import { codedDocumentHtml } from '../io/exportCodedDocument';
 import { viewProjectNow } from './derived';
-import { saveProject } from '../io/persistence';
+import { saveEverythingNow } from './autosave';
+import { runBackup } from './backupService';
 import { sealForProject } from '../io/secure';
 import { withUnlock } from '../components/security/unlock';
 import { update } from './store';
@@ -12,7 +13,7 @@ import * as tree from '../model/codeTree';
 import { getChildren } from '../model/codeTree';
 import type { Code, ID } from '../model/types';
 import { pickCode, ROOT_CHOICE } from '../components/common/CodePicker';
-import { choiceDialog } from '../components/common/modal';
+import { choiceDialog, hasUnsavedEditor } from '../components/common/modal';
 import { uid } from '../model/ids';
 import { t, getLang, setLang } from '../i18n';
 import { isNativeApp } from '../native/platform';
@@ -147,30 +148,33 @@ export async function importCodebookQdc() {
   toast(t("{0} Codes importiert", [created]), 'success', { undo: true });
 }
 
-export async function closeProjectSafely() {
-  const s = useStore.getState();
-  if (s.project && s.saveState !== 'saved') {
-    try {
-      await saveProject(s.project);
-    } catch {
-      const c = await choiceDialog<'close'>(t("Speichern fehlgeschlagen"), t("Das Projekt konnte nicht gespeichert werden."), [
-        { value: 'close', label: t("Trotzdem schließen"), danger: true },
-      ]);
-      if (!c) return;
-    }
+/**
+ * Das geöffnete Projekt verlassen (schließen oder ein anderes öffnen): alles speichern und die
+ * Sicherungen – auch die verknüpfte Datei – auf den letzten Stand bringen. `false`: hierbleiben.
+ */
+export async function leaveProject(): Promise<boolean> {
+  if (!useStore.getState().project) return true;
+  if (hasUnsavedEditor()) {
+    toast(t("Bitte zuerst den offenen Text speichern oder verwerfen."), 'info', { ms: 5000 });
+    return false;
   }
-  closeProject();
+  if (!(await saveEverythingNow())) {
+    const c = await choiceDialog<'close'>(t("Speichern fehlgeschlagen"), t("Das Projekt konnte nicht gespeichert werden. Wenn Sie es jetzt verlassen, gehen die letzten Änderungen verloren. Sichern Sie es vorher über das Projektmenü als Projektdatei."), [
+      { value: 'close', label: t("Ohne Speichern verlassen"), danger: true },
+    ]);
+    if (!c) return false;
+  }
+  // ein hängender Datenträger (Netzlaufwerk) soll das Schließen nicht aufhalten
+  await Promise.race([runBackup('close'), new Promise((r) => setTimeout(r, 8000))]);
+  return true;
 }
 
-/** Sprache wechseln: vorher speichern, dann neu laden */
+export async function closeProjectSafely() {
+  if (await leaveProject()) closeProject();
+}
+
+/** Sprache wechseln: vorher speichern, dann neu laden – nicht, solange Änderungen ungespeichert sind */
 export async function switchLanguage() {
-  const s = useStore.getState();
-  if (s.project && s.saveState !== 'saved') {
-    try {
-      await saveProject(s.project);
-    } catch {
-      /* Autospeicherung holt es nach */
-    }
-  }
+  if (!(await saveEverythingNow())) return;
   setLang(getLang() === 'de' ? 'en' : 'de');
 }

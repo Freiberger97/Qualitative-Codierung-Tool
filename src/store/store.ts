@@ -92,6 +92,10 @@ export interface Toast {
   undoEntry?: HistoryEntry;
   /** zusätzliche Schaltfläche, z. B. „Jetzt aktualisieren“ */
   action?: { label: string; run: () => void };
+  /** bleibt stehen, bis sie geschlossen wird – neuere Meldungen verdrängen sie nicht */
+  sticky?: boolean;
+  /** Vorgang läuft noch: Meldung hat keinen Schließen-Knopf */
+  busy?: boolean;
 }
 
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
@@ -625,22 +629,52 @@ export function openRetrieval(patch: Partial<RetrievalFilter>) {
   setState({ retrieval: { ...initialUi.retrieval, ...patch }, view: 'retrieval' });
 }
 
-/** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. */
+/** Zeigt eine Meldung; `ms: 0` lässt sie stehen, bis sie geschlossen wird. Ergebnis: ihre Kennung (für dismissToast). */
 export function toast(
   text: string,
   kind: Toast['kind'] = 'info',
   opts: { undo?: boolean; ms?: number; action?: Toast['action'] } = {},
-) {
+): string | null {
   let undoEntry: HistoryEntry | undefined;
   if (opts.undo) {
     // Erfolgsmeldung mit „Rückgängig“ nur, wenn die Aktion eben tatsächlich einen Schritt angelegt hat
-    if (!lastCommit || Date.now() - lastCommit.at > 2000) return;
+    if (!lastCommit || Date.now() - lastCommit.at > 2000) return null;
     undoEntry = lastCommit.entry;
   }
-  const t: Toast = { id: uid(), text, kind, undo: opts.undo, undoEntry, action: opts.action };
-  setState({ toasts: [...get().toasts.slice(-1), t] });
   const ms = opts.ms ?? (opts.undo ? 5000 : opts.action ? 10000 : 2500);
+  const t: Toast = { id: uid(), text, kind, undo: opts.undo, undoEntry, action: opts.action, sticky: ms === 0 };
+  // höchstens zwei vorübergehende Meldungen; stehen bleibende gehen dadurch nicht verloren
+  const old = get().toasts;
+  const lastPassing = old.filter((x) => !x.sticky).slice(-1)[0];
+  setState({ toasts: [...old.filter((x) => x.sticky || x === lastPassing), t] });
   if (ms > 0) setTimeout(() => dismissToast(t.id), ms);
+  return t.id;
+}
+
+/** Fortschrittsmeldung für Vorgänge, die dauern können; erscheint erst nach einem Augenblick. */
+export function showProgress(delay = 400) {
+  const id = uid();
+  let text = '';
+  let shown = false;
+  const render = () => {
+    const rest = get().toasts.filter((x) => x.id !== id);
+    setState({ toasts: [...rest, { id, text, kind: 'info', sticky: true, busy: true }] });
+  };
+  const timer = setTimeout(() => {
+    shown = true;
+    render();
+  }, delay);
+  return {
+    update(next: string) {
+      text = next;
+      if (shown) render();
+    },
+    done() {
+      clearTimeout(timer);
+      shown = false;
+      dismissToast(id);
+    },
+  };
 }
 
 export function dismissToast(id: string) {

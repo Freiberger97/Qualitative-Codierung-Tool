@@ -73,7 +73,7 @@ const keysVersion = () => keysVer;
 function strength(pw: string): { label: string; ok: boolean } {
   const classes = [/[a-zäöüß]/, /[A-ZÄÖÜ]/, /\d/, /[^\w\säöüßÄÖÜ]/].filter((r) => r.test(pw)).length;
   if (pw.length < MIN_PASSWORD) return { label: t("zu kurz (mindestens {0} Zeichen)", [MIN_PASSWORD]), ok: false };
-  if (pw.length >= 16 || (pw.length >= 12 && classes >= 3)) return { label: 'gut', ok: true };
+  if (pw.length >= 16 || (pw.length >= 12 && classes >= 3)) return { label: t("gut"), ok: true };
   return { label: t("ausreichend – länger ist besser (z. B. ein Satz aus mehreren Wörtern)"), ok: true };
 }
 

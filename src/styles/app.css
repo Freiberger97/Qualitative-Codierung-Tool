@@ -562,7 +562,8 @@ label.check {
   border-top: 1px solid var(--border);
 }
 @media (max-width: 1440px) {
-  .save-state span {
+  /* „Nicht gespeichert“ bleibt immer lesbar */
+  .save-state:not(.error) span {
     display: none;
   }
   .project-name {
@@ -1259,6 +1260,10 @@ label.check {
   font-size: 13px;
   max-width: 560px;
   animation: pop 0.15s ease-out;
+}
+.toast > span {
+  max-height: 40vh;
+  overflow-y: auto;
 }
 .toast.success svg:first-child {
   color: #6fcf97;

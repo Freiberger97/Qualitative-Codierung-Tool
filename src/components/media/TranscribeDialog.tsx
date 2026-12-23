@@ -5,7 +5,7 @@ import { findTimeMarks, formatF4, timeAt } from '../../model/timecodes';
 import { useStore } from '../../store/store';
 import * as A from '../../store/actions';
 import { loadUiPref, saveUiPref } from '../../io/persistence';
-import { openModal, ModalHeader, confirmDialog } from '../common/modal';
+import { openEditor, ModalHeader } from '../common/modal';
 import { MediaBar, mediaRewind, setMediaRewind } from './MediaBar';
 import { activePlayer, seekMedia, togglePlay } from '../../store/mediaService';
 import { MOD } from '../keys';
@@ -71,32 +71,13 @@ export function openTranscribe(docId: ID) {
   const doc = project?.documents[docId];
   if (!project || !doc?.media) return;
   const projectId = project.id;
-  const guard = { dirty: false };
   // Abspieler im Dokument anhalten; der Editor beginnt an derselben Stelle und gibt sie beim Schließen zurück
   const outer = activePlayer(docId);
   const position = { t: outer?.currentTime ?? 0 };
   outer?.pause();
-  const canClose = async () =>
-    !guard.dirty ||
-    confirmDialog({
-      title: t("Änderungen verwerfen?"),
-      message: t("Der Text wurde noch nicht gespeichert."),
-      confirmLabel: t("Verwerfen"),
-      danger: true,
-    });
-  void openModal<string>(
-    (close) => (
-      <Transcribe
-        projectId={projectId}
-        doc={doc}
-        guard={guard}
-        position={position}
-        close={close}
-        cancel={() => void canClose().then((ok) => ok && close(null))}
-      />
-    ),
-    { canClose },
-  ).then((text) => {
+  void openEditor<string>((close, guard, cancel) => (
+    <Transcribe projectId={projectId} doc={doc} guard={guard} position={position} close={close} cancel={cancel} />
+  )).then((text) => {
     // gespeichert oder bewusst verworfen: Entwurf wird nicht mehr gebraucht
     clearDraft(projectId, docId);
     const cur = useStore.getState().project?.documents[docId];

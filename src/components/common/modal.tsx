@@ -11,11 +11,18 @@ interface ModalEntry {
   render: (close: (value: unknown) => void) => ReactNode;
   resolve: (value: unknown) => void;
   canClose?: () => boolean | Promise<boolean>;
+  guard?: EditGuard;
+}
+
+/** Merkt sich, ob in einem Dialog Text steht, der noch nicht übernommen ist */
+export interface EditGuard {
+  dirty: boolean;
 }
 
 export interface ModalOptions {
   /** Vor dem Schließen per Esc, Klick daneben oder Schließen-Knopf fragen (z. B. ungesicherte Änderungen) */
   canClose?: () => boolean | Promise<boolean>;
+  guard?: EditGuard;
 }
 
 const useModals = create<{ stack: ModalEntry[] }>(() => ({ stack: [] }));
@@ -27,6 +34,7 @@ export function openModal<T>(render: (close: (value: T | null) => void) => React
     const entry: ModalEntry = {
       id,
       canClose: opts.canClose,
+      guard: opts.guard,
       render: render as ModalEntry['render'],
       resolve: (v) => {
         useModals.setState((s) => ({ stack: s.stack.filter((e) => e.id !== id) }));
@@ -35,6 +43,31 @@ export function openModal<T>(render: (close: (value: T | null) => void) => React
     };
     useModals.setState((s) => ({ stack: [...s.stack, entry] }));
   });
+}
+
+/**
+ * Dialog, in dem man schreibt: Ein Klick daneben oder Esc verwirft den Text nicht ohne Rückfrage,
+ * und beim Verlassen der Seite warnt der Browser. Der Dialog setzt `guard.dirty`; „Abbrechen“ ruft `cancel`.
+ */
+export function openEditor<T>(render: (close: (value: T | null) => void, guard: EditGuard, cancel: () => void) => ReactNode): Promise<T | null> {
+  const guard: EditGuard = { dirty: false };
+  const canClose = async () =>
+    !guard.dirty ||
+    confirmDialog({
+      title: t("Änderungen verwerfen?"),
+      message: t("Der Text wurde noch nicht gespeichert."),
+      confirmLabel: t("Verwerfen"),
+      danger: true,
+    });
+  return openModal<T>((close) => render(close, guard, () => void canClose().then((ok) => ok && close(null))), { canClose, guard });
+}
+
+/** Steht in einem offenen Dialog Text, der noch nicht übernommen ist? */
+export const hasUnsavedEditor = () => useModals.getState().stack.some((e) => e.guard?.dirty);
+
+/** Schließt alle Dialoge (das Projekt, auf das sie sich beziehen, wird geschlossen). */
+export function closeAllModals() {
+  for (const e of [...useModals.getState().stack].reverse()) e.resolve(null);
 }
 
 export function ModalHost() {

@@ -135,7 +135,7 @@ export async function getLinkedFile(projectId: ID): Promise<LinkedFile | null> {
   if (!fileBackupSupported()) return null;
   const stored = await guardedGet<FileHandle | NativeFileRef>(
     projectId,
-    'Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen.',
+    t("Die Verknüpfung zur Sicherungsdatei konnte nicht wiederhergestellt werden. Bitte die Datei erneut wählen."),
   );
   if (!stored) return null;
   const handle = isNativeRef(stored) ? nativeHandle(stored.name) : stored;
@@ -202,7 +202,7 @@ export function folderAccessSupported(): boolean {
 
 /** Liest ein gespeichertes Handle – mit Schutz vor Absturzschleifen. */
 export async function getStoredHandle<T>(key: string): Promise<T | null> {
-  return guardedGet<T>(key, 'Die Verknüpfung zum gemeinsamen Ordner konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen.');
+  return guardedGet<T>(key, t("Die Verknüpfung zum gemeinsamen Ordner konnte nicht wiederhergestellt werden. Bitte den Ordner erneut wählen."));
 }
 
 export async function storeHandle(key: string, handle: unknown): Promise<void> {

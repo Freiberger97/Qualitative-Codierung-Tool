@@ -126,6 +126,17 @@ export async function openElsewhere(id: string): Promise<boolean> {
   }
 }
 
+/** Ist in einem anderen Tab irgendein Projekt geöffnet? */
+export async function anyOpenElsewhere(): Promise<boolean> {
+  const l = locks();
+  if (!l) return false;
+  try {
+    return ((await l.query()).held ?? []).some((x) => x.name?.startsWith(lockName('')) && !held.has(x.name.slice(lockName('').length)));
+  } catch {
+    return false;
+  }
+}
+
 /* ---------------- Verständigung zwischen den Tabs ---------------- */
 
 type TabMessage = { type: 'takeover'; id: string };
