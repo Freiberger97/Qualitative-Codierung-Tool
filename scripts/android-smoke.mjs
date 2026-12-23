@@ -163,16 +163,20 @@ function check(cond, text, detail = '') {
 /** Ein Abschnitt: Schlägt er fehl, laufen die übrigen trotzdem */
 /**
  * Träge Emulatoren melden gelegentlich, eine andere App reagiere nicht (meist der Startbildschirm).
- * Die Meldung verdeckt den Bildschirm und hat mit QualiCode nichts zu tun: wegtippen und vermerken.
- * Gilt sie der App selbst, ist das ein Fehler.
+ * Die Meldung verdeckt den Bildschirm und hat mit QualiCode nichts zu tun: das hängende Programm schließen
+ * und vermerken. „Warten“ genügt nicht – es hängt weiter, und die Meldung kommt mitten im nächsten Schritt
+ * wieder. Gilt sie der App selbst, ist das ein Fehler.
  */
 function clearSystemDialogs() {
   for (let i = 0; i < 3; i++) {
     const m = /Application (?:Not Responding|Error): ([\w.]+)/.exec(focus());
     if (!m) return;
-    if (m[1] === PKG) check(false, 'die App reagiert (keine Meldung „reagiert nicht“ von Android)');
-    else note(`Android meldet „${m[1]} reagiert nicht“ – Meldung geschlossen (betrifft den Emulator, nicht die App)`);
-    const button = findNode(/^(Wait|Warten)$/i) ?? findNode(/^(Close app|App schließen)$/i);
+    const own = m[1] === PKG;
+    if (own) check(false, 'die App reagiert (keine Meldung „reagiert nicht“ von Android)');
+    else note(`Android meldet „${m[1]} reagiert nicht“ – Programm geschlossen (betrifft den Emulator, nicht die App)`);
+    const wait = /^(Wait|Warten)$/i;
+    const close = /^(Close app|App schließen)$/i;
+    const button = own ? (findNode(wait) ?? findNode(close)) : (findNode(close) ?? findNode(wait));
     if (button) sh(`input tap ${Math.round(button.x)} ${Math.round(button.y)}`);
     else back();
     sh('sleep 2');
