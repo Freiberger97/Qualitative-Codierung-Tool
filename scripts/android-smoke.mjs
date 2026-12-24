@@ -64,6 +64,9 @@ async function until(fn, what, ms = 30_000) {
   }
 }
 
+/** Zeitgrenze für Aufrufe, die selbst keine haben */
+const limit = (promise, ms, what) => Promise.race([promise, sleep(ms).then(() => Promise.reject(new Error(`Zeitüberschreitung: ${what}`)))]);
+
 // ---------- Bildschirmfotos ----------
 let shotNo = 0;
 function shot(name) {
@@ -265,11 +268,11 @@ async function remoteFlow(release) {
   const report = (text) => expected.some((re) => re.test(text)) || problems.push(text);
   const attach = async () => {
     // immer frisch verbinden: Playwright merkt sich die Seite je App-Prozess, auch wenn die WebView neu entstand
-    await device?.close().catch(() => {});
+    if (device) await limit(device.close(), 30_000, 'Verbindung trennen').catch((e) => note(e.message));
     [device] = await android.devices();
     if (!device) throw new Error('kein Gerät über adb erreichbar');
     const webview = await device.webView({ pkg: PKG }, { timeout: 120_000 });
-    const page = await webview.page();
+    const page = await limit(webview.page(), 60_000, 'Verbindung zur Seite');
     page.setDefaultTimeout(45_000);
     page.on('pageerror', (e) => report(`Fehler in der Seite: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && report(`Konsole: ${m.text()}`));
@@ -682,17 +685,24 @@ async function remoteFlow(release) {
     await sleep(4000);
     check(pidOf() === appPid && inFront(), 'App bleibt offen, wenn Android die WebView beendet', `Prozess ${appPid} → ${pidOf() || 'beendet'}, vorn: ${focus()}`);
     if (pidOf() !== appPid) throw new Error('App wurde mit der WebView beendet');
-    page = await attach();
-    await page.locator('.project-name').waitFor();
-    check(((await page.locator('.project-name').textContent()) ?? '').trim() === projectName, 'danach ist das Projekt wieder offen');
-    await page.locator('.para').first().waitFor();
+    // Ab hier nur noch über den Bildschirm: Playwright bleibt an der beendeten Seite hängen (ohne Zeitgrenze)
+    await until(() => findNode(/Homeoffice/), 'Projekt erscheint wieder', 60_000);
+    ok('danach ist das Projekt wieder offen');
     await sleep(2500);
     shot(`${tag}webview-neu`);
-  }, recover, state);
+    const codebook = new RegExp(`^(${[L('Kodierregeln / Abgrenzung'), L('Ankerbeispiel(e)')].map(escapeRe).join('|')})`);
+    if (findNode(codebook)) throw new Error('Codebuch ist schon offen – Antippen lässt sich so nicht prüfen');
+    await tapText(new RegExp(`^${escapeRe(L('Codebuch'))}$`));
+    await until(() => findNode(codebook), 'Codebuch öffnet sich nach dem Antippen');
+    ok('und die App lässt sich weiter bedienen (Codebuch geöffnet)');
+    shot(`${tag}webview-neu-codebuch`);
+  }, undefined, state);
   appPid = '';
 
   check(problems.length === 0, 'keine Fehler in der Konsole der App', problems.join(' | '));
-  await device.close();
+  // erst die App beenden, dann trennen: So hält keine Verbindung zur beendeten WebView das Trennen auf
+  sh(`am force-stop ${PKG}`);
+  await limit(device.close(), 30_000, 'Verbindung trennen').catch((e) => note(e.message));
 }
 
 // ---------- ohne Fernsteuerung: starten und über die Bedienhilfen-Sicht ansehen ----------
@@ -763,7 +773,7 @@ async function waitForBoot() {
   try {
     await until(() => sh('getprop sys.boot_completed') === '1' && /RUNNING_UNLOCKED/.test(sh('dumpsys user')), 'Android entsperrt', 120_000);
     await until(() => /launcher/i.test(focus()), 'Startbildschirm erscheint', 60_000);
-    await until(() => load() < cores * 1.5, 'Android kommt zur Ruhe', 180_000);
+    await until(() => load() < cores * 2, 'Android kommt zur Ruhe', 100_000);
   } catch (e) {
     note(`${e.message} – der Probelauf beginnt trotzdem`);
   }
@@ -771,6 +781,12 @@ async function waitForBoot() {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
+// hängt der Lauf trotz aller Zeitgrenzen: mit Belegen abbrechen, statt bis zum Ende des Jobs zu warten
+setTimeout(() => {
+  console.log(`  ✗ Abbruch: Probelauf hängt seit über 25 Minuten\n    Fenster im Vordergrund: ${focus()}`);
+  shot('haengt');
+  process.exit(1);
+}, 25 * 60_000).unref();
 await waitForBoot();
 for (const [apk, release] of [[debugApk, false], [releaseApk, true]]) {
   if (!apk) continue;
